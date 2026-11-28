@@ -12,6 +12,9 @@ import android.net.VpnService
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
+import java.net.InetAddress
+import java.net.ServerSocket
+import java.security.SecureRandom
 
 /**
  * P3-T13 Part B: thin adapter from the Pigeon host API to the proven Gate A
@@ -39,6 +42,7 @@ class PigeonVpnApiImpl(
     private val activityStarter: (Activity, Intent, Int) -> Unit = { act, intent, requestCode ->
         act.startActivityForResult(intent, requestCode)
     },
+    private val probeConfigFactory: () -> LoopbackProbeConfig = ::defaultLoopbackProbeConfig,
 ) : VpnEngineHostApi, ActivityAware {
 
     @Volatile
@@ -136,9 +140,12 @@ class PigeonVpnApiImpl(
         if (prepareChecker(appContext) != null) return VpnCommandOutcome.REJECTED_PERMISSION_DENIED
 
         val configJson = buildConfigJson(effectiveOutbound, isBlock, candidates)
+        val probeConfig = if (isBlock) null else probeConfigFactory()
+        val configJson = buildConfigJson(effectiveOutbound, isBlock, candidates, probeConfig)
 
         val outcome = coordinator.run(CommandKind.START) {
             PendingConfigHolder.put(configJson)
+            PendingConfigHolder.put(configJson, probeConfig)
             try {
                 startServiceLauncher()
             } catch (t: Throwable) {
@@ -156,6 +163,7 @@ class PigeonVpnApiImpl(
         outbound: Map<*, *>,
         isBlock: Boolean,
         candidates: List<*>? = null,
+        probeConfig: LoopbackProbeConfig? = null,
     ): String {
         val root = JSONObject()
         root.put("log", JSONObject().put("level", "info").put("timestamp", false))
@@ -174,6 +182,23 @@ class PigeonVpnApiImpl(
                 .put("auto_route", true)
                 .put("strict_route", true),
         )
+        if (!isBlock && probeConfig != null) {
+            inbounds.put(
+                JSONObject()
+                    .put("type", "http")
+                    .put("tag", "probe-in")
+                    .put("listen", "127.0.0.1")
+                    .put("listen_port", probeConfig.port)
+                    .put(
+                        "users",
+                        JSONArray().put(
+                            JSONObject()
+                                .put("username", probeConfig.username)
+                                .put("password", probeConfig.password),
+                        ),
+                    ),
+            )
+        }
         root.put("inbounds", inbounds)
         val outbounds = JSONArray()
         if (isBlock) {
@@ -214,6 +239,7 @@ class PigeonVpnApiImpl(
                         .put("tolerance", URLTEST_TOLERANCE_MS)
                         .put("idle_timeout", URLTEST_IDLE_TIMEOUT)
                         .put("interrupt_exist_connections", true),
+                        .put("interrupt_exist_connections", false),
                 )
             } else {
                 val fallbackOutbound = if (isValidRuntimeOutbound(outbound)) {
@@ -453,5 +479,28 @@ class PigeonVpnApiImpl(
 
         private fun isStdBase64Char(ch: Char): Boolean =
             ch in 'A'..'Z' || ch in 'a'..'z' || ch in '0'..'9' || ch == '+' || ch == '/'
+
+        private val secureRandom = SecureRandom()
+
+        internal fun defaultLoopbackProbeConfig(): LoopbackProbeConfig {
+            val port = ServerSocket(0, 1, InetAddress.getByName("127.0.0.1")).use { it.localPort }
+            return LoopbackProbeConfig(
+                port = port,
+                username = randomHexToken(16),
+                password = randomHexToken(16),
+            )
+        }
+
+        private fun randomHexToken(numBytes: Int): String {
+            val bytes = ByteArray(numBytes)
+            secureRandom.nextBytes(bytes)
+            val sb = StringBuilder(numBytes * 2)
+            for (b in bytes) {
+                val v = b.toInt() and 0xff
+                sb.append("0123456789abcdef"[v ushr 4])
+                sb.append("0123456789abcdef"[v and 0x0f])
+            }
+            return sb.toString()
+        }
     }
 }

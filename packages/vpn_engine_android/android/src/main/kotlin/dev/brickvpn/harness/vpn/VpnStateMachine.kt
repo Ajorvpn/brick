@@ -69,6 +69,7 @@ value class SessionToken(val value: Long) {
 class VpnStateMachine(
     private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Default),
     val watchdogTimeoutMillis: Long = DEFAULT_WATCHDOG_TIMEOUT_MILLIS,
+    val startWatchdogTimeoutMillis: Long = watchdogTimeoutMillis,
 ) {
 
     private val lock = Any()
@@ -247,14 +248,14 @@ class VpnStateMachine(
     private fun armStartWatchdog(token: SessionToken) {
         watchdogJob?.cancel()
         watchdogJob = scope.launch {
-            delay(watchdogTimeoutMillis)
+            delay(startWatchdogTimeoutMillis)
             synchronized(lock) {
                 if (activeToken != token) return@launch
                 val s = _state.value
                 if (s !is VpnState.Preparing && s !is VpnState.Starting) return@launch
                 lastWatchdogMessage =
-                    "Watchdog timeout after ${watchdogTimeoutMillis}ms (start) from $s"
-                applyLocked(VpnState.Error(startWatchdogReasonFor(watchdogTimeoutMillis)), token)
+                    "Watchdog timeout after ${startWatchdogTimeoutMillis}ms (start) from $s"
+                applyLocked(VpnState.Error(startWatchdogReasonFor(startWatchdogTimeoutMillis)), token)
             }
         }
     }

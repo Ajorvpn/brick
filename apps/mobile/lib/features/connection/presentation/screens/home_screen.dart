@@ -3,7 +3,7 @@
 import 'dart:async';
 
 import 'package:core_domain/core_domain.dart'
-    show Connected, Connecting, ConnectionState, Disconnecting;
+    show Connected, Connecting, ConnectionState, Disconnecting, PlatformError;
 import 'package:core_domain/core_domain.dart' as domain show Error;
 import 'package:core_vpn_engine/core_vpn_engine.dart' show VpnCommandAccepted;
 // `intl` (re-exported by easy_localization) also defines a `TextDirection`
@@ -72,6 +72,38 @@ class HomeScreen extends ConsumerWidget {
     ) {
       next.when(
         data: (state) {
+          if (state is domain.Error &&
+              state.reason is PlatformError &&
+              (state.reason as PlatformError).detail.contains(
+                'DATA_PLANE_UNREACHABLE',
+              )) {
+            if (!TickerMode.valuesOf(context).enabled) return;
+            final target = ref.read(resolvedLocationTargetProvider);
+            if (target case CountryTarget(:final countryCode)) {
+              final countryName =
+                  countryCode == ServerLocationParser.unknownCountryCode
+                  ? 'servers.other_locations'.tr()
+                  : ServerLocationParser.countryNameForCode(countryCode);
+              AppFeedback.showError(
+                context,
+                'error.country_temporarily_unavailable'.tr(
+                  namedArgs: {'country': countryName},
+                ),
+                duration: const Duration(seconds: 6),
+                action: SnackBarAction(
+                  label: 'servers.smart_auto_title'.tr(),
+                  textColor: Theme.of(context).colorScheme.onError,
+                  onPressed: () => unawaited(_switchToSmartAuto(ref)),
+                ),
+              );
+            } else {
+              AppFeedback.showError(
+                context,
+                'error.data_plane_unreachable'.tr(),
+              );
+            }
+            return;
+          }
           final errorMessage = ErrorMapper.mapConnectionState(state);
           if (errorMessage != null) {
             AppFeedback.showError(context, errorMessage);
@@ -612,6 +644,13 @@ Future<void> _connect(
   if (context.mounted && result is! VpnCommandAccepted) {
     AppFeedback.showError(context, ErrorMapper.mapToUserMessage(result));
   }
+}
+
+Future<void> _switchToSmartAuto(WidgetRef ref) async {
+  await ref.read(selectedLocationProvider.notifier).selectAuto();
+  await ref
+      .read(connectionControllerProvider.notifier)
+      .connectForTarget(const SmartAutoTarget());
 }
 
 /// Dispatches a disconnect command (which also cancels reconnect and unblocks

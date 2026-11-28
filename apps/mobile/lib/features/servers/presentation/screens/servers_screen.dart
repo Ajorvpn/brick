@@ -2,10 +2,12 @@
 
 import 'dart:async';
 
-import 'package:core_domain/core_domain.dart' show Connected, Connecting;
+import 'package:core_domain/core_domain.dart'
+    show Connected, Connecting, ConnectionState, PlatformError;
+import 'package:core_domain/core_domain.dart' as domain show Error;
 import 'package:core_vpn_engine/core_vpn_engine.dart' show VpnCommandAccepted;
 import 'package:easy_localization/easy_localization.dart';
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide ConnectionState;
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mobile/core/presentation/utils/app_feedback.dart';
@@ -17,6 +19,7 @@ import 'package:mobile/features/connection/presentation/providers/active_server_
 import 'package:mobile/features/connection/presentation/providers/auto_reconnect_provider.dart';
 import 'package:mobile/features/connection/presentation/providers/connection_controller_provider.dart';
 import 'package:mobile/features/connection/presentation/providers/connection_state_provider.dart';
+import 'package:mobile/features/connection/presentation/providers/temporarily_unavailable_countries_provider.dart';
 import 'package:mobile/features/servers/data/services/built_in_directory_sync_service.dart';
 import 'package:mobile/features/servers/domain/built_in_feed_config.dart';
 import 'package:mobile/features/servers/domain/entities/subscription_metadata.dart';
@@ -63,6 +66,49 @@ class _ServersScreenState extends ConsumerState<ServersScreen> {
 
   @override
   Widget build(BuildContext context) {
+    ref.watch(connectionControllerProvider);
+    ref.listen<AsyncValue<ConnectionState>>(connectionStateProvider, (
+      previous,
+      next,
+    ) {
+      final state = next.value;
+      if (state is domain.Error &&
+          state.reason is PlatformError &&
+          (state.reason as PlatformError).detail.contains(
+            'DATA_PLANE_UNREACHABLE',
+          ) &&
+          TickerMode.valuesOf(context).enabled) {
+        final target = ref.read(resolvedLocationTargetProvider);
+        if (target case CountryTarget(:final countryCode)) {
+          final countryName =
+              countryCode == ServerLocationParser.unknownCountryCode
+              ? 'servers.other_locations'.tr()
+              : ServerLocationParser.countryNameForCode(countryCode);
+          AppFeedback.showError(
+            context,
+            'error.country_temporarily_unavailable'.tr(
+              namedArgs: {'country': countryName},
+            ),
+            duration: const Duration(seconds: 6),
+            action: SnackBarAction(
+              label: 'servers.smart_auto_title'.tr(),
+              textColor: Theme.of(context).colorScheme.onError,
+              onPressed: () {
+                unawaited(() async {
+                  await ref
+                      .read(selectedLocationProvider.notifier)
+                      .selectAuto();
+                  await ref
+                      .read(connectionControllerProvider.notifier)
+                      .connectForTarget(const SmartAutoTarget());
+                }());
+              },
+            ),
+          );
+        }
+      }
+    });
+
     final listAsync = ref.watch(groupedServerListProvider);
     final data = listAsync.value;
 
@@ -265,6 +311,7 @@ class _ServersScreenState extends ConsumerState<ServersScreen> {
 
     switch (result) {
       case DirectorySyncSuccess(:final serverCount):
+        ref.read(temporarilyUnavailableCountriesProvider.notifier).clearAll();
         AppFeedback.showSuccess(
           context,
           'servers.sync_success'.tr(namedArgs: {'count': '$serverCount'}),
@@ -1034,93 +1081,110 @@ class _ServersScreenState extends ConsumerState<ServersScreen> {
         ? colors.stateConnected
         : colors.brandBrick;
 
-    final subtitle = group.totalServerCount == 1
-        ? 'servers.server_count_one'.tr()
-        : 'servers.server_count'.tr(
-            namedArgs: {'count': '${group.totalServerCount}'},
-          );
+    final unavailableMap = ref.watch(temporarilyUnavailableCountriesProvider);
+    final expiresAt = unavailableMap[group.countryCode.trim().toUpperCase()];
+    final isTemporarilyUnavailable =
+        expiresAt != null &&
+        expiresAt.isAfter(ref.read(unavailableCountriesClockProvider)());
 
-    return BrickGlassCard(
-      key: ValueKey<String>('country_group_${group.countryCode}'),
-      padding: EdgeInsets.zero,
-      isSelected: isSelected,
-      accentColor: accentColor,
-      child: Material(
-        type: MaterialType.transparency,
-        child: InkWell(
-          key: ValueKey<String>('country_header_${group.countryCode}'),
-          borderRadius: BorderRadius.circular(BrickRadius.card),
-          onTap: () {
-            unawaited(HapticFeedback.selectionClick());
-            unawaited(
-              _handleSelectLocation(context, CountryTarget(group.countryCode)),
-            );
-          },
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 60),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-              child: Row(
-                children: [
-                  Container(
-                    width: 40,
-                    height: 40,
-                    decoration: BoxDecoration(
-                      color: colors.surfaceElevated,
-                      borderRadius: BorderRadius.circular(BrickRadius.md),
-                      border: Border.all(color: colors.glassBorder),
-                    ),
-                    child: Center(
-                      child: Text(
-                        group.flagEmoji,
-                        style: const TextStyle(fontSize: 20),
+    final subtitle = isTemporarilyUnavailable
+        ? 'servers.temporarily_unavailable_network'.tr()
+        : (group.totalServerCount == 1
+              ? 'servers.server_count_one'.tr()
+              : 'servers.server_count'.tr(
+                  namedArgs: {'count': '${group.totalServerCount}'},
+                ));
+
+    return Opacity(
+      opacity: isTemporarilyUnavailable ? 0.55 : 1.0,
+      child: BrickGlassCard(
+        key: ValueKey<String>('country_group_${group.countryCode}'),
+        padding: EdgeInsets.zero,
+        isSelected: isSelected,
+        accentColor: accentColor,
+        child: Material(
+          type: MaterialType.transparency,
+          child: InkWell(
+            key: ValueKey<String>('country_header_${group.countryCode}'),
+            borderRadius: BorderRadius.circular(BrickRadius.card),
+            onTap: () {
+              unawaited(HapticFeedback.selectionClick());
+              unawaited(
+                _handleSelectLocation(
+                  context,
+                  CountryTarget(group.countryCode),
+                ),
+              );
+            },
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 60),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 12,
+                ),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 40,
+                      height: 40,
+                      decoration: BoxDecoration(
+                        color: colors.surfaceElevated,
+                        borderRadius: BorderRadius.circular(BrickRadius.md),
+                        border: Border.all(color: colors.glassBorder),
+                      ),
+                      child: Center(
+                        child: Text(
+                          group.flagEmoji,
+                          style: const TextStyle(fontSize: 20),
+                        ),
                       ),
                     ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(
-                          group.countryCode ==
-                                  ServerLocationParser.unknownCountryCode
-                              ? 'servers.other_locations'.tr()
-                              : group.countryName,
-                          style: theme.textTheme.bodyLarge?.copyWith(
-                            fontWeight: FontWeight.w700,
-                            color: colors.textPrimary,
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            group.countryCode ==
+                                    ServerLocationParser.unknownCountryCode
+                                ? 'servers.other_locations'.tr()
+                                : group.countryName,
+                            style: theme.textTheme.bodyLarge?.copyWith(
+                              fontWeight: FontWeight.w700,
+                              color: colors.textPrimary,
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                           ),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          subtitle,
-                          style: TextStyle(
-                            fontFamily: BrickTypography.primaryFontFamily,
-                            fontSize: BrickTypography.sizeLabel,
-                            fontWeight: FontWeight.w400,
-                            color: colors.textMuted,
+                          const SizedBox(height: 2),
+                          Text(
+                            subtitle,
+                            style: TextStyle(
+                              fontFamily: BrickTypography.primaryFontFamily,
+                              fontSize: BrickTypography.sizeLabel,
+                              fontWeight: FontWeight.w400,
+                              color: colors.textMuted,
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                           ),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ],
-                    ),
-                  ),
-                  if (isSelected) ...[
-                    const SizedBox(width: BrickSpacing.xs),
-                    BrickStatusDot(
-                      key: ValueKey<String>(
-                        'country_selected_${group.countryCode}',
+                        ],
                       ),
-                      color: accentColor,
-                      size: 7,
                     ),
+                    if (isSelected) ...[
+                      const SizedBox(width: BrickSpacing.xs),
+                      BrickStatusDot(
+                        key: ValueKey<String>(
+                          'country_selected_${group.countryCode}',
+                        ),
+                        color: accentColor,
+                        size: 7,
+                      ),
+                    ],
                   ],
-                ],
+                ),
               ),
             ),
           ),

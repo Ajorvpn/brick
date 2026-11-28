@@ -758,6 +758,7 @@ class PigeonVpnApiImplTest {
         assertEquals(150, urltest.getInt("tolerance"))
         assertEquals("15m", urltest.getString("idle_timeout"))
         assertTrue(urltest.getBoolean("interrupt_exist_connections"))
+        assertFalse(urltest.getBoolean("interrupt_exist_connections"))
         val memberTags = urltest.getJSONArray("outbounds")
         assertEquals(3, memberTags.length())
         assertEquals("proxy-0", memberTags.getString(0))
@@ -1032,6 +1033,63 @@ class PigeonVpnApiImplTest {
         assertFalse(
             (0 until outbounds.length()).any { outbounds.getJSONObject(it).optString("server") == "198.51.100.8" },
         )
+
+        hubListener?.invoke(CommandKind.START, VpnCommandResult.Accepted)
+        runCurrent()
+        assertEquals(VpnCommandOutcome.ACCEPTED, deferredOutcome.await())
+    }
+
+    // ------------------------------------------------ Loopback probe-in inbound & credentials
+
+    @Test
+    fun `buildConfigJson emits authenticated probe-in inbound when probeConfig provided and omits for block`() {
+        val impl = PigeonVpnApiImpl(appContext = dummyContext, coordinator = coordinator)
+        val probeCfg = LoopbackProbeConfig(port = 41234, username = "u-tok-a", password = "p-tok-b")
+        val primary = mapOf("type" to "vless", "server" to "198.51.100.1", "server_port" to 443)
+
+        val normalRoot = org.json.JSONObject(
+            impl.buildConfigJson(primary, isBlock = false, candidates = null, probeConfig = probeCfg),
+        )
+        val inbounds = normalRoot.getJSONArray("inbounds")
+        assertEquals(2, inbounds.length())
+        val probeIn = inbounds.getJSONObject(1)
+        assertEquals("http", probeIn.getString("type"))
+        assertEquals("probe-in", probeIn.getString("tag"))
+        assertEquals("127.0.0.1", probeIn.getString("listen"))
+        assertEquals(41234, probeIn.getInt("listen_port"))
+        val users = probeIn.getJSONArray("users")
+        assertEquals(1, users.length())
+        assertEquals("u-tok-a", users.getJSONObject(0).getString("username"))
+        assertEquals("p-tok-b", users.getJSONObject(0).getString("password"))
+
+        val blockRoot = org.json.JSONObject(
+            impl.buildConfigJson(mapOf("type" to "block"), isBlock = true, candidates = null, probeConfig = probeCfg),
+        )
+        assertEquals(1, blockRoot.getJSONArray("inbounds").length())
+    }
+
+    @Test
+    fun `start allocates ephemeral loopback probeConfig and stores PendingLaunchConfig`() = runTest(testDispatcher) {
+        val fixedProbe = LoopbackProbeConfig(port = 45678, username = "user-rand", password = "pass-rand")
+        val impl = PigeonVpnApiImpl(
+            appContext = dummyContext,
+            coordinator = coordinator,
+            prepareChecker = { null },
+            startServiceLauncher = {},
+            probeConfigFactory = { fixedProbe },
+        )
+        val primary = mapOf("type" to "vless", "server" to "198.51.100.1", "server_port" to 443)
+        val deferredOutcome = async {
+            impl.start(mapOf("id" to "s1", "outbound" to primary))
+        }
+        runCurrent()
+
+        val launchCfg = PendingConfigHolder.takeLaunchConfig()
+        assertNotNull(launchCfg)
+        assertEquals(fixedProbe, launchCfg!!.probeConfig)
+        val root = org.json.JSONObject(launchCfg.configJson)
+        assertEquals(2, root.getJSONArray("inbounds").length())
+        assertFalse(PendingConfigHolder.hasPending())
 
         hubListener?.invoke(CommandKind.START, VpnCommandResult.Accepted)
         runCurrent()

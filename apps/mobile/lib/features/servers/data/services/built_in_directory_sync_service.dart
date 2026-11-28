@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:config_parser/config_parser.dart';
 import 'package:core_domain/core_domain.dart' show ServerProfile;
@@ -278,7 +279,42 @@ final class BuiltInDirectorySyncService {
         }
       }
     }
+    final vmessPs = _extractVmessPs(line);
+    if (vmessPs != null) {
+      return vmessPs;
+    }
     return '$kBuiltInDirectoryName $index';
+  }
+
+  String? _extractVmessPs(String line) {
+    final trimmed = line.trimLeft();
+    if (!trimmed.toLowerCase().startsWith('vmess://')) return null;
+    final payloadWithFrag = trimmed.substring(8);
+    final hashIdx = payloadWithFrag.indexOf('#');
+    final rawPayload =
+        (hashIdx >= 0 ? payloadWithFrag.substring(0, hashIdx) : payloadWithFrag)
+            .replaceAll(RegExp(r'\s+'), '');
+    if (rawPayload.isEmpty) return null;
+    try {
+      final normalized = rawPayload.replaceAll('-', '+').replaceAll('_', '/');
+      final mod = normalized.length % 4;
+      final padded = mod == 0 ? normalized : '$normalized${'=' * (4 - mod)}';
+      final decodedJson = utf8.decode(
+        base64.decode(padded),
+        allowMalformed: true,
+      );
+      final parsed = jsonDecode(decodedJson);
+      if (parsed is Map<String, dynamic>) {
+        final ps = parsed['ps'];
+        if (ps is String) {
+          final clean = ps.trim();
+          if (clean.isNotEmpty) return clean;
+        }
+      }
+    } on Object {
+      // Malformed VMess JSON falls back cleanly to generic label.
+    }
+    return null;
   }
 
   Future<bool> _persist(

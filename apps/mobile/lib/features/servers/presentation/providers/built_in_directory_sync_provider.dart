@@ -10,6 +10,7 @@ import 'package:mobile/core/providers/app_preferences_provider.dart';
 import 'package:mobile/core/providers/server_profile_repository_provider.dart';
 import 'package:mobile/features/connection/presentation/providers/active_server_provider.dart';
 import 'package:mobile/features/connection/presentation/providers/saved_servers_provider.dart';
+import 'package:mobile/features/connection/presentation/providers/temporarily_unavailable_countries_provider.dart';
 import 'package:mobile/features/servers/data/services/built_in_directory_sync_service.dart';
 import 'package:mobile/features/servers/domain/built_in_feed_config.dart';
 import 'package:shared_utils/shared_utils.dart' show Err, Ok, Result;
@@ -73,9 +74,12 @@ builtInDirectorySyncControllerProvider =
         // The service persists a fallback active server while writing the
         // directory, so the in-memory notifier must re-read it: otherwise a
         // fresh install stays with `null` until the app restarts.
-        onDirectoryChanged: () => ref
-          ..invalidate(savedServersProvider)
-          ..invalidate(activeServerIdProvider),
+        onDirectoryChanged: () {
+          ref
+            ..invalidate(savedServersProvider)
+            ..invalidate(activeServerIdProvider)
+            ..read(temporarilyUnavailableCountriesProvider.notifier).clearAll();
+        },
       );
       ref.onDispose(controller.dispose);
       return controller;

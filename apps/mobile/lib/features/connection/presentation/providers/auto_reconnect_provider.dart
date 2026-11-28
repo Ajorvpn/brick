@@ -32,6 +32,7 @@ import 'package:mobile/features/connection/domain/entities/saved_server.dart'
     show SavedServerProfile;
 import 'package:mobile/features/connection/presentation/providers/active_server_provider.dart';
 import 'package:mobile/features/connection/presentation/providers/connection_state_provider.dart';
+import 'package:mobile/features/connection/presentation/providers/temporarily_unavailable_countries_provider.dart';
 
 /// Represents the discrete lifecycle states of the automatic reconnection
 /// coordinator.
@@ -380,7 +381,14 @@ class AutoReconnectNotifier extends Notifier<AutoReconnectState> {
   void _rememberPhysicalTransports(List<ConnectivityResult> results) {
     final physical = _physicalTransports(results);
     if (physical.isEmpty) return;
+    final changed =
+        _connectivityInitialized &&
+        _lastPhysicalTransports.isNotEmpty &&
+        !setEquals(_lastPhysicalTransports, physical);
     _lastPhysicalTransports = Set<ConnectivityResult>.unmodifiable(physical);
+    if (changed) {
+      ref.read(temporarilyUnavailableCountriesProvider.notifier).clearAll();
+    }
   }
 
   void _handleUnexpectedDrop() {
@@ -430,6 +438,9 @@ class AutoReconnectNotifier extends Notifier<AutoReconnectState> {
       _lastPhysicalTransports = Set<ConnectivityResult>.unmodifiable(
         nextPhysical,
       );
+      if (prevPhysical.isNotEmpty) {
+        ref.read(temporarilyUnavailableCountriesProvider.notifier).clearAll();
+      }
     }
 
     if (_isEffectivelyOffline(results)) {

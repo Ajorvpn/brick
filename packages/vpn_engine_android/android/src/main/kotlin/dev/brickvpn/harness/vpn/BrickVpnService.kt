@@ -13,15 +13,29 @@ import android.os.ParcelFileDescriptor
 import android.util.Log
 import androidx.core.app.NotificationCompat
 import dev.brickvpn.harness.LibboxBootstrap
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
+import java.io.BufferedInputStream
+import java.io.ByteArrayOutputStream
+import java.net.InetSocketAddress
+import java.net.Socket
+import java.nio.charset.StandardCharsets
 import java.util.concurrent.atomic.AtomicReference
+import javax.net.ssl.HttpsURLConnection
+import javax.net.ssl.SSLPeerUnverifiedException
+import javax.net.ssl.SSLSocket
+import javax.net.ssl.SSLSocketFactory
 
 /**
  * Gate A `VpnService`. Wires real Android lifecycle events to the P3-T5
@@ -51,6 +65,10 @@ class BrickVpnService : VpnService() {
     /** P3-T5 machine. Public so instrumented tests can observe real transitions. */
     val stateMachine: VpnStateMachine =
         VpnStateMachine(scope = CoroutineScope(SupervisorJob() + Dispatchers.IO))
+        VpnStateMachine(
+            scope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
+            startWatchdogTimeoutMillis = START_WATCHDOG_TIMEOUT_MILLIS,
+        )
 
     /**
      * Engine seam. A real [LibboxTunnelEngine] since P3-T7.
@@ -122,6 +140,10 @@ class BrickVpnService : VpnService() {
      * released. There is no global flag to spend prematurely.
      */
     private val tunPfd = AtomicReference<ParcelFileDescriptor?>(null)
+    private val verificationJob = AtomicReference<Job?>(null)
+
+    internal var dataPlaneVerifier: suspend (LoopbackProbeConfig) -> Boolean =
+        { cfg -> defaultDataPlaneVerify(cfg) }
 
     override fun onCreate() {
         super.onCreate()
@@ -232,6 +254,7 @@ class BrickVpnService : VpnService() {
 
     private fun requestStart() {
         val pendingConfig = PendingConfigHolder.take()
+        val pendingLaunch = PendingConfigHolder.takeLaunchConfig()
         val result = stateMachine.start()
 
         // A server switch that outruns the previous teardown lands here: the
@@ -256,6 +279,7 @@ class BrickVpnService : VpnService() {
                 if (retry == VpnCommandResult.Accepted) {
                     Log.i(TAG, "start accepted after teardown wait")
                     runStartSequence(pendingConfig)
+                    runStartSequence(pendingLaunch?.configJson, pendingLaunch?.probeConfig)
                 } else {
                     Log.w(TAG, "start rejected after teardown wait: " +
                         "$retry (state=${stateMachine.currentState})")
@@ -267,6 +291,9 @@ class BrickVpnService : VpnService() {
         CommandVerdictHub.publish(CommandKind.START, result)
         when (result) {
             VpnCommandResult.Accepted -> ioScope.launch { runStartSequence(pendingConfig) }
+            VpnCommandResult.Accepted -> ioScope.launch {
+                runStartSequence(pendingLaunch?.configJson, pendingLaunch?.probeConfig)
+            }
             else -> {
                 Log.w(TAG, "start rejected: $result (state=${stateMachine.currentState})")
             }
@@ -306,6 +333,10 @@ class BrickVpnService : VpnService() {
      * sequence owns a descriptor nobody else will close, so it releases it.
      */
     private suspend fun runStartSequence(configJson: String? = null) {
+    private suspend fun runStartSequence(
+        configJson: String? = null,
+        probeConfig: LoopbackProbeConfig? = null,
+    ) {
         val token = stateMachine.activeSession ?: return
         try {
             val isReal = !configJson.isNullOrBlank() &&
@@ -340,6 +371,31 @@ class BrickVpnService : VpnService() {
             }
 
             if (stateMachine.onRunning(token)) Log.i(TAG, "state -> Running")
+            val gatePassed = verifyStartupDataPlane(
+                token = token,
+                probeConfig = probeConfig,
+                stateMachine = stateMachine,
+                verificationJobHolder = verificationJob,
+                verifier = dataPlaneVerifier,
+                onStopEngine = { stopEngine(StopReason.DATA_PLANE_FAILED) },
+                onCleanupAfterFailure = {
+                    if (isLockdownEnabled) {
+                        Log.i(TAG, "Verification failed and lockdown enabled; establishing lockdown TUN")
+                        establishLockdownTun()
+                    } else {
+                        closeTunOnce()
+                        if (!PendingConfigHolder.hasPending() && stopStartIdSafely()) {
+                            stopSelf(latestStartId)
+                        }
+                    }
+                },
+            )
+            if (gatePassed) {
+                Log.i(TAG, "state -> Running")
+            }
+        } catch (cancelled: CancellationException) {
+            Log.i(TAG, "start verification cancelled")
+            throw cancelled
         } catch (t: Throwable) {
             // The reason must be SPECIFIC (ROADMAP P3-T7 "Notes for Agent"): the
             // bare class name `proxyerror` is only gomobile's proxy wrapper and
@@ -363,7 +419,10 @@ class BrickVpnService : VpnService() {
         }
     }
 
+    private fun stopStartIdSafely(): Boolean = latestStartId >= 0
+
     private fun requestStop(reason: StopReason, stopStartId: Int = -1) {
+        verificationJob.getAndSet(null)?.cancel()
         val token = stateMachine.activeSession
         ioScope.launch {
             val result = stateMachine.stop()
@@ -561,8 +620,256 @@ class BrickVpnService : VpnService() {
     }
 
     enum class StopReason { ACTION_STOP, USER_STOP, ON_DESTROY }
+    enum class StopReason { ACTION_STOP, USER_STOP, ON_DESTROY, DATA_PLANE_FAILED }
 
     companion object {
+        private const val START_WATCHDOG_TIMEOUT_MILLIS = 20_000L
+        internal const val DATA_PLANE_UNREACHABLE_CODE = "DATA_PLANE_UNREACHABLE"
+        private const val DATA_PLANE_PROBE_HOST = "www.gstatic.com"
+        private const val DATA_PLANE_PROBE_PORT = 443
+        private const val DATA_PLANE_PROBE_PATH = "/webp/gallery/1.webp"
+        private const val DATA_PLANE_MIN_BYTES = 25_000
+        private const val DATA_PLANE_TIMEOUT_MS = 4_500
+        private const val DATA_PLANE_RETRY_DELAY_MS = 600L
+
+        internal suspend fun verifyStartupDataPlane(
+            token: SessionToken,
+            probeConfig: LoopbackProbeConfig?,
+            stateMachine: VpnStateMachine,
+            verificationJobHolder: AtomicReference<Job?>,
+            verifier: suspend (LoopbackProbeConfig) -> Boolean,
+            onStopEngine: suspend () -> Unit,
+            onCleanupAfterFailure: suspend () -> Unit,
+        ): Boolean {
+            if (probeConfig == null) {
+                return stateMachine.onRunning(token)
+            }
+            val passed = coroutineScope {
+                val job = async { verifier(probeConfig) }
+                verificationJobHolder.set(job)
+                try {
+                    job.await()
+                } finally {
+                    verificationJobHolder.compareAndSet(job, null)
+                }
+            }
+            if (passed) {
+                return stateMachine.onRunning(token)
+            }
+            withContext(NonCancellable) {
+                onStopEngine()
+                stateMachine.onFailure(token, DATA_PLANE_UNREACHABLE_CODE)
+                onCleanupAfterFailure()
+            }
+            return false
+        }
+
+        internal suspend fun defaultDataPlaneVerify(
+            cfg: LoopbackProbeConfig,
+            attemptRunner: (LoopbackProbeConfig, (Socket) -> Unit) -> Boolean = { c, onSock ->
+                probeHttpsAssetViaLoopbackProxy(c, onSocketCreated = onSock)
+            },
+        ): Boolean {
+            if (runAttemptInterruptible(cfg, attemptRunner)) return true
+            delay(DATA_PLANE_RETRY_DELAY_MS)
+            return runAttemptInterruptible(cfg, attemptRunner)
+        }
+
+        private suspend fun runAttemptInterruptible(
+            cfg: LoopbackProbeConfig,
+            attemptRunner: (LoopbackProbeConfig, (Socket) -> Unit) -> Boolean,
+        ): Boolean {
+            val activeSocket = AtomicReference<Socket?>(null)
+            return kotlinx.coroutines.suspendCancellableCoroutine { cont ->
+                cont.invokeOnCancellation {
+                    runCatching { activeSocket.getAndSet(null)?.close() }
+                }
+                val worker = Thread({
+                    val ok = try {
+                        attemptRunner(cfg) { sock ->
+                            activeSocket.set(sock)
+                            if (cont.isCancelled) {
+                                runCatching { sock.close() }
+                            }
+                        }
+                    } catch (_: Throwable) {
+                        false
+                    } finally {
+                        activeSocket.set(null)
+                    }
+                    if (cont.isActive) {
+                        cont.resumeWith(Result.success(ok))
+                    }
+                }, "brick-dp-verify")
+                worker.isDaemon = true
+                worker.start()
+            }
+        }
+
+        internal fun probeHttpsAssetViaLoopbackProxy(
+            cfg: LoopbackProbeConfig,
+            targetHost: String = DATA_PLANE_PROBE_HOST,
+            targetPort: Int = DATA_PLANE_PROBE_PORT,
+            targetPath: String = DATA_PLANE_PROBE_PATH,
+            minBodyBytes: Int = DATA_PLANE_MIN_BYTES,
+            timeoutMs: Int = DATA_PLANE_TIMEOUT_MS,
+            sslSocketFactory: SSLSocketFactory = SSLSocketFactory.getDefault() as SSLSocketFactory,
+            verifyHostname: Boolean = true,
+            onSocketCreated: ((Socket) -> Unit)? = null,
+        ): Boolean {
+            val rawSock = Socket()
+            onSocketCreated?.invoke(rawSock)
+            var sslSock: SSLSocket? = null
+            return try {
+                rawSock.soTimeout = timeoutMs
+                rawSock.connect(InetSocketAddress("127.0.0.1", cfg.port), timeoutMs)
+                val credBytes = "${cfg.username}:${cfg.password}".toByteArray(StandardCharsets.UTF_8)
+                val authB64 = encodeBase64Ascii(credBytes)
+                val out = rawSock.getOutputStream()
+                val connectReq = "CONNECT $targetHost:$targetPort HTTP/1.1\r\n" +
+                    "Host: $targetHost:$targetPort\r\n" +
+                    "Proxy-Authorization: Basic $authB64\r\n\r\n"
+                out.write(connectReq.toByteArray(StandardCharsets.US_ASCII))
+                out.flush()
+
+                val rawIn = BufferedInputStream(rawSock.getInputStream())
+                val connectStatus = readHttpStatusLineAndHeaders(rawIn).first
+                if (connectStatus !in 200..299) {
+                    return false
+                }
+
+                sslSock = (sslSocketFactory.createSocket(rawSock, targetHost, targetPort, true) as SSLSocket).apply {
+                    soTimeout = timeoutMs
+                    startHandshake()
+                }
+                if (verifyHostname && !HttpsURLConnection.getDefaultHostnameVerifier().verify(targetHost, sslSock.session)) {
+                    throw SSLPeerUnverifiedException("Hostname verification failed for $targetHost")
+                }
+
+                val sslOut = sslSock.getOutputStream()
+                val httpReq = "GET $targetPath HTTP/1.1\r\n" +
+                    "Host: $targetHost\r\n" +
+                    "Connection: close\r\n\r\n"
+                sslOut.write(httpReq.toByteArray(StandardCharsets.US_ASCII))
+                sslOut.flush()
+
+                val sslIn = BufferedInputStream(sslSock.getInputStream())
+                val (httpStatus, isChunked) = readHttpStatusLineAndHeaders(sslIn)
+                if (httpStatus != 200) {
+                    return false
+                }
+                val receivedBytes = if (isChunked) {
+                    countChunkedBodyBytes(sslIn, minBodyBytes)
+                } else {
+                    countRawBodyBytes(sslIn, minBodyBytes)
+                }
+                receivedBytes >= minBodyBytes
+            } catch (_: Throwable) {
+                false
+            } finally {
+                try {
+                    sslSock?.close()
+                } catch (_: Throwable) {}
+                try {
+                    rawSock.close()
+                } catch (_: Throwable) {}
+            }
+        }
+
+        private fun readHttpStatusLineAndHeaders(input: BufferedInputStream): Pair<Int, Boolean> {
+            val statusLine = readAsciiLine(input) ?: return (-1 to false)
+            val parts = statusLine.split(' ')
+            val code = parts.getOrNull(1)?.toIntOrNull() ?: return (-1 to false)
+            var isChunked = false
+            while (true) {
+                val line = readAsciiLine(input) ?: break
+                if (line.isEmpty()) break
+                if (line.startsWith("transfer-encoding:", ignoreCase = true) &&
+                    line.contains("chunked", ignoreCase = true)
+                ) {
+                    isChunked = true
+                }
+            }
+            return (code to isChunked)
+        }
+
+        private fun readAsciiLine(input: BufferedInputStream): String? {
+            val buf = ByteArrayOutputStream(128)
+            var prevCr = false
+            while (true) {
+                val b = input.read()
+                if (b == -1) {
+                    return if (buf.size() == 0) null else buf.toString(StandardCharsets.US_ASCII.name())
+                }
+                if (b == '\n'.code) {
+                    val bytes = buf.toByteArray()
+                    val len = if (prevCr && bytes.isNotEmpty()) bytes.size - 1 else bytes.size
+                    return String(bytes, 0, len, StandardCharsets.US_ASCII)
+                }
+                prevCr = (b == '\r'.code)
+                buf.write(b)
+            }
+        }
+
+        private fun countRawBodyBytes(input: BufferedInputStream, target: Int): Int {
+            var total = 0
+            val buf = ByteArray(8192)
+            while (total < target) {
+                val n = input.read(buf)
+                if (n <= 0) break
+                total += n
+            }
+            return total
+        }
+
+        private fun countChunkedBodyBytes(input: BufferedInputStream, target: Int): Int {
+            var total = 0
+            val buf = ByteArray(8192)
+            while (total < target) {
+                val sizeLine = readAsciiLine(input) ?: break
+                val hex = sizeLine.substringBefore(';').trim()
+                val chunkLen = hex.toIntOrNull(16) ?: break
+                if (chunkLen <= 0) break
+                var rem = chunkLen
+                while (rem > 0) {
+                    val toRead = minOf(rem, buf.size)
+                    val n = input.read(buf, 0, toRead)
+                    if (n <= 0) return total
+                    total += n
+                    rem -= n
+                    if (total >= target) return total
+                }
+                readAsciiLine(input) // trailing CRLF after chunk
+            }
+            return total
+        }
+
+        internal fun encodeBase64Ascii(bytes: ByteArray): String {
+            val alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
+            val out = StringBuilder(((bytes.size + 2) / 3) * 4)
+            var i = 0
+            while (i < bytes.size) {
+                val b0 = bytes[i].toInt() and 0xff
+                val b1 = if (i + 1 < bytes.size) bytes[i + 1].toInt() and 0xff else -1
+                val b2 = if (i + 2 < bytes.size) bytes[i + 2].toInt() and 0xff else -1
+                out.append(alphabet[b0 ushr 2])
+                if (b1 < 0) {
+                    out.append(alphabet[(b0 and 0x03) shl 4])
+                    out.append("==")
+                } else {
+                    out.append(alphabet[((b0 and 0x03) shl 4) or (b1 ushr 4)])
+                    if (b2 < 0) {
+                        out.append(alphabet[(b1 and 0x0f) shl 2])
+                        out.append('=')
+                    } else {
+                        out.append(alphabet[((b1 and 0x0f) shl 2) or (b2 ushr 6)])
+                        out.append(alphabet[b2 and 0x3f])
+                    }
+                }
+                i += 3
+            }
+            return out.toString()
+        }
         /**
          * Test seam: lets an instrumented test supply the engine BEFORE
          * `runStartSequence` reads it.

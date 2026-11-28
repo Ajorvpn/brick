@@ -624,6 +624,8 @@ Map<String, dynamic> testEnglishTranslations() => const {
         "Couldn't reach the server directory. Check your connection and try "
         'again.',
     'sync_cached_notice': 'Showing servers saved on this device.',
+    'temporarily_unavailable_network':
+        'Temporarily unavailable on this network',
   },
   'home': {
     'title': 'Brick VPN',
@@ -764,6 +766,11 @@ Map<String, dynamic> testEnglishTranslations() => const {
     'platform_error': 'VPN engine encountered an internal error',
     'unknown': 'An unknown connection error occurred',
     'server_busy': 'A VPN operation is already in progress',
+    'data_plane_unreachable':
+        'Tunnel connected, but internet traffic could not pass through this '
+        'server.',
+    'country_temporarily_unavailable':
+        'Servers in {country} are temporarily unavailable on your network.',
   },
   'add_server': {
     'title': 'Add Server',

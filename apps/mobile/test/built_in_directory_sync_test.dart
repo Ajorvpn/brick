@@ -14,6 +14,7 @@ import 'package:mobile/core/providers/server_profile_repository_provider.dart';
 import 'package:mobile/features/connection/presentation/providers/active_server_provider.dart';
 import 'package:mobile/features/servers/data/services/built_in_directory_sync_service.dart';
 import 'package:mobile/features/servers/domain/built_in_feed_config.dart';
+import 'package:mobile/features/servers/domain/models/server_location_group.dart';
 import 'package:mobile/features/servers/presentation/providers/built_in_directory_sync_provider.dart';
 import 'package:mobile/features/servers/presentation/screens/servers_screen.dart';
 import 'package:shared_utils/shared_utils.dart' show Err, Ok, Result;
@@ -687,5 +688,78 @@ void main() {
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
     });
+  });
+
+  group('VMess ps remark fallback', () {
+    test(
+      'extracts JSON ps remark when #fragment is absent instead of ZZ',
+      () async {
+        final repository = FakeServerProfileRepository(
+          FakeServerProfileDataSource(),
+        );
+        final preferences = FakeAppPreferencesRepository();
+
+        final frPayload = base64Url
+            .encode(
+              utf8.encode(
+                jsonEncode(<String, String>{
+                  'v': '2',
+                  'ps': '🇫🇷 France 01 | VMess',
+                  'add': 'fr.example.com',
+                  'port': '443',
+                  'id': '11111111-2222-3333-4444-555555555555',
+                  'aid': '0',
+                  'net': 'ws',
+                  'type': 'none',
+                  'host': 'fr.example.com',
+                  'path': '/ws',
+                  'tls': 'tls',
+                }),
+              ),
+            )
+            .replaceAll('=', '');
+
+        final jpPayload = base64Encode(
+          utf8.encode(
+            jsonEncode(<String, String>{
+              'v': '2',
+              'ps': '🇯🇵 Japan 02 | VMess',
+              'add': 'jp.example.com',
+              'port': '443',
+              'id': '22222222-3333-4444-5555-666666666666',
+              'aid': '0',
+              'net': 'tcp',
+              'type': 'none',
+              'host': '',
+              'path': '',
+              'tls': '',
+            }),
+          ),
+        );
+
+        final vmessNoFrag = 'vmess://$frPayload';
+        final vmessPadded = 'vmess://$jpPayload';
+
+        final result = await _service(
+          repository: repository,
+          preferences: preferences,
+          fetcher: _body('$vmessNoFrag\n$vmessPadded'),
+        ).forceSync();
+
+        expect(result, isA<DirectorySyncSuccess>());
+        final servers = await repository.getAll();
+        expect(servers, hasLength(2));
+        expect(servers[0].name, equals('🇫🇷 France 01 | VMess'));
+        expect(
+          ServerLocationParser.parse(servers[0].name).countryCode,
+          equals('FR'),
+        );
+        expect(servers[1].name, equals('🇯🇵 Japan 02 | VMess'));
+        expect(
+          ServerLocationParser.parse(servers[1].name).countryCode,
+          equals('JP'),
+        );
+      },
+    );
   });
 }

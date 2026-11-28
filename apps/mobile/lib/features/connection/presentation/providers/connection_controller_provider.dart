@@ -11,6 +11,7 @@ import 'package:core_domain/core_domain.dart'
         Disconnected,
         Disconnecting,
         Error,
+        PlatformError,
         ServerProfile;
 import 'package:core_vpn_engine/core_vpn_engine.dart';
 import 'package:mobile/core/providers/server_profile_repository_provider.dart';
@@ -24,6 +25,7 @@ import 'package:mobile/features/connection/presentation/providers/auto_reconnect
 import 'package:mobile/features/connection/presentation/providers/connection_state_provider.dart';
 import 'package:mobile/features/connection/presentation/providers/kill_switch_provider.dart';
 import 'package:mobile/features/connection/presentation/providers/saved_servers_provider.dart';
+import 'package:mobile/features/connection/presentation/providers/temporarily_unavailable_countries_provider.dart';
 import 'package:mobile/features/servers/domain/models/server_location_group.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
@@ -70,6 +72,21 @@ class ConnectionController extends _$ConnectionController {
     ) {
       final state = next.value;
       if (state is Disconnected || state is Error) {
+        if (state is Error &&
+            state.reason is PlatformError &&
+            (state.reason as PlatformError).detail.contains(
+              'DATA_PLANE_UNREACHABLE',
+            )) {
+          final targetKey =
+              _activeConnectingTargetKey ??
+              ref.read(resolvedLocationTargetProvider).storageKey;
+          final target = ConnectionLocationTarget.fromStorageKey(targetKey);
+          if (target case CountryTarget(:final countryCode)) {
+            ref
+                .read(temporarilyUnavailableCountriesProvider.notifier)
+                .markUnavailable(countryCode);
+          }
+        }
         _activeConnectingServerId = null;
         _activeConnectingTargetKey = null;
       } else if (state is Connected || state is Connecting) {
@@ -77,6 +94,17 @@ class ConnectionController extends _$ConnectionController {
         _activeConnectingTargetKey ??= ref
             .read(resolvedLocationTargetProvider)
             .storageKey;
+        if (state is Connected) {
+          final targetKey =
+              _activeConnectingTargetKey ??
+              ref.read(resolvedLocationTargetProvider).storageKey;
+          final target = ConnectionLocationTarget.fromStorageKey(targetKey);
+          if (target case CountryTarget(:final countryCode)) {
+            ref
+                .read(temporarilyUnavailableCountriesProvider.notifier)
+                .clearCountry(countryCode);
+          }
+        }
       }
     });
 
