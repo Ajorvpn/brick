@@ -18,6 +18,7 @@ import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
+import dev.brickvpn.harness.vpn.ActiveOutboundTagHub
 import dev.brickvpn.harness.vpn.BrickVpnService
 import dev.brickvpn.harness.vpn.CommandCoordinator
 import dev.brickvpn.harness.vpn.CommandVerdictHub
@@ -224,6 +225,39 @@ class VpnEngineAndroidPlugin : FlutterPlugin, ActivityAware {
     internal val trafficHandler = PluginTrafficStatsEventsStreamHandler()
     internal val logHandler = PluginLogEventsStreamHandler()
     private var logEventChannel: EventChannel? = null
+    private var activeOutboundTagEventChannel: EventChannel? = null
+
+    /**
+     * Bridges [ActiveOutboundTagHub] to Dart.
+     *
+     * `writeGroups` runs on a libbox command-client goroutine, while an
+     * [EventChannel.EventSink] must only be used from the main thread, so every
+     * emission is posted to the main looper. The payload is a single opaque
+     * candidate tag (`{"tag": "proxy-1"}` or `{"tag": null}`) — never a
+     * hostname, IP address, or credential.
+     */
+    private val activeOutboundTagHandler = object : EventChannel.StreamHandler {
+        override fun onListen(arguments: Any?, events: EventChannel.EventSink?) {
+            if (events == null) return
+            // Resolved per listen rather than at plugin construction: a main
+            // looper only exists on a device, so building the handler eagerly
+            // would throw under host-JVM unit tests.
+            val mainHandler = Handler(Looper.getMainLooper())
+            val emitter: (String?) -> Unit = { tag ->
+                mainHandler.post {
+                    runCatching { events.success(mapOf("tag" to tag)) }
+                }
+            }
+            ActiveOutboundTagHub.listener = emitter
+            ActiveOutboundTagHub.replayTo(emitter)
+        }
+
+        override fun onCancel(arguments: Any?) {
+            if (ActiveOutboundTagHub.listener != null) {
+                ActiveOutboundTagHub.listener = null
+            }
+        }
+    }
     private var killSwitchMethodChannel: MethodChannel? = null
     private var batteryOptimizationMethodChannel: MethodChannel? = null
     private var secureStorageMethodChannel: MethodChannel? = null
@@ -272,6 +306,13 @@ class VpnEngineAndroidPlugin : FlutterPlugin, ActivityAware {
         logChannel.setStreamHandler(logHandler)
         logEventChannel = logChannel
         LibboxTunnelEngine.globalLogConsumer = { log -> logHandler.onLog(log) }
+
+        val tagChannel = EventChannel(
+            binding.binaryMessenger,
+            "dev.brickvpn.harness/active_outbound_tag",
+        )
+        tagChannel.setStreamHandler(activeOutboundTagHandler)
+        activeOutboundTagEventChannel = tagChannel
 
         val ksChannel = MethodChannel(binding.binaryMessenger, "dev.brickvpn.harness/kill_switch")
         ksChannel.setMethodCallHandler { call, result ->
@@ -390,6 +431,9 @@ class VpnEngineAndroidPlugin : FlutterPlugin, ActivityAware {
         LibboxTunnelEngine.globalLogConsumer = null
         logEventChannel?.setStreamHandler(null)
         logEventChannel = null
+        activeOutboundTagEventChannel?.setStreamHandler(null)
+        activeOutboundTagEventChannel = null
+        ActiveOutboundTagHub.listener = null
         killSwitchMethodChannel?.setMethodCallHandler(null)
         killSwitchMethodChannel = null
         batteryOptimizationMethodChannel?.setMethodCallHandler(null)

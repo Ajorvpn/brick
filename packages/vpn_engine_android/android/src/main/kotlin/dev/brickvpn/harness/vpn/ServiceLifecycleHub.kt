@@ -77,7 +77,7 @@ object ServiceLifecycleHub {
         errorLogger = null
     }
 
-    private fun report(where: String, t: Throwable) {
+    internal fun report(where: String, t: Throwable) {
         try {
             val logger = errorLogger
             if (logger != null) {
@@ -89,6 +89,88 @@ object ServiceLifecycleHub {
             // Deliberately final: created()/destroyed() are documented never to
             // throw, so even a failing errorLogger must not escape. This is the
             // one place in the seam where swallowing is the contract.
+        }
+    }
+}
+
+/**
+ * Deduplicating publisher for the tag of the outbound the live native
+ * `urltest` group has selected (`proxy-0`, `proxy-1`, ...).
+ *
+ * ## Why a hub instead of a direct callback
+ *
+ * `LibboxTunnelEngine` runs inside `BrickVpnService`, a different component
+ * from the Flutter plugin that owns the Dart EventChannel. The engine must not
+ * know about Flutter, and the plugin must not reach into the engine, so both
+ * meet here — the same shape [ServiceLifecycleHub] already uses for the state
+ * machine.
+ *
+ * ## Contract
+ *
+ * - Values are opaque candidate tags, or `null` when no pool is active.
+ *   Never a hostname, IP address, or credential.
+ * - Duplicate publications are dropped, so a switching `urltest` produces one
+ *   event per real change and no event at all while the winner is stable.
+ * - At most one listener (the Dart stream handler). A listener that attaches
+ *   mid-session calls [replayTo] to receive the current winner immediately,
+ *   which [publish] alone would have deduped away.
+ * - Never throws: a throwing listener is caught and routed to
+ *   [ServiceLifecycleHub.errorLogger].
+ */
+object ActiveOutboundTagHub {
+
+    private const val TAG = "ActiveOutboundTagHub"
+
+    private val lock = Any()
+    private var current: String? = null
+    private var hasValue: Boolean = false
+
+    /** The Dart-side sink. `null` (the default) retains the latest value. */
+    @Volatile
+    @JvmStatic
+    var listener: ((String?) -> Unit)? = null
+
+    /** Latest published tag, or `null` when none is active. */
+    @JvmStatic
+    fun currentTag(): String? = synchronized(lock) { current }
+
+    /** Publishes [tag], dropping an unchanged repeat. Never throws. */
+    @JvmStatic
+    fun publish(tag: String?) {
+        val normalized = tag?.trim()?.takeIf { it.isNotEmpty() }
+        val emit: Boolean
+        synchronized(lock) {
+            emit = !hasValue || current != normalized
+            current = normalized
+            hasValue = true
+        }
+        if (!emit) return
+        val sink = listener ?: return
+        try {
+            sink(normalized)
+        } catch (t: Throwable) {
+            ServiceLifecycleHub.report("$TAG listener", t)
+        }
+    }
+
+    /** Replays the retained value to a freshly attached listener. */
+    @JvmStatic
+    fun replayTo(sink: (String?) -> Unit) {
+        val tag = synchronized(lock) { if (hasValue) current else null }
+        try {
+            sink(tag)
+        } catch (t: Throwable) {
+            ServiceLifecycleHub.report("$TAG replay", t)
+        }
+    }
+
+    /** Clears the listener and forgets the retained value (tests call this). */
+    @JvmStatic
+    fun reset() {
+        listener = null
+        synchronized(lock) {
+            current = null
+            hasValue = false
         }
     }
 }

@@ -17,6 +17,7 @@ import 'package:mobile/core/presentation/utils/app_feedback.dart';
 import 'package:mobile/core/presentation/utils/error_mapper.dart';
 import 'package:mobile/features/connection/domain/entities/connection_location_target.dart';
 import 'package:mobile/features/connection/domain/entities/saved_server.dart';
+import 'package:mobile/features/connection/presentation/providers/active_outbound_country_provider.dart';
 import 'package:mobile/features/connection/presentation/providers/active_server_provider.dart';
 import 'package:mobile/features/connection/presentation/providers/auto_reconnect_provider.dart';
 import 'package:mobile/features/connection/presentation/providers/connection_controller_provider.dart';
@@ -119,31 +120,15 @@ class HomeScreen extends ConsumerWidget {
 
     final locationTarget = ref.watch(resolvedLocationTargetProvider);
     final serversStatus = ref.watch(
-      savedServersProvider.select((servers) {
-        final list = servers.asData?.value;
-        final int serverCount;
-        if (list == null) {
-          serverCount = 0;
-        } else {
-          serverCount = switch (locationTarget) {
-            SmartAutoTarget() => list.whereType<SavedServerProfile>().length,
-            CountryTarget(:final countryCode) =>
-              list
-                  .whereType<SavedServerProfile>()
-                  .where(
-                    (server) =>
-                        ServerLocationParser.parse(server.name).countryCode ==
-                        countryCode,
-                  )
-                  .length,
-          };
-        }
-        return (
+      savedServersProvider.select(
+        (servers) => (
           isLoading: servers.isLoading,
           hasError: servers.hasError,
-          serverCount: serverCount,
-        );
-      }),
+        ),
+      ),
+    );
+    final resolvedActiveCountryCode = ref.watch(
+      resolvedActiveCountryCodeProvider,
     );
     final activeServer = ref.watch(activeServerProvider);
     final connStateAsync = ref.watch(connectionStateProvider);
@@ -278,6 +263,7 @@ class HomeScreen extends ConsumerWidget {
                               activeServer: activeServer,
                               locationTarget: locationTarget,
                               isConnected: isConnected,
+                              resolvedCountryCode: resolvedActiveCountryCode,
                             ),
                             const SizedBox(height: BrickSpacing.sm),
                             const ThroughputReadout(),
@@ -342,10 +328,11 @@ class HomeScreen extends ConsumerWidget {
   /// (`Smart Auto` or selected country), or empty state routing to Servers.
   Widget _buildServerCard(
     BuildContext context, {
-    required ({bool isLoading, bool hasError, int serverCount}) status,
+    required ({bool isLoading, bool hasError}) status,
     required SavedServerProfile? activeServer,
     required ConnectionLocationTarget locationTarget,
     required bool isConnected,
+    required String? resolvedCountryCode,
   }) {
     final theme = Theme.of(context);
     final colors = context.brickColors;
@@ -393,21 +380,24 @@ class HomeScreen extends ConsumerWidget {
       final String leadingGlyph;
       final String title;
       final String subtitle;
+      final resolvedCountry = resolvedCountryCode;
       switch (locationTarget) {
         case SmartAutoTarget():
           leadingGlyph = '⚡';
           title = 'servers.smart_auto_title'.tr();
-          subtitle = 'home.location_best_available'.tr();
+          // A live `Smart Auto` session shows the country `urltest` actually
+          // won; until the winner is reported the generic subtitle stays.
+          subtitle = isConnected && resolvedCountry != null
+              ? 'home.smart_auto_connected_country'.tr(
+                  namedArgs: {'country': resolvedCountryLabel(resolvedCountry)},
+                )
+              : 'home.location_best_available'.tr();
         case CountryTarget(:final countryCode):
           leadingGlyph = ServerLocationParser.emojiForCountryCode(countryCode);
           title = countryCode == ServerLocationParser.unknownCountryCode
               ? 'servers.other_locations'.tr()
               : ServerLocationParser.countryNameForCode(countryCode);
-          subtitle = status.serverCount == 1
-              ? 'home.location_auto_selected_one'.tr()
-              : 'home.location_auto_selected'.tr(
-                  namedArgs: {'count': '${status.serverCount}'},
-                );
+          subtitle = 'home.location_country_auto'.tr();
       }
 
       return BrickGlassCard(

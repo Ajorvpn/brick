@@ -12,7 +12,11 @@ import 'vpn_engine_api.g.dart';
 
 /// Implementation of [VpnEngine] and [PoolVpnEngine] for Android using the
 /// Gate A native engine via Pigeon platform channels.
-final class AndroidVpnEngine implements PoolVpnEngine {
+final class AndroidVpnEngine
+    implements
+        PoolVpnEngine,
+        ActiveOutboundTagSource,
+        UrlTestCandidateOrderSource {
   /// Maximum number of candidate outbounds forwarded to native `urltest`.
   static const int kMaxUrlTestCandidates = 10;
 
@@ -25,6 +29,7 @@ final class AndroidVpnEngine implements PoolVpnEngine {
     Stream<VpnStateEvent>? stateEventsStream,
     Stream<TrafficStatsEvent>? trafficStatsEventsStream,
     Stream<String>? logEventsStream,
+    Stream<String?>? activeOutboundTagStream,
     Map<String, dynamic> Function(OutboundConfig config)? outboundSerializer,
   })  : _hostApi = hostApi ?? VpnEngineHostApi(),
         _stateEvents = stateEventsStream ?? stateEvents(),
@@ -33,17 +38,44 @@ final class AndroidVpnEngine implements PoolVpnEngine {
             const EventChannel('dev.brickvpn.harness/log_events')
                 .receiveBroadcastStream()
                 .map((dynamic event) => event.toString()),
+        _activeOutboundTag = activeOutboundTagStream ??
+            const EventChannel('dev.brickvpn.harness/active_outbound_tag')
+                .receiveBroadcastStream()
+                .map(_activeOutboundTagFromEvent),
         _outboundSerializer = outboundSerializer ?? buildSingBoxOutbound;
 
   final VpnEngineHostApi _hostApi;
   final Stream<VpnStateEvent> _stateEvents;
   final Stream<TrafficStatsEvent> _trafficStatsEvents;
   final Stream<String> _logEvents;
+  final Stream<String?> _activeOutboundTag;
   final Map<String, dynamic> Function(OutboundConfig config)
       _outboundSerializer;
 
+  List<String> _lastUrlTestCandidateIds = const <String>[];
+
+  /// Ordered ids submitted to native `urltest` in the most recent pool start;
+  /// index `i` is the candidate native tags `proxy-<i>`.
+  @override
+  List<String> get lastUrlTestCandidateIds => _lastUrlTestCandidateIds;
+
   @override
   Stream<String> get logEvents => _logEvents;
+
+  /// Tag of the native `urltest` winner, `null` when no pool is active.
+  ///
+  /// Native sends `{"tag": "proxy-3"}` (or `{"tag": null}`), never a
+  /// hostname, IP address, or credential — the tag is mapped back to a country
+  /// on the Dart side from the ordered candidate list.
+  @override
+  Stream<String?> get activeOutboundTag => _activeOutboundTag;
+
+  static String? _activeOutboundTagFromEvent(dynamic event) {
+    final Object? raw = event is Map ? event['tag'] : event;
+    if (raw is! String) return null;
+    final trimmed = raw.trim();
+    return trimmed.isEmpty ? null : trimmed;
+  }
 
   @override
   late final Stream<ConnectionState> connectionState = _stateEvents
@@ -97,6 +129,9 @@ final class AndroidVpnEngine implements PoolVpnEngine {
 
   @override
   Future<VpnCommandResult> start(ServerProfile profile) async {
+    // A single-outbound session submits no pool, so no `proxy-<i>` tag can
+    // refer to a stale order from a previous session.
+    _lastUrlTestCandidateIds = const <String>[];
     if (!_isValidRuntimeOutbound(profile.config)) {
       return const VpnCommandRejectedInvalidConfig();
     }
@@ -133,13 +168,16 @@ final class AndroidVpnEngine implements PoolVpnEngine {
       return const VpnCommandRejectedInvalidConfig();
     }
 
+    _lastUrlTestCandidateIds = const <String>[];
     final serializedCandidates = <Map<String, Object?>>[];
+    final submittedIds = <String>[];
     final seenIds = <String>{primary.id};
     ServerProfile effectivePrimary = primary;
     Map<String, Object?>? primaryOutbound =
         _trySerializeRuntimeOutbound(primary);
     if (primaryOutbound != null) {
       serializedCandidates.add(primaryOutbound);
+      submittedIds.add(primary.id);
     } else if (candidates.isEmpty) {
       return const VpnCommandRejectedInvalidConfig();
     }
@@ -160,11 +198,17 @@ final class AndroidVpnEngine implements PoolVpnEngine {
         primaryOutbound = serialized;
       }
       serializedCandidates.add(serialized);
+      submittedIds.add(candidate.id);
     }
 
     if (primaryOutbound == null) {
       return const VpnCommandRejectedInvalidConfig();
     }
+
+    // Published before the command is issued: the controller maps the winning
+    // `proxy-<i>` tag through THIS order, so it must describe exactly the list
+    // native re-tags from index 0.
+    _lastUrlTestCandidateIds = List<String>.unmodifiable(submittedIds);
 
     final profileJson = <String, Object?>{
       'id': effectivePrimary.id,

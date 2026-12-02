@@ -85,7 +85,7 @@ class DataPlaneStartupGateTest {
             stateMachine = sm,
             verificationJobHolder = holder,
             verifier = { cfg ->
-                BrickVpnService.defaultDataPlaneVerify(cfg, initialSettleDelayMs = 0L) { _, _ ->
+                BrickVpnService.defaultDataPlaneVerify(cfg) { _, _ ->
                     attempts++
                     false
                 }
@@ -233,84 +233,5 @@ class DataPlaneStartupGateTest {
             "Probe must abort at the 400 ms total deadline, took ${elapsedMs}ms",
             elapsedMs < 900,
         )
-    }
-
-    @Test
-    fun `defaultDataPlaneVerify waits initialSettleDelayMs before attempt 1`() = runTest {
-        val cfg = LoopbackProbeConfig(port = 40004, username = "u", password = "p")
-        var attemptCount = 0
-        var timeWhenFirstAttemptStarted = -1L
-
-        val job = async {
-            BrickVpnService.defaultDataPlaneVerify(
-                cfg = cfg,
-                initialSettleDelayMs = BrickVpnService.DATA_PLANE_INITIAL_SETTLE_MS,
-            ) { _, _ ->
-                attemptCount++
-                timeWhenFirstAttemptStarted = testScheduler.currentTime
-                true
-            }
-        }
-        runCurrent()
-        assertEquals("Attempt 1 must not start before settle delay", 0, attemptCount)
-
-        advanceUntilIdle()
-        assertTrue(job.await())
-        assertEquals(1, attemptCount)
-        assertEquals(BrickVpnService.DATA_PLANE_INITIAL_SETTLE_MS, timeWhenFirstAttemptStarted)
-    }
-
-    @Test
-    fun `cancelling verificationJob during initialSettleDelayMs aborts before attempt 1`() = runTest {
-        val sm = VpnStateMachine(
-            scope = CoroutineScope(SupervisorJob() + Dispatchers.Default),
-            startWatchdogTimeoutMillis = 25_000L,
-        )
-        sm.start()
-        val token = sm.activeSession!!
-        assertTrue(sm.onPreparingComplete(token))
-
-        val holder = AtomicReference<Job?>(null)
-        var attempts = 0
-        var cancelledCaught = false
-
-        val startTask = async {
-            try {
-                BrickVpnService.verifyStartupDataPlane(
-                    token = token,
-                    probeConfig = LoopbackProbeConfig(port = 40005, username = "u", password = "p"),
-                    stateMachine = sm,
-                    verificationJobHolder = holder,
-                    verifier = { cfg ->
-                        BrickVpnService.defaultDataPlaneVerify(
-                            cfg = cfg,
-                            initialSettleDelayMs = BrickVpnService.DATA_PLANE_INITIAL_SETTLE_MS,
-                        ) { _, _ ->
-                            attempts++
-                            true
-                        }
-                    },
-                    onStopEngine = {},
-                    onCleanupAfterFailure = {},
-                )
-            } catch (_: CancellationException) {
-                cancelledCaught = true
-                false
-            }
-        }
-
-        // Advance partway through settle window (600ms < 1200ms)
-        testScheduler.advanceTimeBy(600L)
-        runCurrent()
-        assertEquals(0, attempts)
-
-        assertEquals(VpnCommandResult.Accepted, sm.stop())
-        holder.getAndSet(null)?.cancel()
-        advanceUntilIdle()
-
-        assertFalse(startTask.await())
-        assertTrue(cancelledCaught)
-        assertEquals(0, attempts)
-        sm.close()
     }
 }

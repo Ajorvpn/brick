@@ -15,6 +15,7 @@ import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -757,7 +758,7 @@ class PigeonVpnApiImplTest {
         assertEquals("2m", urltest.getString("interval"))
         assertEquals(150, urltest.getInt("tolerance"))
         assertEquals("15m", urltest.getString("idle_timeout"))
-        assertTrue(urltest.getBoolean("interrupt_exist_connections"))
+        // v0.4.0 keeps established flows alive across a `urltest` switch.
         assertFalse(urltest.getBoolean("interrupt_exist_connections"))
         val memberTags = urltest.getJSONArray("outbounds")
         assertEquals(3, memberTags.length())
@@ -1066,6 +1067,102 @@ class PigeonVpnApiImplTest {
             impl.buildConfigJson(mapOf("type" to "block"), isBlock = true, candidates = null, probeConfig = probeCfg),
         )
         assertEquals(1, blockRoot.getJSONArray("inbounds").length())
+    }
+
+    @Test
+    fun `default probeConfigFactory uses the constant brick-probe username with a fresh random password`() {
+        val first = PigeonVpnApiImpl.defaultLoopbackProbeConfig()
+        val second = PigeonVpnApiImpl.defaultLoopbackProbeConfig()
+
+        assertEquals("brick-probe", PigeonVpnApiImpl.PROBE_IN_USERNAME)
+        assertEquals(PigeonVpnApiImpl.PROBE_IN_USERNAME, first.username)
+        assertTrue("password must not be empty", first.password.isNotEmpty())
+        assertTrue(
+            "password must be a 32-char hex token, got '${first.password}' (${first.password.length} chars)",
+            Regex("^[0-9a-f]{32}$").matches(first.password),
+        )
+        assertNotEquals(
+            "every session must get a fresh secret",
+            first.password,
+            second.password,
+        )
+
+        val impl = PigeonVpnApiImpl(appContext = dummyContext, coordinator = coordinator)
+        val root = org.json.JSONObject(
+            impl.buildConfigJson(
+                mapOf("type" to "vless", "server" to "198.51.100.1", "server_port" to 443),
+                isBlock = false,
+                candidates = null,
+                probeConfig = first,
+            ),
+        )
+        val user = root.getJSONArray("inbounds")
+            .getJSONObject(1)
+            .getJSONArray("users")
+            .getJSONObject(0)
+        assertEquals("brick-probe", user.getString("username"))
+        assertEquals(first.password, user.getString("password"))
+    }
+
+    @Test
+    fun `generated config with a urltest pool passes sing-box check`() {
+        val impl = PigeonVpnApiImpl(appContext = dummyContext, coordinator = coordinator)
+        val probe = PigeonVpnApiImpl.defaultLoopbackProbeConfig()
+
+        fun candidate(host: String): Map<String, Any> = mapOf(
+            "type" to "vless",
+            "server" to host,
+            "server_port" to 443,
+            "uuid" to java.util.UUID.randomUUID().toString(),
+        )
+
+        val configJson = impl.buildConfigJson(
+            candidate("probe-a.invalid"),
+            isBlock = false,
+            candidates = listOf(candidate("probe-a.invalid"), candidate("probe-b.invalid")),
+            probeConfig = probe,
+        )
+
+        val root = org.json.JSONObject(configJson)
+        assertEquals(2, root.getJSONArray("inbounds").length())
+        val probeUser = root.getJSONArray("inbounds")
+            .getJSONObject(1)
+            .getJSONArray("users")
+            .getJSONObject(0)
+        assertEquals("brick-probe", probeUser.getString("username"))
+
+        // The native winning-country mapping resolves `proxy-<index>` against
+        // the ordered candidate list, so the pool's tag scheme is part of the
+        // contract this test pins.
+        val outbounds = root.getJSONArray("outbounds")
+        val tags = (0 until outbounds.length()).map { outbounds.getJSONObject(it).getString("tag") }
+        assertTrue(
+            "urltest pool tags missing from $tags",
+            tags.containsAll(listOf("proxy-0", "proxy-1", "proxy", "direct-out")),
+        )
+
+        // A real semantic validation runs whenever a `sing-box` binary is
+        // provided; the file lives in the system temp directory and is always
+        // deleted. The password is written to that file and never printed.
+        val singBox = System.getenv("SING_BOX_BIN")
+        val file = java.io.File.createTempFile("brick-config-", ".json")
+        try {
+            file.writeText(configJson)
+            // Optional export for an out-of-process `sing-box check` run in
+            // CI or a manual audit. Nothing is printed; the caller owns the
+            // file and deletes it.
+            System.getenv("SING_BOX_CONFIG_OUT")?.takeIf { it.isNotBlank() }?.let { out ->
+                java.io.File(out).writeText(configJson)
+            }
+            if (singBox.isNullOrBlank()) return
+            val process = ProcessBuilder(singBox, "check", "-c", file.absolutePath)
+                .redirectErrorStream(true)
+                .start()
+            val output = process.inputStream.bufferedReader().readText()
+            assertEquals("sing-box check failed: $output", 0, process.waitFor())
+        } finally {
+            file.delete()
+        }
     }
 
     @Test

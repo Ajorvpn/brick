@@ -15,6 +15,7 @@ import 'package:mobile/core/presentation/utils/error_mapper.dart';
 import 'package:mobile/core/providers/app_preferences_provider.dart';
 import 'package:mobile/features/connection/domain/entities/connection_location_target.dart';
 import 'package:mobile/features/connection/domain/entities/saved_server.dart';
+import 'package:mobile/features/connection/presentation/providers/active_outbound_country_provider.dart';
 import 'package:mobile/features/connection/presentation/providers/active_server_provider.dart';
 import 'package:mobile/features/connection/presentation/providers/auto_reconnect_provider.dart';
 import 'package:mobile/features/connection/presentation/providers/connection_controller_provider.dart';
@@ -118,7 +119,7 @@ class _ServersScreenState extends ConsumerState<ServersScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            _buildHeader(context, data),
+            _buildHeader(context),
             _buildDirectorySyncBanner(context, data),
             Expanded(
               child: listAsync.when(
@@ -143,9 +144,8 @@ class _ServersScreenState extends ConsumerState<ServersScreen> {
   // Header
   // ---------------------------------------------------------------------------
 
-  Widget _buildHeader(BuildContext context, GroupedServerList? data) {
+  Widget _buildHeader(BuildContext context) {
     final theme = Theme.of(context);
-    final colors = context.brickColors;
     final refreshingIds =
         ref.watch(serverManagementControllerProvider).value ?? const <String>{};
     final isRefreshing = refreshingIds.isNotEmpty;
@@ -175,22 +175,6 @@ class _ServersScreenState extends ConsumerState<ServersScreen> {
                         style: theme.textTheme.titleLarge,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 6,
-                        vertical: 2,
-                      ),
-                      decoration: BoxDecoration(
-                        color: colors.surfaceElevated,
-                        borderRadius: BorderRadius.circular(BrickRadius.xs),
-                        border: Border.all(color: colors.glassBorder),
-                      ),
-                      child: Text(
-                        (data?.totalCount ?? 0).toString(),
-                        style: BrickTypography.monoLog(color: colors.textMuted),
                       ),
                     ),
                   ],
@@ -611,7 +595,6 @@ class _ServersScreenState extends ConsumerState<ServersScreen> {
               _buildActiveSpotlight(
                 context,
                 locationTarget,
-                allCountryGroups,
                 isConnected,
               ),
             ],
@@ -626,7 +609,6 @@ class _ServersScreenState extends ConsumerState<ServersScreen> {
               if (showSmartAuto) ...[
                 _buildSmartAutoCard(
                   context,
-                  countryCount: allCountryGroups.length,
                   isSelected: locationTarget is SmartAutoTarget,
                   isConnected: isConnected,
                 ),
@@ -722,12 +704,13 @@ class _ServersScreenState extends ConsumerState<ServersScreen> {
   Widget _buildActiveSpotlight(
     BuildContext context,
     ConnectionLocationTarget target,
-    List<CountryLocationGroup> countryGroups,
     bool isConnected,
   ) {
     final theme = Theme.of(context);
     final colors = context.brickColors;
     final accentColor = isConnected ? colors.stateConnected : colors.brandBrick;
+
+    final resolvedCountry = ref.watch(resolvedActiveCountryCodeProvider);
 
     final String leadingGlyph;
     final String title;
@@ -736,24 +719,19 @@ class _ServersScreenState extends ConsumerState<ServersScreen> {
       case SmartAutoTarget():
         leadingGlyph = '⚡';
         title = 'servers.smart_auto_title'.tr();
-        subtitle = 'servers.smart_auto_subtitle'.tr();
+        // The winning country `urltest` actually selected, shown only while a
+        // `Smart Auto` session is connected and the winner is known.
+        subtitle = isConnected && resolvedCountry != null
+            ? 'servers.smart_auto_connected_country'.tr(
+                namedArgs: {'country': resolvedCountryLabel(resolvedCountry)},
+              )
+            : 'servers.smart_auto_subtitle'.tr();
       case CountryTarget(:final countryCode):
-        var serverCount = 0;
-        for (final group in countryGroups) {
-          if (group.countryCode == countryCode) {
-            serverCount = group.totalServerCount;
-            break;
-          }
-        }
         leadingGlyph = ServerLocationParser.emojiForCountryCode(countryCode);
         title = countryCode == ServerLocationParser.unknownCountryCode
             ? 'servers.other_locations'.tr()
             : ServerLocationParser.countryNameForCode(countryCode);
-        subtitle = serverCount == 1
-            ? 'servers.server_count_one'.tr()
-            : 'servers.country_auto_subtitle'.tr(
-                namedArgs: {'count': '$serverCount'},
-              );
+        subtitle = 'servers.country_auto_clean_subtitle'.tr();
     }
 
     return BrickGlassCard(
@@ -975,7 +953,6 @@ class _ServersScreenState extends ConsumerState<ServersScreen> {
 
   Widget _buildSmartAutoCard(
     BuildContext context, {
-    required int countryCount,
     required bool isSelected,
     required bool isConnected,
   }) {
@@ -984,6 +961,16 @@ class _ServersScreenState extends ConsumerState<ServersScreen> {
     final accentColor = isSelected && isConnected
         ? colors.stateConnected
         : colors.brandBrick;
+
+    final resolvedCountry = ref.watch(resolvedActiveCountryCodeProvider);
+    // Count-free by design: a live selected session names the winning country
+    // `urltest` actually chose, otherwise the generic subtitle. No server count
+    // is ever rendered here.
+    final autoSubtitle = isSelected && isConnected && resolvedCountry != null
+        ? 'servers.smart_auto_connected_country'.tr(
+            namedArgs: {'country': resolvedCountryLabel(resolvedCountry)},
+          )
+        : 'servers.smart_auto_subtitle'.tr();
 
     return BrickGlassCard(
       key: const ValueKey<String>('server_location_auto'),
@@ -1035,9 +1022,7 @@ class _ServersScreenState extends ConsumerState<ServersScreen> {
                         ),
                         const SizedBox(height: 2),
                         Text(
-                          'servers.smart_auto_country_count'.tr(
-                            namedArgs: {'count': '$countryCount'},
-                          ),
+                          autoSubtitle,
                           style: TextStyle(
                             fontFamily: BrickTypography.primaryFontFamily,
                             fontSize: BrickTypography.sizeLabel,
@@ -1087,13 +1072,12 @@ class _ServersScreenState extends ConsumerState<ServersScreen> {
         expiresAt != null &&
         expiresAt.isAfter(ref.read(unavailableCountriesClockProvider)());
 
+    // Count-free subtitle. The dimmed "temporarily unavailable" state is
+    // preserved exactly: it is the only subtitle that carries information the
+    // user must act on.
     final subtitle = isTemporarilyUnavailable
         ? 'servers.temporarily_unavailable_network'.tr()
-        : (group.totalServerCount == 1
-              ? 'servers.server_count_one'.tr()
-              : 'servers.server_count'.tr(
-                  namedArgs: {'count': '${group.totalServerCount}'},
-                ));
+        : 'servers.location_available'.tr();
 
     return Opacity(
       opacity: isTemporarilyUnavailable ? 0.55 : 1.0,

@@ -263,7 +263,13 @@ void main() {
           findsOneWidget,
         );
         expect(find.text('Other Locations'), findsOneWidget);
-        expect(find.text('1 server'), findsAtLeast(1));
+        expect(
+          find.descendant(
+            of: find.byKey(const ValueKey<String>('country_group_ZZ')),
+            matching: find.text('Available'),
+          ),
+          findsOneWidget,
+        );
         expect(
           find.byKey(
             ValueKey<String>('server_tile_${dataSource.records.first.id}'),
@@ -350,7 +356,7 @@ void main() {
           findsOneWidget,
         );
         expect(
-          find.descendant(of: zzGroup, matching: find.text('3 servers')),
+          find.descendant(of: zzGroup, matching: find.text('Available')),
           findsOneWidget,
         );
         expect(find.text('Standalone1'), findsNothing);
@@ -638,7 +644,13 @@ void main() {
         find.byKey(const ValueKey<String>('country_group_ZZ')),
         findsOneWidget,
       );
-      expect(find.text('2 servers'), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byKey(const ValueKey<String>('country_group_ZZ')),
+          matching: find.text('Available'),
+        ),
+        findsOneWidget,
+      );
 
       final container = ProviderScope.containerOf(
         tester.element(find.byType(ServersScreen)),
@@ -647,7 +659,13 @@ void main() {
           .read(serverManagementControllerProvider.notifier)
           .duplicateServer(dataSource.savedProfiles.first);
       await tester.pumpAndSettle();
-      expect(find.text('3 servers'), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byKey(const ValueKey<String>('country_group_ZZ')),
+          matching: find.text('Available'),
+        ),
+        findsOneWidget,
+      );
     });
 
     testWidgets(
@@ -711,7 +729,7 @@ void main() {
         final zzGroup = find.byKey(const ValueKey<String>('country_group_ZZ'));
         expect(zzGroup, findsOneWidget);
         expect(
-          find.descendant(of: zzGroup, matching: find.text('1 server')),
+          find.descendant(of: zzGroup, matching: find.text('Available')),
           findsOneWidget,
         );
 
@@ -723,7 +741,7 @@ void main() {
         // Error feedback displayed and existing server count preserved!
         expect(find.byType(SnackBar), findsOneWidget);
         expect(
-          find.descendant(of: zzGroup, matching: find.text('1 server')),
+          find.descendant(of: zzGroup, matching: find.text('Available')),
           findsOneWidget,
         );
 
@@ -742,7 +760,7 @@ void main() {
         expect(find.byType(SnackBar), findsOneWidget);
         expect(find.text('Successfully imported 2 servers'), findsOneWidget);
         expect(
-          find.descendant(of: zzGroup, matching: find.text('2 servers')),
+          find.descendant(of: zzGroup, matching: find.text('Available')),
           findsOneWidget,
         );
       },
@@ -802,7 +820,13 @@ void main() {
           find.byKey(const ValueKey<String>('country_group_ZZ')),
           findsOneWidget,
         );
-        expect(find.text('2 servers'), findsOneWidget);
+        expect(
+          find.descendant(
+            of: find.byKey(const ValueKey<String>('country_group_ZZ')),
+            matching: find.text('Available'),
+          ),
+          findsOneWidget,
+        );
 
         final subId = dataSource.subscriptions.first.id;
         final deleteSubKey = ValueKey<String>('subscription_delete_$subId');
@@ -891,7 +915,13 @@ void main() {
           dataSource.savedProfiles[0].id,
           isNot(equals(dataSource.savedProfiles[1].id)),
         );
-        expect(find.text('3 servers'), findsOneWidget);
+        expect(
+          find.descendant(
+            of: find.byKey(const ValueKey<String>('country_group_ZZ')),
+            matching: find.text('Available'),
+          ),
+          findsOneWidget,
+        );
       },
     );
 
@@ -1138,7 +1168,7 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(find.text('United Kingdom'), findsOneWidget);
-        expect(find.text('Auto-selected · 1 server'), findsOneWidget);
+        expect(find.text('Best server in this location'), findsOneWidget);
 
         // Tap the dashboard orb
         await tester.tap(

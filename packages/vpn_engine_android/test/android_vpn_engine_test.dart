@@ -742,6 +742,30 @@ void main() {
         expect(candidates, hasLength(2));
         expect(candidates[0]['server'], 'good-sg01.example.com');
         expect(candidates[1]['server'], 'vpn.example.com');
+        expect(
+          engine.lastUrlTestCandidateIds,
+          equals(<String>['sg-01', testProfile.id]),
+          reason: 'the published order must match the promoted, filtered '
+              'list that native tags from proxy-0',
+        );
+      },
+    );
+
+    test(
+      'start() clears the pool order published by a previous startPool()',
+      () async {
+        final poolResult = await engine.startPool(testProfile, [testProfile]);
+        expect(poolResult, const VpnCommandAccepted());
+        expect(
+            engine.lastUrlTestCandidateIds, equals(<String>[testProfile.id]));
+
+        final singleResult = await engine.start(testProfile);
+        expect(singleResult, const VpnCommandAccepted());
+        expect(
+          engine.lastUrlTestCandidateIds,
+          isEmpty,
+          reason: 'a single-outbound session has no proxy-<i> tags to map',
+        );
       },
     );
 

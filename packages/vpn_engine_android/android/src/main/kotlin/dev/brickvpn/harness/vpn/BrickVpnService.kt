@@ -64,7 +64,6 @@ class BrickVpnService : VpnService() {
 
     /** P3-T5 machine. Public so instrumented tests can observe real transitions. */
     val stateMachine: VpnStateMachine =
-        VpnStateMachine(scope = CoroutineScope(SupervisorJob() + Dispatchers.IO))
         VpnStateMachine(
             scope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
             startWatchdogTimeoutMillis = START_WATCHDOG_TIMEOUT_MILLIS,
@@ -253,7 +252,6 @@ class BrickVpnService : VpnService() {
     // ------------------------------------------------------------- transitions
 
     private fun requestStart() {
-        val pendingConfig = PendingConfigHolder.take()
         val pendingLaunch = PendingConfigHolder.takeLaunchConfig()
         val result = stateMachine.start()
 
@@ -278,7 +276,6 @@ class BrickVpnService : VpnService() {
                 CommandVerdictHub.publish(CommandKind.START, retry)
                 if (retry == VpnCommandResult.Accepted) {
                     Log.i(TAG, "start accepted after teardown wait")
-                    runStartSequence(pendingConfig)
                     runStartSequence(pendingLaunch?.configJson, pendingLaunch?.probeConfig)
                 } else {
                     Log.w(TAG, "start rejected after teardown wait: " +
@@ -290,7 +287,6 @@ class BrickVpnService : VpnService() {
 
         CommandVerdictHub.publish(CommandKind.START, result)
         when (result) {
-            VpnCommandResult.Accepted -> ioScope.launch { runStartSequence(pendingConfig) }
             VpnCommandResult.Accepted -> ioScope.launch {
                 runStartSequence(pendingLaunch?.configJson, pendingLaunch?.probeConfig)
             }
@@ -332,12 +328,14 @@ class BrickVpnService : VpnService() {
      * below is therefore not just a legality guard: when it is refused, this
      * sequence owns a descriptor nobody else will close, so it releases it.
      */
-    private suspend fun runStartSequence(configJson: String? = null) {
     private suspend fun runStartSequence(
         configJson: String? = null,
         probeConfig: LoopbackProbeConfig? = null,
     ) {
         val token = stateMachine.activeSession ?: return
+        // Fresh session: no `urltest` winner exists until the command client
+        // reports one, so a stale country flag can never survive a restart.
+        ActiveOutboundTagHub.publish(null)
         try {
             val isReal = !configJson.isNullOrBlank() &&
                 configJson.contains("\"type\": \"block\"") != true &&
@@ -467,6 +465,9 @@ class BrickVpnService : VpnService() {
      * applies to `runCatching { … }` just as much as to a bare try/catch.
      */
     private suspend fun stopEngine(reason: StopReason) {
+        // Cleared before the engine teardown so the UI drops the resolved
+        // country at the same moment the tunnel starts going down.
+        ActiveOutboundTagHub.publish(null)
         runCatching { engine.stop() }
             .onFailure {
                 Log.w(
@@ -619,7 +620,6 @@ class BrickVpnService : VpnService() {
             .build()
     }
 
-    enum class StopReason { ACTION_STOP, USER_STOP, ON_DESTROY }
     enum class StopReason { ACTION_STOP, USER_STOP, ON_DESTROY, DATA_PLANE_FAILED }
 
     companion object {

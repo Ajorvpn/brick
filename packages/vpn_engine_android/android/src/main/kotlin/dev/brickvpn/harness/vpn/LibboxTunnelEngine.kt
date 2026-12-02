@@ -28,6 +28,7 @@ class LibboxTunnelEngine(
     private val socketProtector: (Int) -> Unit = {},
     private val onLogReceived: (String) -> Unit = {},
     private val appContext: Context? = null,
+    private val onActiveOutboundTag: (String?) -> Unit = ActiveOutboundTagHub::publish,
 ) : TunnelEngine {
 
     constructor(configJsonProvider: () -> String) : this(
@@ -61,6 +62,17 @@ class LibboxTunnelEngine(
 
     private val running = AtomicBoolean(false)
 
+    /**
+     * Last tag handed to [onActiveOutboundTag], plus whether anything was ever
+     * published. Together they dedupe `urltest` telemetry so a stable winner
+     * emits nothing and a real switch (`proxy-1` -> `proxy-0`) emits once.
+     */
+    private var lastPublishedTag: String? = null
+    private var hasPublishedTag = false
+
+    /** Guards [lastPublishedTag] / [hasPublishedTag]. */
+    private val tagLock = Any()
+
     private val serverHandler = object : CommandServerHandler {
         override fun serviceStop() {
             Log.i(tag, "CommandServerHandler.serviceStop")
@@ -92,6 +104,9 @@ class LibboxTunnelEngine(
     override suspend fun start(tunFd: Int, configJson: String?) {
         check(commandServer == null) { "start() called while a libbox service is already running" }
         lentFd = tunFd
+        // A new session starts with no known winner: drop any previous tag so
+        // the UI cannot show a stale country while the pool is re-probing.
+        resetActiveTagTracking()
         val pi = LibboxPlatformInterface(
             context = appContext,
             tunFdProvider = { currentLentFd() },
@@ -109,7 +124,14 @@ class LibboxTunnelEngine(
 
             val client = Libbox.newCommandClient(
                 createLogClientHandler(),
-                CommandClientOptions().apply { addCommand(Libbox.CommandLog) },
+                CommandClientOptions().apply {
+                    addCommand(Libbox.CommandLog)
+                    // `CommandClientOptions` accepts multiple commands
+                    // (verified against the vendored `libbox.aar` with javap),
+                    // so `urltest` group telemetry rides this same connection
+                    // instead of a second RPC client.
+                    addCommand(Libbox.CommandGroup)
+                },
             )
             logClient = client
             withContext(Dispatchers.IO) {
@@ -127,6 +149,7 @@ class LibboxTunnelEngine(
             commandServer = null
             platformInterface = null
             lentFd = null
+            publishActiveTag(null)
             val errLine = "ERROR libbox start failed: ${t.javaClass.simpleName}: ${t.message}"
             Log.e(tag, errLine)
             runCatching { onLogReceived(errLine) }
@@ -154,6 +177,9 @@ class LibboxTunnelEngine(
             toClose?.close()
         }
         running.set(false)
+        // No pool is alive any more: the resolved winner must disappear
+        // immediately on disconnect / failure.
+        publishActiveTag(null)
         Log.i(tag, "libbox CommandServer closed")
     }
 
@@ -176,7 +202,9 @@ class LibboxTunnelEngine(
 
         override fun writeConnectionEvents(events: ConnectionEvents?) {}
 
-        override fun writeGroups(groups: OutboundGroupIterator?) {}
+        override fun writeGroups(groups: OutboundGroupIterator?) {
+            handleGroups(groups)
+        }
 
         override fun writeLogs(messageList: LogIterator?) {
             if (messageList == null) return
@@ -190,6 +218,62 @@ class LibboxTunnelEngine(
         override fun writeOutbounds(outbounds: OutboundGroupItemIterator?) {}
 
         override fun writeStatus(message: StatusMessage?) {}
+    }
+
+    /**
+     * Reads every group sing-box pushed and republishes the active winner.
+     *
+     * A `null` iterator is treated as "no groups": the tag clears, which is
+     * the honest state when the command client reconnects or the service is
+     * shutting down.
+     */
+    internal fun handleGroups(groups: OutboundGroupIterator?) {
+        val snapshots = ArrayList<GroupSnapshot>(4)
+        if (groups != null) {
+            while (groups.hasNext()) {
+                val group = groups.next() ?: continue
+                snapshots.add(
+                    GroupSnapshot(
+                        tag = group.tag ?: "",
+                        type = group.type ?: "",
+                        selected = group.selected,
+                    ),
+                )
+            }
+        }
+        handleGroupSnapshots(snapshots)
+    }
+
+    /**
+     * Pure half of [handleGroups]: picks the winner from already-read groups.
+     *
+     * Split out so the selection + dedupe path is JVM-testable without
+     * constructing gomobile proxy objects, which need the native library.
+     */
+    internal fun handleGroupSnapshots(snapshots: List<GroupSnapshot>) {
+        publishActiveTag(chooseActiveOutboundTag(snapshots))
+    }
+
+    /** Deduped publish of the active tag. Never throws into the libbox thread. */
+    internal fun publishActiveTag(outboundTag: String?) {
+        val normalized = outboundTag?.trim()?.takeIf { it.isNotEmpty() }
+        synchronized(tagLock) {
+            if (hasPublishedTag && lastPublishedTag == normalized) return
+            lastPublishedTag = normalized
+            hasPublishedTag = true
+        }
+        try {
+            onActiveOutboundTag(normalized)
+        } catch (t: Throwable) {
+            Log.w(tag, "active outbound tag listener failed: ${t.message}")
+        }
+    }
+
+    private fun resetActiveTagTracking() {
+        synchronized(tagLock) {
+            lastPublishedTag = null
+            hasPublishedTag = false
+        }
     }
 
     private fun forwardLogLine(level: Int, rawMessage: String) {
@@ -206,9 +290,45 @@ class LibboxTunnelEngine(
 
     fun isRunning(): Boolean = running.get()
 
+    /**
+     * The `urltest` group tag the Brick VPN config assigns in
+     * `PigeonVpnApiImpl.buildConfigJson` (`"tag": "proxy"`).
+     */
+    internal data class GroupSnapshot(
+        val tag: String,
+        val type: String,
+        val selected: String?,
+    )
+
     companion object {
         @Volatile
         var globalLogConsumer: ((String) -> Unit)? = null
+
+        /** Tag of the `urltest` group Brick VPN's config emits. */
+        internal const val ACTIVE_GROUP_TAG = "proxy"
+
+        /** Outbound type of that group. */
+        internal const val ACTIVE_GROUP_TYPE = "urltest"
+
+        /**
+         * Picks the selected member of the active `urltest` group.
+         *
+         * Prefers the exact `proxy` tag, falls back to any `urltest` group, and
+         * returns `null` when neither exists or the selection is empty — never
+         * a guess, because a wrong country flag is worse than none.
+         */
+        internal fun chooseActiveOutboundTag(groups: List<GroupSnapshot>): String? {
+            // The type filter comes first: a `selector` may carry the same
+            // `proxy` tag, and reporting its manual pick as the `urltest`
+            // winner would show a country the pool never chose.
+            val autoGroups = groups.filter {
+                it.type.trim().equals(ACTIVE_GROUP_TYPE, ignoreCase = true)
+            }
+            val group = autoGroups.firstOrNull { it.tag.trim() == ACTIVE_GROUP_TAG }
+                ?: autoGroups.firstOrNull()
+                ?: return null
+            return group.selected?.trim()?.takeIf { it.isNotEmpty() }
+        }
 
         private const val LEVEL_PANIC = 0
         private const val LEVEL_FATAL = 1

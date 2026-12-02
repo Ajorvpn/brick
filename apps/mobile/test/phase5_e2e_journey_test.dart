@@ -224,7 +224,14 @@ void main() {
       );
       // Feed strip renders the subscription name cleanly once
       expect(find.text('FastVPN Subscription'), findsOneWidget);
-      expect(find.text('4'), findsOneWidget); // header total count pill
+      // Count-free UI: the location card never renders a server total.
+      expect(
+        find.descendant(
+          of: find.byKey(const ValueKey<String>('country_group_ZZ')),
+          matching: find.textContaining(RegExp(r'\b\d+ servers?\b')),
+        ),
+        findsNothing,
+      );
       expect(find.text('2'), findsOneWidget); // feed count badge
 
       // Zero secret token/URL leakage in UI
@@ -272,11 +279,18 @@ void main() {
       await tester.pumpAndSettle();
 
       final copyName = '${subNode1.name} (Copy)';
-      expect(find.text('5'), findsOneWidget); // header total count pill
+      // Count-free UI: the location card never renders a server total.
       expect(
         find.descendant(
           of: find.byKey(const ValueKey<String>('country_group_ZZ')),
-          matching: find.text('3 servers'),
+          matching: find.textContaining(RegExp(r'\b\d+ servers?\b')),
+        ),
+        findsNothing,
+      );
+      expect(
+        find.descendant(
+          of: find.byKey(const ValueKey<String>('country_group_ZZ')),
+          matching: find.text('Available'),
         ),
         findsOneWidget,
       );
@@ -300,11 +314,18 @@ void main() {
       await serverMgmt.deleteServer(copyNode.id);
       await tester.pumpAndSettle();
 
-      expect(find.text('4'), findsOneWidget); // header total count pill
+      // Count-free UI: the location card never renders a server total.
       expect(
         find.descendant(
           of: find.byKey(const ValueKey<String>('country_group_ZZ')),
-          matching: find.text('2 servers'),
+          matching: find.textContaining(RegExp(r'\b\d+ servers?\b')),
+        ),
+        findsNothing,
+      );
+      expect(
+        find.descendant(
+          of: find.byKey(const ValueKey<String>('country_group_ZZ')),
+          matching: find.text('Available'),
         ),
         findsOneWidget,
       );
@@ -330,7 +351,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('United Kingdom'), findsOneWidget);
-      expect(find.text('Auto-selected · 1 server'), findsOneWidget);
+      expect(find.text('Best server in this location'), findsOneWidget);
 
       final connectToggle = find.byKey(
         const ValueKey<String>('home_connect_toggle_button'),

@@ -139,12 +139,10 @@ class PigeonVpnApiImpl(
         if (effectiveOutbound == null) return VpnCommandOutcome.REJECTED_INVALID_CONFIG
         if (prepareChecker(appContext) != null) return VpnCommandOutcome.REJECTED_PERMISSION_DENIED
 
-        val configJson = buildConfigJson(effectiveOutbound, isBlock, candidates)
         val probeConfig = if (isBlock) null else probeConfigFactory()
         val configJson = buildConfigJson(effectiveOutbound, isBlock, candidates, probeConfig)
 
         val outcome = coordinator.run(CommandKind.START) {
-            PendingConfigHolder.put(configJson)
             PendingConfigHolder.put(configJson, probeConfig)
             try {
                 startServiceLauncher()
@@ -238,7 +236,9 @@ class PigeonVpnApiImpl(
                         .put("interval", URLTEST_INTERVAL)
                         .put("tolerance", URLTEST_TOLERANCE_MS)
                         .put("idle_timeout", URLTEST_IDLE_TIMEOUT)
-                        .put("interrupt_exist_connections", true),
+                        // v0.4.0 shipped this as `false`: a `urltest` switch must
+                        // not tear down the established flows that are already
+                        // riding the previous winner.
                         .put("interrupt_exist_connections", false),
                 )
             } else {
@@ -482,11 +482,21 @@ class PigeonVpnApiImpl(
 
         private val secureRandom = SecureRandom()
 
+        /**
+         * Non-secret loopback proxy username.
+         *
+         * sing-box logs `inbound/http[probe-in]: [<username>] ...` at INFO for
+         * every probe connection, so this value is public by construction. It
+         * is therefore a fixed constant, never a per-session secret. The
+         * password below is the only credential, and sing-box never logs it.
+         */
+        internal const val PROBE_IN_USERNAME = "brick-probe"
+
         internal fun defaultLoopbackProbeConfig(): LoopbackProbeConfig {
             val port = ServerSocket(0, 1, InetAddress.getByName("127.0.0.1")).use { it.localPort }
             return LoopbackProbeConfig(
                 port = port,
-                username = randomHexToken(16),
+                username = PROBE_IN_USERNAME,
                 password = randomHexToken(16),
             )
         }

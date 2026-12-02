@@ -20,6 +20,7 @@ import 'package:mobile/features/connection/domain/entities/connection_location_t
 import 'package:mobile/features/connection/domain/entities/saved_server.dart'
     show SavedServer, SavedServerProfile;
 import 'package:mobile/features/connection/domain/services/connection_candidate_pool_builder.dart';
+import 'package:mobile/features/connection/presentation/providers/active_outbound_country_provider.dart';
 import 'package:mobile/features/connection/presentation/providers/active_server_provider.dart';
 import 'package:mobile/features/connection/presentation/providers/auto_reconnect_provider.dart';
 import 'package:mobile/features/connection/presentation/providers/connection_state_provider.dart';
@@ -89,6 +90,9 @@ class ConnectionController extends _$ConnectionController {
         }
         _activeConnectingServerId = null;
         _activeConnectingTargetKey = null;
+        // The resolved `urltest` winner belongs to one session only; a
+        // disconnect or failure must drop it immediately.
+        ref.read(sessionCandidateCountriesProvider.notifier).clear();
       } else if (state is Connected || state is Connecting) {
         _activeConnectingServerId ??= ref.read(activeServerProvider)?.id;
         _activeConnectingTargetKey ??= ref
@@ -285,6 +289,7 @@ class ConnectionController extends _$ConnectionController {
       _activeConnectingTargetKey =
           targetStorageKey ??
           ref.read(resolvedLocationTargetProvider).storageKey;
+      _recordSessionCandidates(primary: profile, pool: pool, engine: engine);
       ref
           .read(autoReconnectProvider.notifier)
           .onUserInitiatedConnect(
@@ -313,6 +318,63 @@ class ConnectionController extends _$ConnectionController {
     } finally {
       _busy = false;
     }
+  }
+
+  /// Records the ordered candidate countries submitted for this session.
+  ///
+  /// Index `i` must match the native `proxy-<i>` outbound tag that
+  /// `PigeonVpnApiImpl.buildConfigJson` assigns, because the winning tag
+  /// `Libbox.CommandGroup` reports is mapped back to a country through this
+  /// list (no extra network request). A single-candidate session records one
+  /// entry, which is what makes the resolved-country fallback work for it.
+  ///
+  /// The requested pool is NOT automatically the submitted pool: the engine
+  /// replaces an unserializable primary with the first serializable backup
+  /// (that backup becomes `proxy-0`) and skips unserializable backups, which
+  /// shifts every later index. An engine that reports its order through
+  /// [UrlTestCandidateOrderSource] is therefore the source of truth; engines
+  /// that do not (test fakes) submit exactly what they are given.
+  void _recordSessionCandidates({
+    required ServerProfile primary,
+    required List<ServerProfile> pool,
+    required VpnEngine engine,
+  }) {
+    final candidates = ref.read(sessionCandidateCountriesProvider.notifier);
+    final List<ServerProfile> ordered;
+    if (pool.length >= 2 && engine is UrlTestCandidateOrderSource) {
+      final byId = <String, ServerProfile>{
+        primary.id: primary,
+        for (final candidate in pool) candidate.id: candidate,
+      };
+      // The capability is unrelated to `VpnEngine`'s hierarchy, so flow
+      // analysis cannot promote the variable; the cast names the type.
+      final source = engine as UrlTestCandidateOrderSource;
+      final submittedIds = source.lastUrlTestCandidateIds;
+      final resolved = <ServerProfile>[];
+      for (final id in submittedIds) {
+        final profile = byId[id];
+        if (profile == null) {
+          // An unexpected id means the order cannot be trusted. Showing no
+          // country is acceptable; showing the wrong one is not.
+          candidates.clear();
+          return;
+        }
+        resolved.add(profile);
+      }
+      ordered = resolved.isEmpty ? <ServerProfile>[primary] : resolved;
+    } else {
+      ordered = <ServerProfile>[
+        primary,
+        ...pool.where((candidate) => candidate.id != primary.id),
+      ];
+    }
+    candidates.setCandidates(
+      ordered
+          .map(
+            (profile) => ServerLocationParser.parse(profile.name).countryCode,
+          )
+          .toList(growable: false),
+    );
   }
 
   /// Resolves the failover candidate pool for [PoolVpnEngine] instances.
@@ -396,10 +458,12 @@ class ConnectionController extends _$ConnectionController {
       final result = await engine.stop();
       _activeConnectingServerId = null;
       _activeConnectingTargetKey = null;
+      ref.read(sessionCandidateCountriesProvider.notifier).clear();
       return result;
     } on Object {
       _activeConnectingServerId = null;
       _activeConnectingTargetKey = null;
+      ref.read(sessionCandidateCountriesProvider.notifier).clear();
       return const VpnCommandFailed();
     } finally {
       _busy = false;

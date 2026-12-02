@@ -869,7 +869,7 @@ void main() {
         await tester.tap(find.byKey(const ValueKey<String>('nav_tab_home')));
         await tester.pumpAndSettle();
         expect(find.text('United Kingdom'), findsOneWidget);
-        expect(find.text('Auto-selected · 1 server'), findsOneWidget);
+        expect(find.text('Best server in this location'), findsOneWidget);
 
         await tester.tap(
           find.byKey(const ValueKey<String>('home_connect_toggle_button')),
