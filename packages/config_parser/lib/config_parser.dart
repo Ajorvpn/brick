@@ -19,6 +19,7 @@ library config_parser;
 export 'src/config_parse_error.dart';
 export 'src/defensive_parser_utils.dart';
 export 'src/parsers/amneziawg_parser.dart';
+export 'src/parsers/http_parser.dart';
 export 'src/parsers/hysteria2_parser.dart';
 export 'src/parsers/shadowsocks_parser.dart';
 export 'src/parsers/singbox_json_reader.dart';

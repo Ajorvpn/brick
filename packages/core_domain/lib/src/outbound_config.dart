@@ -1008,3 +1008,94 @@ final class AmneziaWgOutbound extends WireGuardOutbound {
     return json;
   }
 }
+
+/// HTTPS TLS proxy outbound (`type: "http"` with TLS enabled in sing-box).
+///
+/// Matches the Phase 1 collector URI contract:
+/// `https://<host>:<port>?allowInsecure=1#<remark>`.
+/// Phase 2A only permits TLS-enabled HTTPS proxies ([tlsEnabled] defaults to
+/// `true`). No `toString()` override is defined per the file-level security
+/// policy so credentials ([username], [password]) can never leak on print.
+final class HttpOutbound extends OutboundConfig {
+  /// Creates an immutable HTTPS proxy outbound.
+  const HttpOutbound({
+    required super.server,
+    required super.serverPort,
+    this.tlsEnabled = true,
+    this.allowInsecure = false,
+    this.serverName,
+    this.username,
+    this.password,
+    this.path,
+    super.extraParams,
+  });
+
+  /// Whether TLS transport is enabled (always `true` for Phase 2A `https://`).
+  final bool tlsEnabled;
+
+  /// Whether to skip TLS certificate verification (`insecure: true`).
+  final bool allowInsecure;
+
+  /// Optional TLS SNI override; defaults to [server] during serialization.
+  final String? serverName;
+
+  /// Optional HTTP proxy basic-auth username — credential material.
+  final String? username;
+
+  /// Optional HTTP proxy basic-auth password — credential material.
+  final String? password;
+
+  /// Optional HTTP proxy path prefix.
+  final String? path;
+
+  @override
+  ProtocolType get protocol => ProtocolType.http;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is HttpOutbound &&
+          other.server == server &&
+          other.serverPort == serverPort &&
+          other.tlsEnabled == tlsEnabled &&
+          other.allowInsecure == allowInsecure &&
+          other.serverName == serverName &&
+          other.username == username &&
+          other.password == password &&
+          other.path == path &&
+          _mapEquals(other.extraParams, extraParams);
+
+  @override
+  int get hashCode => Object.hash(
+    server,
+    serverPort,
+    tlsEnabled,
+    allowInsecure,
+    serverName,
+    username,
+    password,
+    path,
+    _extraParamsHash(extraParams),
+  );
+
+  @override
+  Map<String, dynamic> toJson() {
+    final json = outboundJson();
+    json['tls_enabled'] = tlsEnabled;
+    json['allow_insecure'] = allowInsecure;
+    if (serverName != null) {
+      json['server_name'] = serverName;
+    }
+    if (username != null) {
+      json['username'] = username;
+    }
+    if (password != null) {
+      json['password'] = password;
+    }
+    if (path != null) {
+      json['path'] = path;
+    }
+    _addExtraParams(json, extraParams);
+    return json;
+  }
+}

@@ -118,16 +118,20 @@ class AddServerController extends AsyncNotifier<void> {
   /// Returns true if [input] represents a subscription URL or payload.
   static bool _isSubscriptionInput(String input) {
     final lower = input.toLowerCase();
-    if (lower.startsWith('http://') ||
-        lower.startsWith('https://') ||
-        lower.startsWith('sub://')) {
+    if (lower.startsWith('http://') || lower.startsWith('sub://')) {
       return true;
+    }
+    if (lower.startsWith('https://')) {
+      return parseUri(input).isErr;
     }
 
     final parsedUri = Uri.tryParse(input);
     final scheme = parsedUri?.scheme.toLowerCase();
-    if (scheme == 'http' || scheme == 'https' || scheme == 'sub') {
+    if (scheme == 'http' || scheme == 'sub') {
       return true;
+    }
+    if (scheme == 'https') {
+      return parseUri(input).isErr;
     }
 
     // Inspect content via config_parser's smart detector:

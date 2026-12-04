@@ -36,6 +36,7 @@ Result<OutboundConfig, ConfigParseError> readSingBoxOutboundJson(
     'hysteria2',
     'tuic',
     'wireguard',
+    'http',
   };
   if (!supported.contains(type)) {
     return Err(UnsupportedProtocolError(type));
@@ -58,6 +59,7 @@ Result<OutboundConfig, ConfigParseError> readSingBoxOutboundJson(
     'hysteria2' => _hysteria2(json, server, port),
     'tuic' => _tuic(json, server, port),
     'wireguard' => _wireguard(json, server, port),
+    'http' => _http(json, server, port),
     // Unreachable: `type` is validated against `supported` above.
     _ => Err(UnsupportedProtocolError(type)),
   };
@@ -314,6 +316,54 @@ Result<OutboundConfig, ConfigParseError> _wireguard(
       reserved: reservedBytes,
       mtu: (mtu is int) ? mtu : null,
       workers: (workers is int) ? workers : null,
+    ),
+  );
+}
+
+Result<OutboundConfig, ConfigParseError> _http(
+  Map<String, dynamic> json,
+  String server,
+  int port,
+) {
+  final tlsMap = json['tls'];
+  final bool tlsEnabled;
+  final bool allowInsecure;
+  final String? serverName;
+  if (tlsMap is Map) {
+    tlsEnabled = tlsMap['enabled'] == true;
+    allowInsecure = tlsMap['insecure'] == true;
+    final rawSni = tlsMap['server_name'];
+    serverName = (rawSni is String && rawSni.isNotEmpty) ? rawSni : null;
+  } else if (json.containsKey('tls_enabled')) {
+    tlsEnabled = json['tls_enabled'] == true;
+    allowInsecure = json['allow_insecure'] == true;
+    final rawSni = json['server_name'];
+    serverName = (rawSni is String && rawSni.isNotEmpty) ? rawSni : null;
+  } else {
+    tlsEnabled = false;
+    allowInsecure = false;
+    serverName = null;
+  }
+
+  if (!tlsEnabled) {
+    return Err(
+      InvalidFieldValueError('tls', 'plaintext http outbounds are not allowed'),
+    );
+  }
+
+  final username = json['username'];
+  final password = json['password'];
+  final path = json['path'];
+  return Ok<OutboundConfig, ConfigParseError>(
+    HttpOutbound(
+      server: server,
+      serverPort: port,
+      tlsEnabled: true,
+      allowInsecure: allowInsecure,
+      serverName: serverName,
+      username: (username is String && username.isNotEmpty) ? username : null,
+      password: (password is String && password.isNotEmpty) ? password : null,
+      path: (path is String && path.isNotEmpty) ? path : null,
     ),
   );
 }

@@ -6,6 +6,7 @@ import 'package:shared_utils/shared_utils.dart' show Err, Result;
 import '../config_parse_error.dart';
 import '../defensive_parser_utils.dart';
 import 'amneziawg_parser.dart';
+import 'http_parser.dart';
 import 'hysteria2_parser.dart';
 import 'shadowsocks_parser.dart';
 import 'trojan_parser.dart';
@@ -47,6 +48,7 @@ Result<OutboundConfig, ConfigParseError> parseUri(String uri) {
     'tuic' => parseTuicUri(uri),
     'wireguard' || 'wg' => parseWireguardUri(uri),
     'amneziawg' || 'awg' => parseAmneziaWgUri(uri),
+    'https' => parseHttpProxyUri(uri),
     _ => Err(UnsupportedSchemeError(scheme)),
   };
 }
@@ -70,6 +72,7 @@ String parseUriRemark(String uri) {
     'tuic' => parseTuicRemark(uri),
     'wireguard' || 'wg' => parseWireguardRemark(uri),
     'amneziawg' || 'awg' => parseAmneziaWgRemark(uri),
+    'https' => parseHttpProxyRemark(uri),
     _ => '',
   };
 }

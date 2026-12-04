@@ -24,6 +24,7 @@ String outboundLabel(OutboundConfig config) => switch (config) {
   // AmneziaWgOutbound extends WireGuardOutbound, so it is matched here too;
   // a separate case would be unreachable.
   WireGuardOutbound() => 'wireguard',
+  HttpOutbound() => 'https',
 };
 
 /// One instance of every concrete outbound, in protocol order.
@@ -803,6 +804,59 @@ void main() {
         expect(connected == connected, isTrue);
         expect(disconnecting == disconnecting, isTrue);
       });
+
+      test(
+        'HttpOutbound equality, hashCode, defaults, toJson, and safe toString()',
+        () {
+          const a = HttpOutbound(
+            server: '198.51.100.14',
+            serverPort: 443,
+            allowInsecure: true,
+            serverName: 'edge.example.com',
+            username: 'proxy-user-secret',
+            password: 'proxy-pass-super-secret',
+            path: '/tunnel',
+          );
+          const b = HttpOutbound(
+            server: '198.51.100.14',
+            serverPort: 443,
+            allowInsecure: true,
+            serverName: 'edge.example.com',
+            username: 'proxy-user-secret',
+            password: 'proxy-pass-super-secret',
+            path: '/tunnel',
+          );
+          const defaults = HttpOutbound(
+            server: '198.51.100.14',
+            serverPort: 443,
+          );
+
+          expect(a, equals(b));
+          expect(a.hashCode, equals(b.hashCode));
+          expect(a, isNot(equals(defaults)));
+          expect(defaults.tlsEnabled, isTrue);
+          expect(defaults.allowInsecure, isFalse);
+          expect(defaults.protocol, ProtocolType.http);
+          expect(defaults.extraParams, isNull);
+
+          final json = a.toJson();
+          expect(json['type'], 'https');
+          expect(json['server'], '198.51.100.14');
+          expect(json['server_port'], 443);
+          expect(json['tls_enabled'], isTrue);
+          expect(json['allow_insecure'], isTrue);
+          expect(json['server_name'], 'edge.example.com');
+          expect(json['username'], 'proxy-user-secret');
+          expect(json['password'], 'proxy-pass-super-secret');
+          expect(json['path'], '/tunnel');
+
+          // Security (SC8 / outbound_config.dart line 10): toString() must
+          // never expose password or username.
+          final rendered = a.toString();
+          expect(rendered, isNot(contains('proxy-pass-super-secret')));
+          expect(rendered, isNot(contains('proxy-user-secret')));
+        },
+      );
     },
   );
 }

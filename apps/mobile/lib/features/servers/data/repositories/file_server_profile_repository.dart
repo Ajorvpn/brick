@@ -175,6 +175,8 @@ final class FileServerProfileRepository implements ServerProfileRepository {
       configMap['type'] = 'shadowsocks';
     } else if (rawType == 'amneziawg') {
       configMap['type'] = 'wireguard';
+    } else if (rawType == 'https') {
+      configMap['type'] = 'http';
     }
 
     // Decrypt sensitive fields
@@ -191,6 +193,14 @@ final class FileServerProfileRepository implements ServerProfileRepository {
         final val = configMap['password'] as String;
         if (_cipher.isEncrypted(val)) {
           configMap['password'] = await _cipher.decrypt(val);
+        } else {
+          onPlaintextEncountered();
+        }
+      }
+      if (configMap['username'] is String) {
+        final val = configMap['username'] as String;
+        if (_cipher.isEncrypted(val)) {
+          configMap['username'] = await _cipher.decrypt(val);
         } else {
           onPlaintextEncountered();
         }
@@ -367,6 +377,11 @@ final class FileServerProfileRepository implements ServerProfileRepository {
       if (configMap['password'] is String) {
         configMap['password'] = await _encryptIfPlaintext(
           configMap['password'] as String,
+        );
+      }
+      if (configMap['username'] is String) {
+        configMap['username'] = await _encryptIfPlaintext(
+          configMap['username'] as String,
         );
       }
       if (configMap['private_key'] is String) {
@@ -851,6 +866,17 @@ OutboundConfig _enrichOutboundConfig(
       workers: v.workers,
       dnsServers: v.dnsServers,
       tls: v.tls,
+      extraParams: extraParams ?? v.extraParams,
+    ),
+    final HttpOutbound v => HttpOutbound(
+      server: v.server,
+      serverPort: v.serverPort,
+      tlsEnabled: v.tlsEnabled,
+      allowInsecure: v.allowInsecure,
+      serverName: v.serverName,
+      username: v.username,
+      password: v.password,
+      path: v.path,
       extraParams: extraParams ?? v.extraParams,
     ),
   };

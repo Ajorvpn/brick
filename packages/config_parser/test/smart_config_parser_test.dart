@@ -332,4 +332,42 @@ void main() {
       }
     });
   });
+
+  group('Phase 2B: https:// proxy smart detection vs subscription URLs', () {
+    test('detects valid https:// proxy URI as SmartContentType.singleUri', () {
+      const uri = 'https://198.51.100.14:443?allowInsecure=1#DE';
+      final result = parseConfigContent(uri);
+      expect(result.isOk, isTrue);
+      final parsed = (result as Ok<SmartParseResult, ConfigParseError>).value;
+      expect(parsed.detectedType, SmartContentType.singleUri);
+      expect(parsed.parsedCount, 1);
+      expect(parsed.outbounds.single, isA<HttpOutbound>());
+      final http = parsed.outbounds.single as HttpOutbound;
+      expect(http.server, '198.51.100.14');
+      expect(http.serverPort, 443);
+      expect(http.allowInsecure, isTrue);
+    });
+
+    test('rejects subscription/web https:// URLs in parseConfigContent', () {
+      const nonProxies = <String>[
+        'https://raw.githubusercontent.com/org/repo/main/sub.txt',
+        'https://google.com',
+        'https://example.com:443',
+      ];
+      for (final input in nonProxies) {
+        final result = parseConfigContent(input);
+        expect(result.isErr, isTrue, reason: 'Must reject $input');
+      }
+    });
+
+    test('brick://import deep link unwraps https:// proxy URI', () {
+      const inner = 'https://198.51.100.14:443?allowInsecure=1#DE';
+      final link = 'brick://import?url=${Uri.encodeComponent(inner)}';
+      final result = parseConfigContent(link);
+      expect(result.isOk, isTrue);
+      final parsed = (result as Ok<SmartParseResult, ConfigParseError>).value;
+      expect(parsed.detectedType, SmartContentType.deepLink);
+      expect(parsed.outbounds.single, isA<HttpOutbound>());
+    });
+  });
 }

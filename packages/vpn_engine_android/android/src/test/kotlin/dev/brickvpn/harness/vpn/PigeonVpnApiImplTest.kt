@@ -1192,4 +1192,147 @@ class PigeonVpnApiImplTest {
         runCurrent()
         assertEquals(VpnCommandOutcome.ACCEPTED, deferredOutcome.await())
     }
+
+    // ------------------------------------------------ Phase 2B: TCP-only HTTP UDP/QUIC hardening
+
+    private fun sampleHttpOutbound(ip: String, insecure: Boolean = true): Map<String, Any> = mapOf(
+        "type" to "http",
+        "server" to ip,
+        "server_port" to 443,
+        "connect_timeout" to "4s",
+        "tls" to mapOf(
+            "enabled" to true,
+            "server_name" to ip,
+            "insecure" to insecure,
+        ),
+    )
+
+    @Test
+    fun `buildConfigJson activates UDP reject no_drop before sniff for single HTTP session and passes sing-box check`() {
+        val impl = PigeonVpnApiImpl(appContext = dummyContext, coordinator = coordinator)
+        val probe = PigeonVpnApiImpl.defaultLoopbackProbeConfig()
+        val httpOutbound = sampleHttpOutbound("198.51.100.14")
+
+        val configJson = impl.buildConfigJson(
+            outbound = httpOutbound,
+            isBlock = false,
+            candidates = null,
+            probeConfig = probe,
+        )
+        val root = org.json.JSONObject(configJson)
+        val rules = root.getJSONObject("route").getJSONArray("rules")
+
+        assertEquals(4, rules.length())
+        val hijackPort53 = rules.getJSONObject(0)
+        assertEquals(53, hijackPort53.getInt("port"))
+        assertEquals("hijack-dns", hijackPort53.getString("action"))
+
+        val rejectUdp = rules.getJSONObject(1)
+        assertEquals("udp", rejectUdp.getString("network"))
+        assertEquals("reject", rejectUdp.getString("action"))
+        assertEquals("default", rejectUdp.getString("method"))
+        assertTrue(rejectUdp.getBoolean("no_drop"))
+
+        val sniffRule = rules.getJSONObject(2)
+        assertEquals("sniff", sniffRule.getString("action"))
+
+        val hijackProtoDns = rules.getJSONObject(3)
+        assertEquals("dns", hijackProtoDns.getString("protocol"))
+        assertEquals("hijack-dns", hijackProtoDns.getString("action"))
+
+        val dnsServers = root.getJSONObject("dns").getJSONArray("servers")
+        assertEquals("dns-direct", root.getJSONObject("route").getString("default_domain_resolver"))
+        assertEquals("dns-remote", root.getJSONObject("dns").getString("final"))
+        val dnsRemote = dnsServers.getJSONObject(1)
+        assertEquals("https", dnsRemote.getString("type"))
+        assertEquals("proxy", dnsRemote.getString("detour"))
+
+        val singBox = System.getenv("SING_BOX_BIN")
+        if (!singBox.isNullOrBlank()) {
+            val file = java.io.File.createTempFile("brick-http-single-", ".json")
+            try {
+                file.writeText(configJson)
+                val process = ProcessBuilder(singBox, "check", "-c", file.absolutePath)
+                    .redirectErrorStream(true)
+                    .start()
+                val output = process.inputStream.bufferedReader().readText()
+                assertEquals("sing-box check failed: $output", 0, process.waitFor())
+                println("SING_BOX_CHECK_SINGLE_EXECUTED_EXIT=0")
+                println("SING_BOX_SINGLE_RAW_JSON=$configJson")
+            } finally {
+                file.delete()
+            }
+        }
+    }
+
+    @Test
+    fun `buildConfigJson activates UDP reject no_drop before sniff for HTTP-only urltest pool`() {
+        val impl = PigeonVpnApiImpl(appContext = dummyContext, coordinator = coordinator)
+        val probe = PigeonVpnApiImpl.defaultLoopbackProbeConfig()
+        val http1 = sampleHttpOutbound("198.51.100.14")
+        val http2 = sampleHttpOutbound("203.0.113.20")
+
+        val configJson = impl.buildConfigJson(
+            outbound = http1,
+            isBlock = false,
+            candidates = listOf(http1, http2),
+            probeConfig = probe,
+        )
+        val root = org.json.JSONObject(configJson)
+        val rules = root.getJSONObject("route").getJSONArray("rules")
+
+        assertEquals(4, rules.length())
+        assertEquals(53, rules.getJSONObject(0).getInt("port"))
+        assertEquals("hijack-dns", rules.getJSONObject(0).getString("action"))
+        assertEquals("udp", rules.getJSONObject(1).getString("network"))
+        assertEquals("reject", rules.getJSONObject(1).getString("action"))
+        assertEquals("default", rules.getJSONObject(1).getString("method"))
+        assertTrue(rules.getJSONObject(1).getBoolean("no_drop"))
+        assertEquals("sniff", rules.getJSONObject(2).getString("action"))
+
+        val dnsRemote = root.getJSONObject("dns").getJSONArray("servers").getJSONObject(1)
+        assertEquals("https", dnsRemote.getString("type"))
+        assertEquals("proxy", dnsRemote.getString("detour"))
+
+        val singBox = System.getenv("SING_BOX_BIN")
+        if (!singBox.isNullOrBlank()) {
+            val file = java.io.File.createTempFile("brick-http-pool-", ".json")
+            try {
+                file.writeText(configJson)
+                val process = ProcessBuilder(singBox, "check", "-c", file.absolutePath)
+                    .redirectErrorStream(true)
+                    .start()
+                val output = process.inputStream.bufferedReader().readText()
+                assertEquals("sing-box check failed: $output", 0, process.waitFor())
+                println("SING_BOX_CHECK_POOL_EXECUTED_EXIT=0")
+                println("SING_BOX_POOL_RAW_JSON=$configJson")
+            } finally {
+                file.delete()
+            }
+        }
+    }
+
+    @Test
+    fun `buildConfigJson leaves non-HTTP and mixed pools unchanged without full-UDP reject`() {
+        val impl = PigeonVpnApiImpl(appContext = dummyContext, coordinator = coordinator)
+        val vless = mapOf("type" to "vless", "server" to "198.51.100.1", "server_port" to 443)
+        val http = sampleHttpOutbound("198.51.100.14")
+
+        val vlessRoot = org.json.JSONObject(impl.buildConfigJson(vless, isBlock = false, candidates = null))
+        val mixedRoot = org.json.JSONObject(
+            impl.buildConfigJson(http, isBlock = false, candidates = listOf(http, vless)),
+        )
+
+        for (root in listOf(vlessRoot, mixedRoot)) {
+            val rules = root.getJSONObject("route").getJSONArray("rules")
+            assertEquals(3, rules.length())
+            assertEquals("sniff", rules.getJSONObject(0).getString("action"))
+            assertEquals("dns", rules.getJSONObject(1).getString("protocol"))
+            assertEquals("hijack-dns", rules.getJSONObject(1).getString("action"))
+            assertEquals("udp", rules.getJSONObject(2).getString("network"))
+            assertEquals(443, rules.getJSONObject(2).getInt("port"))
+            assertEquals("reject", rules.getJSONObject(2).getString("action"))
+            assertFalse(rules.getJSONObject(2).has("no_drop"))
+        }
+    }
 }

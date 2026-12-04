@@ -789,4 +789,113 @@ void main() {
       },
     );
   });
+
+  group('HttpOutbound serialization & pool handling', () {
+    test(
+      'start() serializes HttpOutbound to sing-box HTTP+TLS JSON with and without auth/insecure',
+      () async {
+        final insecureIp = ServerProfile(
+          id: 'http-de-1',
+          name: 'DE Brick 01',
+          addedAt: DateTime.utc(2026, 12, 1),
+          config: const HttpOutbound(
+            server: '198.51.100.14',
+            serverPort: 443,
+            allowInsecure: true,
+          ),
+        );
+
+        final res1 = await engine.start(insecureIp);
+        expect(res1, const VpnCommandAccepted());
+        expect(engine.lastUrlTestCandidateIds, isEmpty);
+        final out1 = fakeHostApi.lastStartPayload!['outbound']
+            as Map<String, dynamic>;
+        expect(out1, <String, dynamic>{
+          'type': 'http',
+          'server': '198.51.100.14',
+          'server_port': 443,
+          'connect_timeout': '4s',
+          'tls': <String, dynamic>{
+            'enabled': true,
+            'server_name': '198.51.100.14',
+            'insecure': true,
+          },
+        });
+        expect(out1.containsKey('username'), isFalse);
+        expect(out1.containsKey('password'), isFalse);
+
+        final authVerified = ServerProfile(
+          id: 'http-nl-2',
+          name: 'NL Auth 02',
+          addedAt: DateTime.utc(2026, 12, 1),
+          config: const HttpOutbound(
+            server: '203.0.113.20',
+            serverPort: 8443,
+            allowInsecure: false,
+            serverName: 'edge.example.com',
+            username: 'proxyuser',
+            password: 'proxypassword',
+          ),
+        );
+
+        final res2 = await engine.start(authVerified);
+        expect(res2, const VpnCommandAccepted());
+        final out2 = fakeHostApi.lastStartPayload!['outbound']
+            as Map<String, dynamic>;
+        expect(out2['type'], 'http');
+        expect(out2['username'], 'proxyuser');
+        expect(out2['password'], 'proxypassword');
+        final tls2 = out2['tls'] as Map<String, dynamic>;
+        expect(tls2['enabled'], isTrue);
+        expect(tls2['server_name'], 'edge.example.com');
+        expect(tls2.containsKey('insecure'), isFalse);
+      },
+    );
+
+    test(
+      'startPool() accepts HttpOutbound candidates and preserves lastUrlTestCandidateIds order',
+      () async {
+        final httpPrimary = ServerProfile(
+          id: 'http-1',
+          name: 'DE Brick 01',
+          addedAt: DateTime.utc(2026, 12, 1),
+          config: const HttpOutbound(
+            server: '198.51.100.14',
+            serverPort: 443,
+            allowInsecure: true,
+          ),
+        );
+        final httpBackup = ServerProfile(
+          id: 'http-2',
+          name: 'NL Brick 02',
+          addedAt: DateTime.utc(2026, 12, 1),
+          config: const HttpOutbound(
+            server: '203.0.113.20',
+            serverPort: 8443,
+            serverName: 'edge.example.com',
+          ),
+        );
+
+        final result = await engine.startPool(
+          httpPrimary,
+          [httpPrimary, testProfile, httpBackup],
+        );
+        expect(result, const VpnCommandAccepted());
+        expect(
+          engine.lastUrlTestCandidateIds,
+          equals(<String>['http-1', testProfile.id, 'http-2']),
+        );
+
+        final payload = fakeHostApi.lastStartPayload!;
+        final candidates =
+            payload['candidates'] as List<Map<String, Object?>>;
+        expect(candidates, hasLength(3));
+        expect(candidates[0]['type'], 'http');
+        expect(candidates[0]['server'], '198.51.100.14');
+        expect(candidates[1]['type'], 'vless');
+        expect(candidates[2]['type'], 'http');
+        expect(candidates[2]['server'], '203.0.113.20');
+      },
+    );
+  });
 }

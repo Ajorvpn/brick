@@ -9,6 +9,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mobile/features/connection/presentation/screens/add_server_screen.dart';
 import 'package:mobile/features/connection/presentation/screens/home_screen.dart';
+import 'package:mobile/features/servers/domain/models/server_location_group.dart';
 import 'package:mobile/main.dart';
 
 import 'localization_test_harness.dart';
@@ -362,5 +363,62 @@ void main() {
         expect(text.data ?? '', isNot(contains(secretToken)));
       }
     });
+
+    testWidgets(
+      'valid Phase-1 https:// proxy URI imports via AddServerScreen while raw subscription URLs still reject',
+      (tester) async {
+        final engine = FakeVpnEngine();
+        final dataSource = FakeServerProfileDataSource();
+        addTearDown(engine.dispose);
+
+        await pumpConnectionApp(
+          tester,
+          const MyApp(),
+          engine: engine,
+          dataSource: dataSource,
+        );
+
+        unawaited(tester.element(find.byType(HomeScreen)).push('/add-server'));
+        await tester.pumpAndSettle();
+
+        // Raw subscription URL must still trigger subscription guidance
+        await tester.enterText(
+          find.byKey(const ValueKey<String>('add_server_uri_field')),
+          'https://raw.githubusercontent.com/org/repo/main/sub.txt',
+        );
+        await tester.tap(
+          find.byKey(const ValueKey<String>('add_server_save_button')),
+        );
+        await tester.pump();
+        expect(
+          find.widgetWithText(
+            SnackBar,
+            'This is a subscription URL. Please use the Add Subscription flow.',
+          ),
+          findsOneWidget,
+        );
+        expect(dataSource.records, isEmpty);
+
+        // Valid Phase-1 HTTPS proxy URI imports cleanly
+        const proxyUri =
+            'https://198.51.100.14:443?allowInsecure=1#%F0%9F%87%A9%F0%9F%87%AA%20Germany%20%C2%B7%20Brick%2001';
+        await tester.enterText(
+          find.byKey(const ValueKey<String>('add_server_uri_field')),
+          proxyUri,
+        );
+        await tester.tap(
+          find.byKey(const ValueKey<String>('add_server_save_button')),
+        );
+        await tester.pumpAndSettle();
+
+        expect(dataSource.records, hasLength(1));
+        expect(dataSource.records.single.sourceUri, equals(proxyUri));
+        expect(find.byType(HomeScreen), findsOneWidget);
+        expect(
+          ServerLocationParser.parse('🇩🇪 Germany · Brick 01').countryCode,
+          'DE',
+        );
+      },
+    );
   });
 }

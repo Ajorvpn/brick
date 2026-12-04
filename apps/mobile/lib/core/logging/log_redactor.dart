@@ -113,12 +113,12 @@ abstract final class LogRedactor {
 
     // 2. Structured outbound config properties
     final config = profile.config;
-    final tls = switch (config) {
-      TcpBasedOutbound(:final tls) => tls,
-      QuicBasedOutbound(:final tls) => tls,
+    final sni = switch (config) {
+      TcpBasedOutbound(:final tls) => tls?.serverName?.trim(),
+      QuicBasedOutbound(:final tls) => tls.serverName?.trim(),
+      HttpOutbound(:final serverName) => serverName?.trim(),
       _ => null,
     };
-    final sni = tls?.serverName?.trim();
     if (sni != null && sni.isNotEmpty && !_isSafeDiagnosticHost(sni)) {
       secrets.add(sni);
     }
@@ -147,6 +147,9 @@ abstract final class LogRedactor {
       case WireGuardOutbound(:final privateKey, :final presharedKey):
         _addNonEmpty(secrets, privateKey);
         if (presharedKey != null) _addNonEmpty(secrets, presharedKey);
+      case HttpOutbound(:final username, :final password):
+        if (username != null) _addNonEmpty(secrets, username);
+        if (password != null) _addNonEmpty(secrets, password);
     }
 
     // 3. Fallback extraction from JSON representation for any custom properties

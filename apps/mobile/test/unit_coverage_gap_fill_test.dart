@@ -1148,6 +1148,30 @@ void main() {
         isA<ServerManagementSubscriptionInputError>(),
       );
 
+      // Edit: raw .txt subscription URL rejected while valid https:// proxy imports
+      final subTxtReplacement = await controller.editServer(
+        existing: initialProfile,
+        newName: 'Renamed',
+        newRawUri: 'https://example.com/sub.txt',
+      );
+      expect(subTxtReplacement.isErr, isTrue);
+      expect(
+        (subTxtReplacement as Err).error,
+        isA<ServerManagementSubscriptionInputError>(),
+      );
+
+      final httpProxyEdit = await controller.editServer(
+        existing: initialProfile,
+        newName: 'DE Brick 01',
+        newRawUri: 'https://198.51.100.14:443?allowInsecure=1#DE',
+      );
+      expect(httpProxyEdit.isOk, isTrue);
+      final updatedHttp = await repository.getById('edit-target');
+      expect(updatedHttp?.config, isA<HttpOutbound>());
+      expect(updatedHttp?.config.server, equals('198.51.100.14'));
+      expect(updatedHttp?.config.serverPort, equals(443));
+      expect((updatedHttp!.config as HttpOutbound).allowInsecure, isTrue);
+
       // Edit: valid rename
       final validEdit = await controller.editServer(
         existing: initialProfile,

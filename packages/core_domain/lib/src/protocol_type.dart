@@ -19,7 +19,8 @@ enum ProtocolType {
   hysteria2('hysteria2'),
   tuic('tuic'),
   wireguard('wireguard'),
-  amneziawg('amneziawg');
+  amneziawg('amneziawg'),
+  http('https');
 
   const ProtocolType(this.scheme);
 

@@ -207,8 +207,12 @@ class PigeonVpnApiImpl(
             val validCandidates = filterValidCandidates(candidates)
 
             val outboundTag: String
+            val isTcpOnlyHttpSession: Boolean
             if (validCandidates.size >= 2) {
                 outboundTag = "proxy"
+                isTcpOnlyHttpSession = validCandidates.all {
+                    (it["type"] as? String)?.trim()?.lowercase() == "http"
+                }
                 val endpoints = JSONArray()
                 val candidateTags = JSONArray()
                 validCandidates.forEachIndexed { index, candidate ->
@@ -247,6 +251,8 @@ class PigeonVpnApiImpl(
                 } else {
                     validCandidates.firstOrNull() ?: outbound
                 }
+                isTcpOnlyHttpSession =
+                    (fallbackOutbound["type"] as? String)?.trim()?.lowercase() == "http"
                 outboundTag = (fallbackOutbound["tag"] as? String)?.takeIf { it.isNotBlank() } ?: "proxy"
                 val isWireGuard = fallbackOutbound["type"] == "wireguard"
                 if (isWireGuard) {
@@ -298,20 +304,45 @@ class PigeonVpnApiImpl(
             root.put("dns", dnsObj)
 
             val routeRules = JSONArray()
-            routeRules.put(JSONObject().put("action", "sniff"))
-            routeRules.put(
-                JSONObject()
-                    .put("protocol", "dns")
-                    .put("action", "hijack-dns"),
-            )
-            // Reject Chrome QUIC (UDP:443) locally so HTTPS falls back to TCP:443 cleanly
-            // instead of stalling on free proxies that blackhole UDP.
-            routeRules.put(
-                JSONObject()
-                    .put("network", "udp")
-                    .put("port", 443)
-                    .put("action", "reject"),
-            )
+            if (isTcpOnlyHttpSession) {
+                // Placed strictly before `sniff`: hijacks port-53 DNS into DoH/TCP
+                // and immediately rejects all UDP with ICMP Port Unreachable
+                // (`no_drop: true`) so QUIC clients fall back to TCP in milliseconds
+                // without triggering sing-box's 50-rejects/30s silent-drop switch.
+                routeRules.put(
+                    JSONObject()
+                        .put("port", 53)
+                        .put("action", "hijack-dns"),
+                )
+                routeRules.put(
+                    JSONObject()
+                        .put("network", "udp")
+                        .put("action", "reject")
+                        .put("method", "default")
+                        .put("no_drop", true),
+                )
+                routeRules.put(JSONObject().put("action", "sniff"))
+                routeRules.put(
+                    JSONObject()
+                        .put("protocol", "dns")
+                        .put("action", "hijack-dns"),
+                )
+            } else {
+                routeRules.put(JSONObject().put("action", "sniff"))
+                routeRules.put(
+                    JSONObject()
+                        .put("protocol", "dns")
+                        .put("action", "hijack-dns"),
+                )
+                // Reject Chrome QUIC (UDP:443) locally so HTTPS falls back to TCP:443 cleanly
+                // instead of stalling on free proxies that blackhole UDP.
+                routeRules.put(
+                    JSONObject()
+                        .put("network", "udp")
+                        .put("port", 443)
+                        .put("action", "reject"),
+                )
+            }
             root.put(
                 "route",
                 JSONObject()

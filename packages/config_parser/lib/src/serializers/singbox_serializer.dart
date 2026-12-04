@@ -120,6 +120,8 @@ class SingBoxOutboundSerializer {
       // pattern below also matches it; that is intentional.
       case WireGuardOutbound():
         map = _wireGuard(config);
+      case HttpOutbound():
+        map = _http(config);
     }
 
     final out = <String, dynamic>{'type': config.protocol.name};
@@ -228,6 +230,22 @@ class SingBoxOutboundSerializer {
     if (c.udpOverStream) 'udp_over_stream': c.udpOverStream,
     if (c.zeroRttHandshake) 'zero_rtt_handshake': c.zeroRttHandshake,
     ..._tlsWithExtras(c.tls, c.extraParams),
+  };
+
+  Map<String, dynamic> _http(HttpOutbound c) => <String, dynamic>{
+    'server': c.server,
+    'server_port': c.serverPort,
+    'connect_timeout': '4s',
+    if (c.username != null && c.username!.isNotEmpty) 'username': c.username,
+    if (c.password != null && c.password!.isNotEmpty) 'password': c.password,
+    if (c.path != null && c.path!.isNotEmpty) 'path': c.path,
+    'tls': <String, dynamic>{
+      'enabled': c.tlsEnabled,
+      'server_name': (c.serverName != null && c.serverName!.isNotEmpty)
+          ? c.serverName
+          : c.server,
+      if (c.allowInsecure) 'insecure': true,
+    },
   };
 
   /// Fields shared by every TCP-based outbound.

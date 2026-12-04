@@ -6,6 +6,7 @@ import 'dart:io';
 import 'package:config_parser/config_parser.dart';
 import 'package:core_domain/core_domain.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mobile/core/security/sensitive_field_cipher.dart';
 import 'package:mobile/features/connection/domain/entities/saved_server.dart';
 import 'package:mobile/features/servers/data/repositories/file_server_profile_repository.dart';
 import 'package:mobile/features/servers/domain/entities/subscription_metadata.dart';
@@ -562,6 +563,61 @@ void main() {
                 ),
           ),
         );
+      },
+    );
+
+    test(
+      'HttpOutbound persists, encrypts credentials with enc:v1:, '
+      'and round-trips cleanly',
+      () async {
+        final cipher = InMemorySensitiveFieldCipher();
+        final encryptedRepo = FileServerProfileRepository(
+          storageFile: storageFile,
+          cipher: cipher,
+        );
+        await encryptedRepo.init();
+
+        final httpProfile = ServerProfile(
+          id: 'http-1',
+          name: '🇩🇪 Germany · Brick 01',
+          config: const HttpOutbound(
+            server: '198.51.100.14',
+            serverPort: 443,
+            allowInsecure: true,
+            serverName: 'edge.example.com',
+            username: 'proxy-user-secret',
+            password: 'proxy-password-secret',
+            path: '/tunnel',
+          ),
+          addedAt: DateTime.utc(2026, 12, 2),
+        );
+
+        await encryptedRepo.save(httpProfile);
+
+        final rawDisk = await storageFile.readAsString();
+        expect(rawDisk.contains('proxy-user-secret'), isFalse);
+        expect(rawDisk.contains('proxy-password-secret'), isFalse);
+        final diskMap = jsonDecode(rawDisk) as Map<String, dynamic>;
+        final diskProfiles = diskMap['server_profiles'] as List<dynamic>;
+        final diskEntry = diskProfiles.single as Map<String, dynamic>;
+        final diskConfig = diskEntry['config'] as Map<String, dynamic>;
+        expect(
+          (diskConfig['username'] as String).startsWith('enc:v1:'),
+          isTrue,
+        );
+        expect(
+          (diskConfig['password'] as String).startsWith('enc:v1:'),
+          isTrue,
+        );
+
+        final reloadedRepo = FileServerProfileRepository(
+          storageFile: storageFile,
+          cipher: cipher,
+        );
+        await reloadedRepo.init();
+        final loaded = await reloadedRepo.getAll();
+        expect(loaded, hasLength(1));
+        expect(loaded.single, equals(httpProfile));
       },
     );
   });

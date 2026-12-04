@@ -461,5 +461,41 @@ void main() {
       expect(logText.contains('sub.example.com'), isFalse);
       expect(logText.contains('[REDACTED]'), isTrue);
     });
+
+    test('Scenario 5: HttpOutbound credentials and https://user:pass@ URIs are redacted', () {
+      const secretUser = 'httpProxyUser99';
+      const secretPass = 'supersecretHttpPass123';
+      final profile = ServerProfile(
+        id: 'http-1',
+        name: 'Germany · Brick 01',
+        config: const HttpOutbound(
+          server: '198.51.100.14',
+          serverPort: 443,
+          allowInsecure: true,
+          serverName: 'secret-proxy.example.com',
+          username: secretUser,
+          password: secretPass,
+        ),
+        addedAt: DateTime.utc(2026, 12, 2),
+      );
+
+      final secrets = LogRedactor.extractSecretsFromProfile(profile);
+      expect(secrets.contains('198.51.100.14'), isTrue);
+      expect(secrets.contains('secret-proxy.example.com'), isTrue);
+      expect(secrets.contains(secretUser), isTrue);
+      expect(secrets.contains(secretPass), isTrue);
+
+      const raw =
+          'Dialing '
+          'https://$secretUser:$secretPass@198.51.100.14:443?allowInsecure=1#DE '
+          'with password=$secretPass and user $secretUser '
+          'via secret-proxy.example.com';
+      final safe = LogRedactor.redactRawLine(raw, knownSecrets: secrets);
+      expect(safe.contains(secretPass), isFalse);
+      expect(safe.contains(secretUser), isFalse);
+      expect(safe.contains('198.51.100.14'), isFalse);
+      expect(safe.contains('secret-proxy.example.com'), isFalse);
+      expect(safe.contains('https://[REDACTED]'), isTrue);
+    });
   });
 }

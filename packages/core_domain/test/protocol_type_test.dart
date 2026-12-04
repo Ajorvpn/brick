@@ -6,9 +6,9 @@ import 'package:test/test.dart';
 void main() {
   group('values and order', () {
     test(
-      'declares exactly the eight supported protocols in canonical order',
+      'declares exactly the nine supported protocols in canonical order',
       () {
-        // Extended from six to eight in P2-T6 (WireGuard + AmneziaWG).
+        // Extended from eight to nine in Phase 2A (HTTPS proxy outbound).
         expect(ProtocolType.values, [
           ProtocolType.vless,
           ProtocolType.vmess,
@@ -18,6 +18,7 @@ void main() {
           ProtocolType.tuic,
           ProtocolType.wireguard,
           ProtocolType.amneziawg,
+          ProtocolType.http,
         ]);
       },
     );
@@ -46,6 +47,11 @@ void main() {
 
     test('tuic uses the tuic scheme', () {
       expect(ProtocolType.tuic.scheme, 'tuic');
+    });
+
+    test('http uses the https scheme and http sing-box name', () {
+      expect(ProtocolType.http.scheme, 'https');
+      expect(ProtocolType.http.name, 'http');
     });
   });
 }
