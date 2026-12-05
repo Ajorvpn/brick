@@ -36,6 +36,7 @@ import javax.net.ssl.HttpsURLConnection
 import javax.net.ssl.SSLPeerUnverifiedException
 import javax.net.ssl.SSLSocket
 import javax.net.ssl.SSLSocketFactory
+import org.json.JSONObject
 
 /**
  * Gate A `VpnService`. Wires real Android lifecycle events to the P3-T5
@@ -340,7 +341,10 @@ class BrickVpnService : VpnService() {
             val isReal = !configJson.isNullOrBlank() &&
                 configJson.contains("\"type\": \"block\"") != true &&
                 configJson.contains("\"type\":\"block\"") != true
-            val pfd = withContext(Dispatchers.IO) { establishTun(isReal) }
+            val enableIpv6 = shouldEnableIpv6Tun(configJson)
+            val pfd = withContext(Dispatchers.IO) {
+                establishTun(isRealConfig = isReal, enableIpv6 = enableIpv6)
+            }
             if (pfd == null) {
                 Log.e(TAG, "establish() returned null; treating as permission/revocation")
                 stateMachine.onFailure(token, "establish() returned null")
@@ -508,15 +512,26 @@ class BrickVpnService : VpnService() {
      *  - DNS `10.111.222.2` — inside the same reserved range and therefore
      *    unroutable, so DNS cannot be perturbed.
      */
-    private fun establishTun(isRealConfig: Boolean = false): ParcelFileDescriptor? =
+    private fun establishTun(
+        isRealConfig: Boolean = false,
+        enableIpv6: Boolean = true,
+    ): ParcelFileDescriptor? =
         if (isRealConfig) {
             Builder()
                 .setSession("Brick VPN")
                 .setMtu(TUN_MTU)
                 .addAddress(TUN_ADDRESS, TUN_PREFIX)
-                .addAddress(TUN_ADDRESS_V6, TUN_PREFIX_V6)
+                .apply {
+                    if (enableIpv6) {
+                        addAddress(TUN_ADDRESS_V6, TUN_PREFIX_V6)
+                    }
+                }
                 .addRoute("0.0.0.0", 0)
-                .addRoute("::", 0)
+                .apply {
+                    if (enableIpv6) {
+                        addRoute("::", 0)
+                    }
+                }
                 .addDnsServer("1.1.1.1")
                 .addDnsServer("8.8.8.8")
                 .establish()
@@ -901,6 +916,30 @@ class BrickVpnService : VpnService() {
         private const val TUN_PREFIX = 24
         private const val TUN_PREFIX_V6 = 126
         private const val TUN_MTU = 1500
+
+        /**
+         * Returns `false` ONLY when `tun-in` is present in [configJson] with at
+         * least one configured CIDR and none of its entries contains `:` (IPv6);
+         * defaults to `true` for all legacy / non-HTTP / dual-stack configs.
+         */
+        internal fun shouldEnableIpv6Tun(configJson: String?): Boolean {
+            if (configJson.isNullOrBlank()) return true
+            return try {
+                val inbounds = JSONObject(configJson).optJSONArray("inbounds") ?: return true
+                for (i in 0 until inbounds.length()) {
+                    val inbound = inbounds.optJSONObject(i) ?: continue
+                    if (inbound.optString("tag") != "tun-in") continue
+                    val addresses = inbound.optJSONArray("address") ?: return true
+                    val entries = (0 until addresses.length())
+                        .mapNotNull { idx -> addresses.optString(idx).takeIf { it.isNotBlank() } }
+                    if (entries.isEmpty()) return true
+                    return entries.any { it.contains(':') }
+                }
+                true
+            } catch (_: Throwable) {
+                true
+            }
+        }
 
         const val ACTION_START = "dev.brickvpn.harness.action.START"
         const val ACTION_STOP = "dev.brickvpn.harness.action.STOP"

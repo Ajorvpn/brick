@@ -1193,7 +1193,7 @@ class PigeonVpnApiImplTest {
         assertEquals(VpnCommandOutcome.ACCEPTED, deferredOutcome.await())
     }
 
-    // ------------------------------------------------ Phase 2B: TCP-only HTTP UDP/QUIC hardening
+    // ------------------------------------------------ Phase 2B / 2C: TCP-only HTTP hardening
 
     private fun sampleHttpOutbound(ip: String, insecure: Boolean = true): Map<String, Any> = mapOf(
         "type" to "http",
@@ -1206,6 +1206,81 @@ class PigeonVpnApiImplTest {
             "insecure" to insecure,
         ),
     )
+
+    private fun assertPhase2cHttpHardening(root: org.json.JSONObject, rawConfigJson: String) {
+        val tunIn = root.getJSONArray("inbounds").getJSONObject(0)
+        assertEquals("tun-in", tunIn.getString("tag"))
+        val addresses = tunIn.getJSONArray("address")
+        assertEquals(1, addresses.length())
+        assertEquals("10.111.222.1/24", addresses.getString(0))
+        assertFalse(BrickVpnService.shouldEnableIpv6Tun(rawConfigJson))
+
+        val rules = root.getJSONObject("route").getJSONArray("rules")
+        assertEquals(5, rules.length())
+
+        val hijackPort53 = rules.getJSONObject(0)
+        assertEquals(53, hijackPort53.getInt("port"))
+        assertEquals("hijack-dns", hijackPort53.getString("action"))
+
+        val rejectUdp = rules.getJSONObject(1)
+        assertEquals("udp", rejectUdp.getString("network"))
+        assertEquals("reject", rejectUdp.getString("action"))
+        assertEquals("default", rejectUdp.getString("method"))
+        assertTrue(rejectUdp.getBoolean("no_drop"))
+
+        val rejectIpv6 = rules.getJSONObject(2)
+        assertEquals(6, rejectIpv6.getInt("ip_version"))
+        assertEquals("reject", rejectIpv6.getString("action"))
+        assertEquals("default", rejectIpv6.getString("method"))
+        assertTrue(rejectIpv6.getBoolean("no_drop"))
+
+        val sniffRule = rules.getJSONObject(3)
+        assertEquals("sniff", sniffRule.getString("action"))
+        assertFalse(sniffRule.has("override_destination"))
+
+        val hijackProtoDns = rules.getJSONObject(4)
+        assertEquals("dns", hijackProtoDns.getString("protocol"))
+        assertEquals("hijack-dns", hijackProtoDns.getString("action"))
+
+        val dns = root.getJSONObject("dns")
+        assertEquals("dns-direct", root.getJSONObject("route").getString("default_domain_resolver"))
+        assertEquals("dns-remote", dns.getString("final"))
+        assertEquals("ipv4_only", dns.getString("strategy"))
+
+        val dnsServers = dns.getJSONArray("servers")
+        assertEquals(3, dnsServers.length())
+
+        val dnsDirect = dnsServers.getJSONObject(0)
+        assertEquals("dns-direct", dnsDirect.getString("tag"))
+        assertEquals("udp", dnsDirect.getString("type"))
+        assertEquals("1.1.1.1", dnsDirect.getString("server"))
+
+        val dnsFakeIp = dnsServers.getJSONObject(1)
+        assertEquals("dns-fakeip", dnsFakeIp.getString("tag"))
+        assertEquals("fakeip", dnsFakeIp.getString("type"))
+        assertEquals("198.18.0.0/15", dnsFakeIp.getString("inet4_range"))
+        assertFalse(dnsFakeIp.has("inet6_range"))
+
+        val dnsRemote = dnsServers.getJSONObject(2)
+        assertEquals("dns-remote", dnsRemote.getString("tag"))
+        assertEquals("https", dnsRemote.getString("type"))
+        assertEquals("cloudflare-dns.com", dnsRemote.getString("server"))
+        assertEquals("dns-direct", dnsRemote.getString("domain_resolver"))
+        assertEquals("proxy", dnsRemote.getString("detour"))
+        assertEquals("/dns-query", dnsRemote.getString("path"))
+        assertEquals("close", dnsRemote.getJSONObject("headers").getString("Connection"))
+        assertEquals("http/1.1", dnsRemote.getJSONObject("tls").getJSONArray("alpn").getString(0))
+
+        val dnsRules = dns.getJSONArray("rules")
+        assertEquals(1, dnsRules.length())
+        val fakeIpRule = dnsRules.getJSONObject(0)
+        assertEquals("dns-fakeip", fakeIpRule.getString("server"))
+        val ruleInbounds = fakeIpRule.getJSONArray("inbound")
+        assertEquals(1, ruleInbounds.length())
+        assertEquals("tun-in", ruleInbounds.getString(0))
+        val queryTypes = fakeIpRule.getJSONArray("query_type")
+        assertEquals(listOf("A", "AAAA"), listOf(queryTypes.getString(0), queryTypes.getString(1)))
+    }
 
     @Test
     fun `buildConfigJson activates UDP reject no_drop before sniff for single HTTP session and passes sing-box check`() {
@@ -1220,32 +1295,7 @@ class PigeonVpnApiImplTest {
             probeConfig = probe,
         )
         val root = org.json.JSONObject(configJson)
-        val rules = root.getJSONObject("route").getJSONArray("rules")
-
-        assertEquals(4, rules.length())
-        val hijackPort53 = rules.getJSONObject(0)
-        assertEquals(53, hijackPort53.getInt("port"))
-        assertEquals("hijack-dns", hijackPort53.getString("action"))
-
-        val rejectUdp = rules.getJSONObject(1)
-        assertEquals("udp", rejectUdp.getString("network"))
-        assertEquals("reject", rejectUdp.getString("action"))
-        assertEquals("default", rejectUdp.getString("method"))
-        assertTrue(rejectUdp.getBoolean("no_drop"))
-
-        val sniffRule = rules.getJSONObject(2)
-        assertEquals("sniff", sniffRule.getString("action"))
-
-        val hijackProtoDns = rules.getJSONObject(3)
-        assertEquals("dns", hijackProtoDns.getString("protocol"))
-        assertEquals("hijack-dns", hijackProtoDns.getString("action"))
-
-        val dnsServers = root.getJSONObject("dns").getJSONArray("servers")
-        assertEquals("dns-direct", root.getJSONObject("route").getString("default_domain_resolver"))
-        assertEquals("dns-remote", root.getJSONObject("dns").getString("final"))
-        val dnsRemote = dnsServers.getJSONObject(1)
-        assertEquals("https", dnsRemote.getString("type"))
-        assertEquals("proxy", dnsRemote.getString("detour"))
+        assertPhase2cHttpHardening(root, configJson)
 
         val singBox = System.getenv("SING_BOX_BIN")
         if (!singBox.isNullOrBlank()) {
@@ -1279,20 +1329,7 @@ class PigeonVpnApiImplTest {
             probeConfig = probe,
         )
         val root = org.json.JSONObject(configJson)
-        val rules = root.getJSONObject("route").getJSONArray("rules")
-
-        assertEquals(4, rules.length())
-        assertEquals(53, rules.getJSONObject(0).getInt("port"))
-        assertEquals("hijack-dns", rules.getJSONObject(0).getString("action"))
-        assertEquals("udp", rules.getJSONObject(1).getString("network"))
-        assertEquals("reject", rules.getJSONObject(1).getString("action"))
-        assertEquals("default", rules.getJSONObject(1).getString("method"))
-        assertTrue(rules.getJSONObject(1).getBoolean("no_drop"))
-        assertEquals("sniff", rules.getJSONObject(2).getString("action"))
-
-        val dnsRemote = root.getJSONObject("dns").getJSONArray("servers").getJSONObject(1)
-        assertEquals("https", dnsRemote.getString("type"))
-        assertEquals("proxy", dnsRemote.getString("detour"))
+        assertPhase2cHttpHardening(root, configJson)
 
         val singBox = System.getenv("SING_BOX_BIN")
         if (!singBox.isNullOrBlank()) {
@@ -1318,12 +1355,30 @@ class PigeonVpnApiImplTest {
         val vless = mapOf("type" to "vless", "server" to "198.51.100.1", "server_port" to 443)
         val http = sampleHttpOutbound("198.51.100.14")
 
-        val vlessRoot = org.json.JSONObject(impl.buildConfigJson(vless, isBlock = false, candidates = null))
-        val mixedRoot = org.json.JSONObject(
-            impl.buildConfigJson(http, isBlock = false, candidates = listOf(http, vless)),
-        )
+        val vlessJson = impl.buildConfigJson(vless, isBlock = false, candidates = null)
+        val mixedJson = impl.buildConfigJson(http, isBlock = false, candidates = listOf(http, vless))
+
+        assertTrue(BrickVpnService.shouldEnableIpv6Tun(vlessJson))
+        assertTrue(BrickVpnService.shouldEnableIpv6Tun(mixedJson))
+        assertTrue(BrickVpnService.shouldEnableIpv6Tun(null))
+
+        val vlessRoot = org.json.JSONObject(vlessJson)
+        val mixedRoot = org.json.JSONObject(mixedJson)
 
         for (root in listOf(vlessRoot, mixedRoot)) {
+            val tunAddresses = root.getJSONArray("inbounds").getJSONObject(0).getJSONArray("address")
+            assertEquals(2, tunAddresses.length())
+            assertEquals("10.111.222.1/24", tunAddresses.getString(0))
+            assertEquals("fdfe:dcba:9876::1/126", tunAddresses.getString(1))
+
+            val dns = root.getJSONObject("dns")
+            assertFalse(dns.has("rules"))
+            val dnsServers = dns.getJSONArray("servers")
+            assertEquals(2, dnsServers.length())
+            val dnsRemote = dnsServers.getJSONObject(1)
+            assertEquals("1.1.1.1", dnsRemote.getString("server"))
+            assertFalse(dnsRemote.has("domain_resolver"))
+
             val rules = root.getJSONObject("route").getJSONArray("rules")
             assertEquals(3, rules.length())
             assertEquals("sniff", rules.getJSONObject(0).getString("action"))

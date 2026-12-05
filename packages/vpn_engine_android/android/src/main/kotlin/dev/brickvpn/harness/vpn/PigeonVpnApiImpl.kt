@@ -165,17 +165,33 @@ class PigeonVpnApiImpl(
     ): String {
         val root = JSONObject()
         root.put("log", JSONObject().put("level", "info").put("timestamp", false))
+        val validCandidates = if (isBlock) emptyList() else filterValidCandidates(candidates)
+        val isTcpOnlyHttpSession = if (isBlock) {
+            false
+        } else if (validCandidates.size >= 2) {
+            validCandidates.all {
+                (it["type"] as? String)?.trim()?.lowercase() == "http"
+            }
+        } else {
+            val fallbackOutbound = if (isValidRuntimeOutbound(outbound)) {
+                outbound
+            } else {
+                validCandidates.firstOrNull() ?: outbound
+            }
+            (fallbackOutbound["type"] as? String)?.trim()?.lowercase() == "http"
+        }
+
+        val tunAddresses = JSONArray().put("10.111.222.1/24")
+        if (!isTcpOnlyHttpSession) {
+            tunAddresses.put("fdfe:dcba:9876::1/126")
+        }
+
         val inbounds = JSONArray()
         inbounds.put(
             JSONObject()
                 .put("type", "tun")
                 .put("tag", "tun-in")
-                .put(
-                    "address",
-                    JSONArray()
-                        .put("10.111.222.1/24")
-                        .put("fdfe:dcba:9876::1/126"),
-                )
+                .put("address", tunAddresses)
                 .put("mtu", 1500)
                 .put("auto_route", true)
                 .put("strict_route", true),
@@ -204,15 +220,9 @@ class PigeonVpnApiImpl(
             root.put("outbounds", outbounds)
             root.put("route", JSONObject().put("auto_detect_interface", true))
         } else {
-            val validCandidates = filterValidCandidates(candidates)
-
             val outboundTag: String
-            val isTcpOnlyHttpSession: Boolean
             if (validCandidates.size >= 2) {
                 outboundTag = "proxy"
-                isTcpOnlyHttpSession = validCandidates.all {
-                    (it["type"] as? String)?.trim()?.lowercase() == "http"
-                }
                 val endpoints = JSONArray()
                 val candidateTags = JSONArray()
                 validCandidates.forEachIndexed { index, candidate ->
@@ -251,8 +261,6 @@ class PigeonVpnApiImpl(
                 } else {
                     validCandidates.firstOrNull() ?: outbound
                 }
-                isTcpOnlyHttpSession =
-                    (fallbackOutbound["type"] as? String)?.trim()?.lowercase() == "http"
                 outboundTag = (fallbackOutbound["tag"] as? String)?.takeIf { it.isNotBlank() } ?: "proxy"
                 val isWireGuard = fallbackOutbound["type"] == "wireguard"
                 if (isWireGuard) {
@@ -276,39 +284,62 @@ class PigeonVpnApiImpl(
                     .put("tag", "dns-direct")
                     .put("server", "1.1.1.1"),
             )
+            if (isTcpOnlyHttpSession) {
+                // Phase 2C: In-memory FakeIP translates tun-in domain lookups into
+                // 198.18.0.0/15 IPv4 addresses so sing-box restores the FQDN before
+                // outbound/http issues HTTP CONNECT <domain>:443 (instead of raw IP).
+                dnsServers.put(
+                    JSONObject()
+                        .put("tag", "dns-fakeip")
+                        .put("type", "fakeip")
+                        .put("inet4_range", "198.18.0.0/15"),
+                )
+            }
             // P10-HF1 / v1.14.4 fix: plain UDP/TCP DNS is intercepted on Iranian
             // carriers, HTTP/2 DoH stalls 10.0s on dead ClientConn pools, and DoT
             // (tls) pools idle sockets across silent proxy drops causing 2s+ retries;
             // forcing HTTP/1.1 ALPN with Connection: close uses a fresh encrypted
             // DoH connection per query inside outboundTag with a bounded 4s timeout.
-            dnsServers.put(
-                JSONObject()
-                    .put("type", "https")
-                    .put("tag", "dns-remote")
-                    .put("server", "1.1.1.1")
-                    .put("path", "/dns-query")
-                    .put("detour", outboundTag)
-                    .put("headers", JSONObject().put("Connection", "close"))
-                    .put(
-                        "tls",
-                        JSONObject()
-                            .put("enabled", true)
-                            .put("alpn", JSONArray().put("http/1.1")),
-                    ),
-            )
+            val dnsRemote = JSONObject()
+                .put("type", "https")
+                .put("tag", "dns-remote")
+                .put("server", if (isTcpOnlyHttpSession) "cloudflare-dns.com" else "1.1.1.1")
+                .put("path", "/dns-query")
+                .put("detour", outboundTag)
+                .put("headers", JSONObject().put("Connection", "close"))
+                .put(
+                    "tls",
+                    JSONObject()
+                        .put("enabled", true)
+                        .put("alpn", JSONArray().put("http/1.1")),
+                )
+            if (isTcpOnlyHttpSession) {
+                dnsRemote.put("domain_resolver", "dns-direct")
+            }
+            dnsServers.put(dnsRemote)
             val dnsObj = JSONObject()
                 .put("servers", dnsServers)
                 .put("final", "dns-remote")
                 .put("strategy", "ipv4_only")
                 .put("timeout", "4s")
+            if (isTcpOnlyHttpSession) {
+                dnsObj.put(
+                    "rules",
+                    JSONArray().put(
+                        JSONObject()
+                            .put("inbound", JSONArray().put("tun-in"))
+                            .put("query_type", JSONArray().put("A").put("AAAA"))
+                            .put("server", "dns-fakeip"),
+                    ),
+                )
+            }
             root.put("dns", dnsObj)
 
             val routeRules = JSONArray()
             if (isTcpOnlyHttpSession) {
-                // Placed strictly before `sniff`: hijacks port-53 DNS into DoH/TCP
-                // and immediately rejects all UDP with ICMP Port Unreachable
-                // (`no_drop: true`) so QUIC clients fall back to TCP in milliseconds
-                // without triggering sing-box's 50-rejects/30s silent-drop switch.
+                // Placed strictly before `sniff`: hijacks port-53 DNS into FakeIP/DoH,
+                // rejects all UDP and IPv6 immediately with `no_drop: true` so QUIC and
+                // IPv6 literals fail fast cleanly, and avoids silent drops.
                 routeRules.put(
                     JSONObject()
                         .put("port", 53)
@@ -317,6 +348,13 @@ class PigeonVpnApiImpl(
                 routeRules.put(
                     JSONObject()
                         .put("network", "udp")
+                        .put("action", "reject")
+                        .put("method", "default")
+                        .put("no_drop", true),
+                )
+                routeRules.put(
+                    JSONObject()
+                        .put("ip_version", 6)
                         .put("action", "reject")
                         .put("method", "default")
                         .put("no_drop", true),
