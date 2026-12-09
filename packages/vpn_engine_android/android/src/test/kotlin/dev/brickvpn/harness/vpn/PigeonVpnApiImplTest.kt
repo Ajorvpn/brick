@@ -1265,7 +1265,7 @@ class PigeonVpnApiImplTest {
         assertEquals("dns-remote", dnsRemote.getString("tag"))
         assertEquals("https", dnsRemote.getString("type"))
         assertEquals("cloudflare-dns.com", dnsRemote.getString("server"))
-        assertEquals("dns-direct", dnsRemote.getString("domain_resolver"))
+        assertFalse("TCP-only HTTP dns-remote must not resolve its hostname locally", dnsRemote.has("domain_resolver"))
         assertEquals("proxy", dnsRemote.getString("detour"))
         assertEquals("/dns-query", dnsRemote.getString("path"))
         assertEquals("close", dnsRemote.getJSONObject("headers").getString("Connection"))

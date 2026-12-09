@@ -30,7 +30,10 @@ import java.io.BufferedInputStream
 import java.io.ByteArrayOutputStream
 import java.net.InetSocketAddress
 import java.net.Socket
+import java.net.SocketTimeoutException
 import java.nio.charset.StandardCharsets
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicReference
 import javax.net.ssl.HttpsURLConnection
 import javax.net.ssl.SSLPeerUnverifiedException
@@ -644,6 +647,12 @@ class BrickVpnService : VpnService() {
         private const val DATA_PLANE_PROBE_PORT = 443
         private const val DATA_PLANE_PROBE_PATH = "/webp/gallery/1.webp"
         private const val DATA_PLANE_MIN_BYTES = 25_000
+
+        /**
+         * Total wall-clock budget of ONE probe attempt: connect + CONNECT +
+         * TLS handshake + request + body are all charged against it, so a
+         * peer that trickles bytes can never stretch an attempt past it.
+         */
         private const val DATA_PLANE_TIMEOUT_MS = 4_500
         private const val DATA_PLANE_RETRY_DELAY_MS = 600L
 
@@ -721,6 +730,19 @@ class BrickVpnService : VpnService() {
             }
         }
 
+        /**
+         * One HTTPS GET through the loopback HTTP proxy, as the pre-`Running`
+         * data-plane gate.
+         *
+         * `timeoutMs` is the TOTAL wall-clock budget of one attempt — connect,
+         * CONNECT, TLS handshake, request, and body together. Per-socket
+         * timeouts alone cannot express that: a peer that keeps trickling a byte
+         * every few milliseconds resets every read timeout forever, so the probe
+         * would block for minutes on a peer that will never deliver the asset.
+         * A daemon watchdog therefore closes the sockets when the budget is
+         * spent, which guarantees this call returns shortly after `timeoutMs` even
+         * if the peer trickles bytes forever.
+         */
         internal fun probeHttpsAssetViaLoopbackProxy(
             cfg: LoopbackProbeConfig,
             targetHost: String = DATA_PLANE_PROBE_HOST,
@@ -732,12 +754,46 @@ class BrickVpnService : VpnService() {
             verifyHostname: Boolean = true,
             onSocketCreated: ((Socket) -> Unit)? = null,
         ): Boolean {
+            val deadlineNanos = System.nanoTime() + timeoutMs.toLong() * 1_000_000L
+            fun remainingMs(): Int {
+                val leftMs = (deadlineNanos - System.nanoTime()) / 1_000_000L
+                if (leftMs <= 0L) throw SocketTimeoutException("data-plane probe deadline exceeded")
+                return if (leftMs > Int.MAX_VALUE.toLong()) Int.MAX_VALUE else leftMs.toInt()
+            }
+
             val rawSock = Socket()
-            onSocketCreated?.invoke(rawSock)
+            val sslRef = AtomicReference<SSLSocket?>(null)
+            val finished = CountDownLatch(1)
             var sslSock: SSLSocket? = null
+
+            onSocketCreated?.invoke(rawSock)
+
+            // Backstop for the case per-socket timeouts cannot catch: a peer that
+            // keeps every single read succeeding while the total budget drains.
+            // The raw socket is closed FIRST because it unblocks a thread parked
+            // in a read or inside startHandshake; closing the TLS socket alone can
+            // leave the handshake waiting on the raw stream.
+            val watchdog = Thread({
+                val timedOut = try {
+                    !finished.await(timeoutMs.toLong(), TimeUnit.MILLISECONDS)
+                } catch (_: InterruptedException) {
+                    false
+                }
+                if (timedOut) {
+                    try {
+                        rawSock.close()
+                    } catch (_: Throwable) {}
+                    try {
+                        sslRef.get()?.close()
+                    } catch (_: Throwable) {}
+                }
+            }, "brick-dp-probe-watchdog")
+            watchdog.isDaemon = true
+            watchdog.start()
+
             return try {
-                rawSock.soTimeout = timeoutMs
-                rawSock.connect(InetSocketAddress("127.0.0.1", cfg.port), timeoutMs)
+                rawSock.soTimeout = remainingMs()
+                rawSock.connect(InetSocketAddress("127.0.0.1", cfg.port), remainingMs())
                 val credBytes = "${cfg.username}:${cfg.password}".toByteArray(StandardCharsets.UTF_8)
                 val authB64 = encodeBase64Ascii(credBytes)
                 val out = rawSock.getOutputStream()
@@ -747,28 +803,33 @@ class BrickVpnService : VpnService() {
                 out.write(connectReq.toByteArray(StandardCharsets.US_ASCII))
                 out.flush()
 
+                rawSock.soTimeout = remainingMs()
                 val rawIn = BufferedInputStream(rawSock.getInputStream())
                 val connectStatus = readHttpStatusLineAndHeaders(rawIn).first
                 if (connectStatus !in 200..299) {
                     return false
                 }
 
-                sslSock = (sslSocketFactory.createSocket(rawSock, targetHost, targetPort, true) as SSLSocket).apply {
-                    soTimeout = timeoutMs
-                    startHandshake()
-                }
-                if (verifyHostname && !HttpsURLConnection.getDefaultHostnameVerifier().verify(targetHost, sslSock.session)) {
+                val created = sslSocketFactory.createSocket(rawSock, targetHost, targetPort, true) as SSLSocket
+                // Publish the TLS socket before the handshake so the watchdog can
+                // close it as well as the raw stream.
+                sslRef.set(created)
+                sslSock = created
+                created.soTimeout = remainingMs()
+                created.startHandshake()
+                if (verifyHostname && !HttpsURLConnection.getDefaultHostnameVerifier().verify(targetHost, created.session)) {
                     throw SSLPeerUnverifiedException("Hostname verification failed for $targetHost")
                 }
 
-                val sslOut = sslSock.getOutputStream()
+                val sslOut = created.getOutputStream()
                 val httpReq = "GET $targetPath HTTP/1.1\r\n" +
                     "Host: $targetHost\r\n" +
                     "Connection: close\r\n\r\n"
                 sslOut.write(httpReq.toByteArray(StandardCharsets.US_ASCII))
                 sslOut.flush()
 
-                val sslIn = BufferedInputStream(sslSock.getInputStream())
+                created.soTimeout = remainingMs()
+                val sslIn = BufferedInputStream(created.getInputStream())
                 val (httpStatus, isChunked) = readHttpStatusLineAndHeaders(sslIn)
                 if (httpStatus != 200) {
                     return false
@@ -782,6 +843,7 @@ class BrickVpnService : VpnService() {
             } catch (_: Throwable) {
                 false
             } finally {
+                finished.countDown()
                 try {
                     sslSock?.close()
                 } catch (_: Throwable) {}

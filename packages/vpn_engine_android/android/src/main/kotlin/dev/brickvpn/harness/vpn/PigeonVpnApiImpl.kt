@@ -313,9 +313,12 @@ class PigeonVpnApiImpl(
                         .put("enabled", true)
                         .put("alpn", JSONArray().put("http/1.1")),
                 )
-            if (isTcpOnlyHttpSession) {
-                dnsRemote.put("domain_resolver", "dns-direct")
-            }
+            // Phase 2C-F1: dns-remote deliberately has NO `domain_resolver`. With `detour` set,
+            // sing-box (common/dialer/dialer.go:65) then hands the DoH hostname to the detour
+            // outbound unresolved, so the HTTP proxy resolves it outside Iran. A
+            // `domain_resolver` here made sing-box resolve it locally through `dns-direct`
+            // (plain UDP/53 outside the tunnel), which Iranian carriers poison
+            // (cloudflare-dns.com -> 10.10.34.36), breaking every non-FakeIP DNS query.
             dnsServers.put(dnsRemote)
             val dnsObj = JSONObject()
                 .put("servers", dnsServers)

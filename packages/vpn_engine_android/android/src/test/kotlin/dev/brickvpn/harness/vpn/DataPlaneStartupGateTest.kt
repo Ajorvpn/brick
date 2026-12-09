@@ -234,4 +234,193 @@ class DataPlaneStartupGateTest {
             elapsedMs < 900,
         )
     }
+
+    /**
+     * 400 ms budget + 1500 ms scheduling slack for a saturated cold JVM.
+     *
+     * The invariant under test is "the probe returns within a small multiple of
+     * its budget, never after the ~82 s a byte-trickling peer would otherwise
+     * force", not a tight wall-clock bound: Thread scheduling on a machine whose
+     * CPU is fully consumed can delay even a watchdog wake-up by hundreds of ms.
+     */
+    private val DEADLINE_SLACK_BOUND_MS = 1_900L
+
+    /**
+     * The same fake proxy as the single-shot trickle test above, but with a fresh
+     * [ServerSocket] per call so the deadline path can be exercised in a loop.
+     * Returns the probe verdict together with the probe's elapsed wall-clock time.
+     */
+    private fun runTrickleProbe(timeoutMs: Int): Pair<Boolean, Long> {
+        val server = ServerSocket(0, 1, InetAddress.getByName("127.0.0.1"))
+        val cfg = LoopbackProbeConfig(port = server.localPort, username = "u", password = "p")
+        val stopTrickle = AtomicBoolean(false)
+
+        val acceptThread = Thread({
+            try {
+                server.use { srv ->
+                    srv.accept().use { client ->
+                        val reader = BufferedReader(InputStreamReader(client.getInputStream()))
+                        while (true) {
+                            val line = reader.readLine() ?: break
+                            if (line.isEmpty()) break
+                        }
+                        val out = client.getOutputStream()
+                        out.write("HTTP/1.1 200 Connection Established\r\n\r\n".toByteArray())
+                        out.flush()
+                        // A TLS handshake record header announcing a large payload, then a
+                        // trickle that can never complete the record inside the budget.
+                        out.write(byteArrayOf(0x16, 0x03, 0x03, 0x40, 0x00))
+                        out.flush()
+                        while (!stopTrickle.get()) {
+                            Thread.sleep(20)
+                            out.write(byteArrayOf(0x02, 0x00, 0x00, 0x2e))
+                            out.flush()
+                        }
+                    }
+                }
+            } catch (_: Throwable) {
+                // Socket closed by the client/watchdog once the deadline fires.
+            }
+        }, "brick-dp-trickle-loop-proxy")
+        acceptThread.isDaemon = true
+        acceptThread.start()
+
+        val startedAt = System.nanoTime()
+        val result = try {
+            BrickVpnService.probeHttpsAssetViaLoopbackProxy(cfg, timeoutMs = timeoutMs)
+        } catch (_: Throwable) {
+            false
+        }
+        val elapsedMs = (System.nanoTime() - startedAt) / 1_000_000L
+
+        stopTrickle.set(true)
+        runCatching { server.close() }
+        acceptThread.join(2_000)
+        return result to elapsedMs
+    }
+
+    @Test(timeout = 60_000)
+    fun `probe aborts at the deadline in 25 consecutive trickle runs`() {
+        // Warm-up: a cold JVM must not be blamed for a first-call JIT/classload
+        // delay, so its verdict is checked but its timing is not.
+        val warmUp = runTrickleProbe(400)
+        assertFalse("A trickling proxy must never satisfy the data-plane probe", warmUp.first)
+
+        var maxElapsedMs = 0L
+        repeat(25) { iteration ->
+            val (result, elapsedMs) = runTrickleProbe(400)
+            maxElapsedMs = maxOf(maxElapsedMs, elapsedMs)
+            assertFalse("Iteration $iteration: a trickling proxy must never satisfy the probe", result)
+            assertTrue(
+                "Iteration $iteration: probe must return shortly after its 400 ms budget, took ${elapsedMs}ms",
+                elapsedMs < DEADLINE_SLACK_BOUND_MS,
+            )
+        }
+        println("PROBE_MAX_MS=$maxElapsedMs (25 consecutive trickle runs)")
+    }
+
+    @Test(timeout = 20_000)
+    fun `probe aborts at the deadline when proxy never answers CONNECT`() {
+        val server = ServerSocket(0, 1, InetAddress.getByName("127.0.0.1"))
+        val cfg = LoopbackProbeConfig(port = server.localPort, username = "u", password = "p")
+        val stop = AtomicBoolean(false)
+
+        val acceptThread = Thread({
+            try {
+                server.use { srv ->
+                    srv.accept().use { client ->
+                        val reader = BufferedReader(InputStreamReader(client.getInputStream()))
+                        while (true) {
+                            val line = reader.readLine() ?: break
+                            if (line.isEmpty()) break
+                        }
+                        // Never answer the CONNECT request: hold the connection
+                        // open until the test tears everything down.
+                        while (!stop.get()) {
+                            Thread.sleep(20)
+                        }
+                    }
+                }
+            } catch (_: Throwable) {
+                // Socket closed by the client/watchdog once the deadline fires.
+            }
+        }, "brick-dp-silent-proxy")
+        acceptThread.isDaemon = true
+        acceptThread.start()
+
+        val startedAt = System.nanoTime()
+        val result = try {
+            BrickVpnService.probeHttpsAssetViaLoopbackProxy(cfg, timeoutMs = 400)
+        } catch (_: Throwable) {
+            false
+        }
+        val elapsedMs = (System.nanoTime() - startedAt) / 1_000_000L
+
+        stop.set(true)
+        runCatching { server.close() }
+        acceptThread.join(2_000)
+        println("PROBE_MAX_MS=$elapsedMs (proxy never answers CONNECT)")
+
+        assertFalse("A silent proxy must never satisfy the data-plane probe", result)
+        assertTrue(
+            "Probe must return shortly after its 400 ms budget, took ${elapsedMs}ms",
+            elapsedMs < DEADLINE_SLACK_BOUND_MS,
+        )
+    }
+
+    @Test(timeout = 20_000)
+    fun `probe aborts at the deadline when proxy trickles the CONNECT response headers`() {
+        val server = ServerSocket(0, 1, InetAddress.getByName("127.0.0.1"))
+        val cfg = LoopbackProbeConfig(port = server.localPort, username = "u", password = "p")
+        val stop = AtomicBoolean(false)
+
+        val acceptThread = Thread({
+            try {
+                server.use { srv ->
+                    srv.accept().use { client ->
+                        val reader = BufferedReader(InputStreamReader(client.getInputStream()))
+                        while (true) {
+                            val line = reader.readLine() ?: break
+                            if (line.isEmpty()) break
+                        }
+                        val out = client.getOutputStream()
+                        out.write("HTTP/1.1 200 Connection Established\r\n".toByteArray())
+                        out.flush()
+                        // One padded header line every 20 ms and never the blank
+                        // line that would end the header block: every single read
+                        // succeeds well inside the per-read socket timeout, so only
+                        // a total-deadline watchdog can stop the probe.
+                        while (!stop.get()) {
+                            Thread.sleep(20)
+                            out.write("X-Pad: 1\r\n".toByteArray())
+                            out.flush()
+                        }
+                    }
+                }
+            } catch (_: Throwable) {
+                // Socket closed by the client/watchdog once the deadline fires.
+            }
+        }, "brick-dp-header-trickle-proxy")
+        acceptThread.isDaemon = true
+        acceptThread.start()
+
+        val startedAt = System.nanoTime()
+        val result = try {
+            BrickVpnService.probeHttpsAssetViaLoopbackProxy(cfg, timeoutMs = 400)
+        } catch (_: Throwable) {
+            false
+        }
+        val elapsedMs = (System.nanoTime() - startedAt) / 1_000_000L
+
+        stop.set(true)
+        runCatching { server.close() }
+        acceptThread.join(2_000)
+        println("PROBE_MAX_MS=$elapsedMs (trickling CONNECT response headers)")
+
+        assertFalse("A header-trickling proxy must never satisfy the data-plane probe", result)
+        assertTrue(
+            "Probe must return shortly after its 400 ms budget, took ${elapsedMs}ms",
+            elapsedMs < DEADLINE_SLACK_BOUND_MS,
+        )
+    }
 }
