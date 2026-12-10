@@ -25,6 +25,7 @@ Last updated: 2026-12-06 — Recon task ls1_11 (read-only, report at /home/bella
 Last updated: 2026-12-07 — F1 dns-remote bootstrap fix (domain_resolver removed for TCP-only HTTP sessions), report /home/bellard/Documents/ls1_12.txt. Status: Ready for Human Review.
 Last updated: 2026-12-07 — F2 data-plane probe wall-clock deadline (BrickVpnService.probeHttpsAssetViaLoopbackProxy), report /home/bellard/Documents/ls1_13.txt. Amendment applied: the three new tests assert a 1900 ms slack bound (400 ms budget + 1500 ms cold-JVM scheduling slack) and log PROBE_MAX_MS; observed PROBE_MAX_MS across the 6 class runs and the full suite stayed within 171-427 ms (never the previous ~82 s). Status: Ready for Human Review.
 Last updated: 2026-12-08 — D1 on-device verification of F1+F2 (versionCode 4008), report /home/bellard/Documents/ls1_14.txt. Status: Ready for Human Review.
+Last updated: 2026-12-10 — Documentation alignment after Phase 2C and the five-phase plan (documentation only, no code change), report /home/bellard/Documents/ls1_20.txt. Status: Ready for Human Review.
 **Last updated**: 2026-12-06 — Phase 2C Audit Round 2 (close the gaps) (`In Progress`: R1 APK provenance PASS (sha256 `172e64e9…`, installed==built, Phase 2C code in dex); R2 DataPlaneStartupGateTest REAL_DEFECT, 1/5 PASS; R3 per-site matrix partial — Smart Auto PASS 4/5 sites, YouTube FAIL interstitial, country servers UNVERIFIED (UI selection did not take effect via adb); R4 DNS bootstrap cited; R5 no HTTP 403, one 502 urltest; R6 claims table; R7 governance). See `/home/bellard/Documents/brick-log.txt`.
 **Last updated**: 2026-12-06 — Phase 2C independent forensic re-audit (`In Progress`: APK is STALE relative to HEAD `3e11984`; 1 of 123 Kotlin JVM tests failing; per-site matrix 3/20 cells; HTTP-403 claim retracted). See `/home/bellard/Documents/brick-log.txt`.
 **Updated by**: Coding agent, during the Phase 2C independent re-audit (§5 governance status update only; no scope change).
@@ -32,6 +33,57 @@ Last updated: 2026-12-08 — D1 on-device verification of F1+F2 (versionCode 400
 ---
 
 ## 1. Current Phase
+
+### Phase 2C Evidence Block (2026-12-10)
+
+Documentation-only alignment to the reports `ls1_15` to `ls1_19`. No code changed
+in this task. Status: **Ready for Human Review** — this block does not mark
+Phase 2C as Completed.
+
+- **F1 and F2 are committed** in `ea48cdbe133b71c3ab2e017655469749d0d16a08`
+  ("fix(vpn): Phase 2C F1+F2 — DNS bootstrap poison fix and probe wall-clock
+  deadline"). Before that commit they existed only in the working tree
+  (`/home/bellard/Documents/ls1_15.txt:11-14,28-31`).
+- **H — exit-country label verification: PASS in `ls1_16`.** 4/4 sessions, 0
+  mismatches. Germany → `loc=DE`, Netherlands → `loc=NL`, France → `loc=FR`,
+  Smart Auto → `loc=DE` (`/home/bellard/Documents/ls1_16.txt:18`).
+- **I — per-site matrix: PASS in `ls1_16`.** 20/20 cells over 4 sessions × 5
+  sites (`/home/bellard/Documents/ls1_16.txt:19,61`).
+- **Poland quick retest: PASS in `ls1_17`.** App label Poland, trace `loc=PL`,
+  `colo=WAW`, exit hash `sha256[:8]=0484ed01`, 5/5 sites, 0 HTTP 503, 0 HTTP 403
+  on port 443, 0 TUN interfaces after disconnect
+  (`/home/bellard/Documents/ls1_17.txt:19-32,25-28`).
+- **`5b64ce74` was the real IP of the test line with the VPN off, not a VPN
+  exit** (`loc=IR`, `colo=FRA`) (`/home/bellard/Documents/ls1_18.txt:21,98-113`).
+- **`0484ed01` is Poland.** The hash is stable across two evidence sets, and no
+  Germany trace hashes to it (Germany hashes to `0132b058`). The old "Germany"
+  association was stale and wrong: the old log called a Poland exit a Germany
+  exit (`/home/bellard/Documents/ls1_18.txt:22-27,146-171`).
+- **Remaining unverified items:**
+  - SIM / mobile-data matrix (not run on a cellular line).
+  - IPv6-leak validation on a network with real global IPv6 — the test network
+    has only link-local `fe80::` on `wlan0`, so the verdict stays inconclusive
+    (`ls1_15.txt:17`, `ls1_16.txt:21`).
+  - Direct real-IP versus exit-IP comparison where the direct fetch failed
+    (`ls1_16` known gap).
+  - Mixed http + non-http candidate pools and country/exit mismatches in those
+    pools (`ls1_15.txt:17`).
+- **Feed state, verified:** the live feed decodes to 30 entries, all `https`, in
+  8 countries (`DE 5, FR 5, GB 5, IT 5, NL 5, FI 2, SE 2, PL 1`)
+  (`/home/bellard/Documents/ls1_18.txt:30-31`). The repo `output/` snapshot is a
+  stale 2026-11-28 legacy artifact, not the live feed
+  (`/home/bellard/Documents/ls1_18.txt:32`, `output/status.json` dated
+  2026-11-28T00:10:32Z).
+- **Feed Digital Signature: NOT_PRESENT on both sides.** No signing, `.sig`
+  artifact, public verification key or rollback check exists in the collector or
+  the app. Recorded as Phase 6 in `ROADMAP.md`
+  (`Future / Deferred Security and Infrastructure Features`), not implemented
+  (`/home/bellard/Documents/ls1_19.txt`, `/home/bellard/Documents/ls1_20.txt`
+  section 5).
+- **Next free-only item (deferred to a later task):** feed metadata
+  (`generated_at`, `feed_version`, `source_revision`) is the prerequisite for
+  signing, verification and stale-feed rejection
+  (`/home/bellard/Documents/ls1_19.txt` section 9).
 
 **Phase 11 — Full UI/UX Design & Implementation: IMPLEMENTATION COMPLETE & AUTOMATED-VERIFIED (`P11-T1` Completed ✅; `P11-T2`, `P11-T3`, `P11-T4`, `P11-T5`, `P11-T6`, `P11-T7` Ready for Human Review — 644/644 `packages/*` and 437/437 `apps/mobile` tests green; only the human physical-device walkthrough remains).**
 - **Phase 2C (HTTP-outbound / TCP-only HTTP session hardening) — independent forensic re-audit: `In Progress` (NOT Completed; agent may not self-complete).** Governed by HEAD `3e11984` ("conditionally disable IPv6 TUN and add FakeIP DNS for TCP-only HTTP sessions") plus `0057897`; note that `ROADMAP.md` contains **no** Phase 2C / HTTP-outbound block ("Phase 2" there is the Config Parser Engine), so this label is a project-plan label only. Verified this run: code tree unchanged by the audit (REPO_MUTATED=false, diff hash `e3b0c442…` before/after); installed APK is byte-identical to the host build (`7d690584…`) but **STALE** — APK `2026-12-04 06:17:13` is 10 min older than the newest source mtime `2026-12-04 06:27:05`, so the on-device build is not proven to match `3e11984`; `config_parser` 415/415 green and both freshly-extracted configs pass `sing-box check` (exit 0) on the v1.14.4 tag build, but the Kotlin JVM suite is **123 tests / 1 failure** (`DataPlaneStartupGateTest`: probe took 82,816 ms against a 400 ms hard deadline); no global IPv6 exists on the test network (`wlan0` has only `fe80::`), so the IPv6-leak verdict is **INCONCLUSIVE** even though Android installs `::/0 unreachable` for the VPN network and the TCP-only `ip_version: 6` reject rule is consequently unreachable; the exit IP was measured and differs from the real IP (hashes `5b64ce74` → `0484ed01`); the previous report's 13× HTTP 403 claim is **RETRACTED** (zero HTTP 403 lines in this session's log); the per-site matrix is **PARTIAL** (Germany only, 3/5 sites — France, Netherlands and Smart Auto not run); mixed http+non-http pools keep IPv6/no-FakeIP/no full-UDP-reject by design and tested behaviour (recorded as a Known Limitation). Full evidence: `/home/bellard/Documents/brick-log.txt`.

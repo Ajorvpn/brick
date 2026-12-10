@@ -4975,6 +4975,95 @@ explicit human go/no-go decision, mirroring Phase 13's structure (a single P14-T
 architecture-decoupling assessment task, followed by contingent unscoped tasks). This phase must
 never degrade the free-tier client, per the standing project constraint.
 
+---
+
+## Future / Deferred Security and Infrastructure Features
+
+**Status: Deferred by decision. Not scheduled. Not started.**
+
+This section records known work that is deliberately out of scope for the current
+free-only plan. Nothing here is an active task. Each item needs an explicit human
+go/no-go before it becomes one. Presence here means "remembered", not "approved".
+
+Current project constraint: the project proceeds free-only for now. The next
+implementation steps must not require a bank card, paid cloud, a paid domain or
+any other paid infrastructure. The small five-phase plan (collector feed, HTTPS
+outbound on port 443, free feed hardening, dedicated exits deferred,
+entry/exit chaining deferred) stays active. The Security Hardening Phase below
+comes later.
+
+Verified starting state (2026-12-10, documentation only, no code change):
+- The collector writes `status.json` next to `servers.txt` and `sub.txt`
+  (`brick_entry/output.py:8`, `:25`, `:45`). `status.json` carries
+  `updated_at`, counts and per-country quota data (sample:
+  `output/status.json:1-8`).
+- The published feed decodes to 30 entries, all on the `https` scheme, across
+  8 countries (`/home/bellard/Documents/ls1_18.txt:30-31`).
+- Neither side implements feed signing or feed signature verification. Grep
+  over both repositories for signing and verification terms finds no such code
+  (`/home/bellard/Documents/ls1_19.txt`, `/home/bellard/Documents/ls1_20.txt`
+  section 5).
+- The app fetches the built-in feed over `HttpClientTransport` with no trust
+  check beyond TLS (`built_in_directory_sync_service.dart` mirror failover).
+
+### Security Hardening Phase (post five-phase plan) — Feed Authenticity / Digital Signature (to be authored)
+
+This phase is required before a public release. It is **not** implemented now.
+It must involve both repositories, and it is not complete unless both halves land.
+
+- **Collector side — sign the feed.** The collector must sign the generated feed
+  at publish time and emit the signature as a separate `.sig` artifact or as
+  signature metadata inside the feed envelope. The signing key stays out of the
+  repository and out of CI logs.
+- **App side — verify the feed.** The app must ship or embed the public
+  verification key and verify the signature before it accepts any feed entry.
+  A feed that fails verification must be rejected and the cached copy kept.
+- **Rollback protection.** The feed must carry a monotonically increasing
+  generation identity (`generated_at`, `feed_version`, `source_revision` or an
+  equivalent generation id), and the app must reject a signed feed that is older
+  than the last accepted one. Signing without rollback protection still allows a
+  replay of an old, validly signed feed.
+- **Not sufficient on their own:** ordinary `sha256` logging, TLS certificate
+  pinning, release APK `SHA256SUMS.txt`, or the counts in `status.json` are not a
+  feed Digital Signature and must not be counted as one.
+
+Prerequisite for the app half: the feed metadata fields must exist first. See
+`/home/bellard/Documents/ls1_19.txt` section 9 for the free-only item order.
+
+### Deferred — free-only constraint
+
+These items are deferred for later re-evaluation and are not part of the current
+plan. Each needs a recorded human go decision before any work starts.
+
+- **Feed encryption — deferred.** The published feed is plain Base64 today. A key
+  shipped in the app is recoverable by any user. Revisit only after this
+  Security Hardening Phase's signing and metadata land.
+- **Private collector repository — deferred.** The collector repository stays
+  public.
+- **New mirrors beyond the current free mirrors — deferred.** The app keeps its
+  current free mirrors only: the raw GitHub URL and the jsDelivr mirror
+  (`apps/mobile/lib/features/servers/domain/built_in_feed_config.dart`). Any
+  additional host, custom domain or CDN is a paid decision.
+- **Non-free infrastructure — deferred.** No paid hosting, paid CDN or paid
+  monitoring enters the plan while the project is free-only.
+- **Pro mode or paid infrastructure — deferred.** Consistent with Phase 14,
+  which must never degrade the free-tier client.
+- **Dedicated exit servers — deferred while the project is free-only.** The
+  collector publishes public entry hops on HTTPS port 443 only. There is no
+  trusted exit set, and buying exit capacity is a paid decision.
+- **Entry/exit chaining with trusted exits — deferred until trusted exit
+  infrastructure exists.** The app has no entry/exit data model and the generated
+  sing-box config sets `detour` on the DNS server only, not outbound-to-outbound
+  (`PigeonVpnApiImpl.kt:308`). Both must exist before chaining can be specified.
+- **Endpoint discovery through DNS TXT or similar — deferred until domain
+  infrastructure exists.** No such domain exists yet.
+
+### Re-entry condition
+
+An item above may be promoted to a roadmap task only when the human maintainer
+records an explicit go decision and the item's prerequisite (key custody, paid
+host, trusted exit set, or domain) exists in writing.
+
 ## Document Closing Notes
 
 ### Living-Document Principle (Reaffirmed)

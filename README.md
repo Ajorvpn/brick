@@ -1,7 +1,7 @@
 # Brick VPN
 
 Brick VPN is a high-performance, open-source (GPL-3.0-or-later), privacy-first
-Android VPN client powered by the Sing-box (`v1.10.7`) core engine. Operating on
+Android VPN client powered by the Sing-box (`v1.14.4`) core engine. Operating on
 a strict "Bring Your Own Server" (BYOS) self-hosted architecture, Brick VPN
 provides zero ads, zero trackers, and zero telemetry.
 

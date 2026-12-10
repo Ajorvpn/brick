@@ -89,6 +89,12 @@ brick-vpn/
 
 text
 
+> **Path note (2026-12-10, documentation alignment):** the Kotlin native module
+> is built from `packages/vpn_engine_android/` (for example
+> `packages/vpn_engine_android/android/src/main/kotlin/dev/brickvpn/harness/vpn/`),
+> not from the `native/android/` line shown in the tree above. That tree line is
+> historical and no build target uses it. `native/ios/` and `native/desktop/`
+> remain future placeholders per Sections 3.6 and Phase 12/13.
 
 ### 2.1 Critical Setup Note — Dart Native Workspaces (Learned the Hard Way)
 
