@@ -96,7 +96,7 @@ Result<SmartParseResult, ConfigParseError> parseConfigContent(
     return Err(error);
   }
 
-  // Strip a UTF-8 BOM if a paste or QR payload included one.
+  // Strip a UTF-8 BOM if a pasted payload included one.
   var text = input.trim();
   if (text.startsWith('﻿')) {
     text = text.substring(1).trim();

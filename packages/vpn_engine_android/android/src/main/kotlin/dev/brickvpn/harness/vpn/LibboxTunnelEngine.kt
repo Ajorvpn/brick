@@ -29,6 +29,8 @@ class LibboxTunnelEngine(
     private val onLogReceived: (String) -> Unit = {},
     private val appContext: Context? = null,
     private val onActiveOutboundTag: (String?) -> Unit = ActiveOutboundTagHub::publish,
+    private val onUrlTestResults: (List<Map<String, Any>>) -> Unit =
+        UrlTestResultsHub::publish,
 ) : TunnelEngine {
 
     constructor(configJsonProvider: () -> String) : this(
@@ -73,6 +75,10 @@ class LibboxTunnelEngine(
     /** Guards [lastPublishedTag] / [hasPublishedTag]. */
     private val tagLock = Any()
 
+    /** Last result list handed to [onUrlTestResults], for dedupe. */
+    private var lastPublishedResults: List<Map<String, Any>> = emptyList()
+    private var hasPublishedResults = false
+
     private val serverHandler = object : CommandServerHandler {
         override fun serviceStop() {
             Log.i(tag, "CommandServerHandler.serviceStop")
@@ -107,6 +113,7 @@ class LibboxTunnelEngine(
         // A new session starts with no known winner: drop any previous tag so
         // the UI cannot show a stale country while the pool is re-probing.
         resetActiveTagTracking()
+        publishUrlTestResults(emptyList())
         val pi = LibboxPlatformInterface(
             context = appContext,
             tunFdProvider = { currentLentFd() },
@@ -150,6 +157,7 @@ class LibboxTunnelEngine(
             platformInterface = null
             lentFd = null
             publishActiveTag(null)
+            publishUrlTestResults(emptyList())
             val errLine = "ERROR libbox start failed: ${t.javaClass.simpleName}: ${t.message}"
             Log.e(tag, errLine)
             runCatching { onLogReceived(errLine) }
@@ -177,9 +185,10 @@ class LibboxTunnelEngine(
             toClose?.close()
         }
         running.set(false)
-        // No pool is alive any more: the resolved winner must disappear
-        // immediately on disconnect / failure.
+        // No pool is alive any more: the resolved winner and test results must
+        // disappear immediately on disconnect / failure.
         publishActiveTag(null)
+        publishUrlTestResults(emptyList())
         Log.i(tag, "libbox CommandServer closed")
     }
 
@@ -232,11 +241,26 @@ class LibboxTunnelEngine(
         if (groups != null) {
             while (groups.hasNext()) {
                 val group = groups.next() ?: continue
+                val items = ArrayList<GroupItemSnapshot>(4)
+                val iterator = runCatching { group.items }.getOrNull()
+                if (iterator != null) {
+                    while (iterator.hasNext()) {
+                        val item = iterator.next() ?: continue
+                        items.add(
+                            GroupItemSnapshot(
+                                tag = item.tag ?: "",
+                                delayMs = item.urlTestDelay,
+                                testedAtSeconds = item.urlTestTime,
+                            ),
+                        )
+                    }
+                }
                 snapshots.add(
                     GroupSnapshot(
                         tag = group.tag ?: "",
                         type = group.type ?: "",
                         selected = group.selected,
+                        items = items,
                     ),
                 )
             }
@@ -252,6 +276,33 @@ class LibboxTunnelEngine(
      */
     internal fun handleGroupSnapshots(snapshots: List<GroupSnapshot>) {
         publishActiveTag(chooseActiveOutboundTag(snapshots))
+        val group = chooseActiveOutboundGroup(snapshots)
+        val results = group?.items
+            ?.filter { it.tag.isNotBlank() }
+            ?.map {
+                mapOf<String, Any>(
+                    "tag" to it.tag.trim(),
+                    "delay" to it.delayMs,
+                    "time" to it.testedAtSeconds,
+                )
+            }
+            .orEmpty()
+        publishUrlTestResults(results)
+    }
+
+    /** Deduped publish of per-candidate results. Never throws into libbox. */
+    internal fun publishUrlTestResults(results: List<Map<String, Any>>) {
+        val normalized = results.toList()
+        synchronized(tagLock) {
+            if (hasPublishedResults && lastPublishedResults == normalized) return
+            lastPublishedResults = normalized
+            hasPublishedResults = true
+        }
+        try {
+            onUrlTestResults(normalized)
+        } catch (t: Throwable) {
+            Log.w(tag, "urltest results listener failed: ${t.message}")
+        }
     }
 
     /** Deduped publish of the active tag. Never throws into the libbox thread. */
@@ -273,6 +324,8 @@ class LibboxTunnelEngine(
         synchronized(tagLock) {
             lastPublishedTag = null
             hasPublishedTag = false
+            lastPublishedResults = emptyList()
+            hasPublishedResults = false
         }
     }
 
@@ -294,10 +347,17 @@ class LibboxTunnelEngine(
      * The `urltest` group tag the Brick VPN config assigns in
      * `PigeonVpnApiImpl.buildConfigJson` (`"tag": "proxy"`).
      */
+    internal data class GroupItemSnapshot(
+        val tag: String,
+        val delayMs: Int,
+        val testedAtSeconds: Long,
+    )
+
     internal data class GroupSnapshot(
         val tag: String,
         val type: String,
         val selected: String?,
+        val items: List<GroupItemSnapshot> = emptyList(),
     )
 
     companion object {
@@ -317,16 +377,21 @@ class LibboxTunnelEngine(
          * returns `null` when neither exists or the selection is empty — never
          * a guess, because a wrong country flag is worse than none.
          */
-        internal fun chooseActiveOutboundTag(groups: List<GroupSnapshot>): String? {
+        internal fun chooseActiveOutboundGroup(
+            groups: List<GroupSnapshot>,
+        ): GroupSnapshot? {
             // The type filter comes first: a `selector` may carry the same
             // `proxy` tag, and reporting its manual pick as the `urltest`
             // winner would show a country the pool never chose.
             val autoGroups = groups.filter {
                 it.type.trim().equals(ACTIVE_GROUP_TYPE, ignoreCase = true)
             }
-            val group = autoGroups.firstOrNull { it.tag.trim() == ACTIVE_GROUP_TAG }
+            return autoGroups.firstOrNull { it.tag.trim() == ACTIVE_GROUP_TAG }
                 ?: autoGroups.firstOrNull()
-                ?: return null
+        }
+
+        internal fun chooseActiveOutboundTag(groups: List<GroupSnapshot>): String? {
+            val group = chooseActiveOutboundGroup(groups) ?: return null
             return group.selected?.trim()?.takeIf { it.isNotEmpty() }
         }
 

@@ -754,7 +754,7 @@ class PigeonVpnApiImplTest {
         val urltest = outbounds.getJSONObject(3)
         assertEquals("urltest", urltest.getString("type"))
         assertEquals("proxy", urltest.getString("tag"))
-        assertEquals("https://www.gstatic.com/generate_204", urltest.getString("url"))
+        assertEquals("https://www.youtube.com/favicon.ico", urltest.getString("url"))
         assertEquals("2m", urltest.getString("interval"))
         assertEquals(150, urltest.getInt("tolerance"))
         assertEquals("15m", urltest.getString("idle_timeout"))

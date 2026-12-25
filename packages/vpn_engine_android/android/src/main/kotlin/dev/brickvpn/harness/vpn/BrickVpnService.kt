@@ -145,8 +145,14 @@ class BrickVpnService : VpnService() {
     private val tunPfd = AtomicReference<ParcelFileDescriptor?>(null)
     private val verificationJob = AtomicReference<Job?>(null)
 
-    internal var dataPlaneVerifier: suspend (LoopbackProbeConfig) -> Boolean =
-        { cfg -> defaultDataPlaneVerify(cfg) }
+    internal var dataPlaneVerifier: suspend (LoopbackProbeConfig, Boolean) -> Boolean =
+        { cfg, isUrlTestPool ->
+            defaultDataPlaneVerify(
+                cfg = cfg,
+                maxRounds = if (isUrlTestPool) DATA_PLANE_POOL_MAX_ROUNDS else DATA_PLANE_DEFAULT_MAX_ROUNDS,
+                retryWindowMs = if (isUrlTestPool) DATA_PLANE_POOL_RETRY_WINDOW_MS else 0L,
+            )
+        }
 
     override fun onCreate() {
         super.onCreate()
@@ -340,6 +346,7 @@ class BrickVpnService : VpnService() {
         // Fresh session: no `urltest` winner exists until the command client
         // reports one, so a stale country flag can never survive a restart.
         ActiveOutboundTagHub.publish(null)
+        UrlTestResultsHub.publish(emptyList())
         try {
             val isReal = !configJson.isNullOrBlank() &&
                 configJson.contains("\"type\": \"block\"") != true &&
@@ -371,17 +378,30 @@ class BrickVpnService : VpnService() {
             Log.i(TAG, "state -> Starting")
 
             LibboxBootstrap.ensureSetup(this)
-            withTimeout(15_000L) {
-                engine.start(pfd.fd, configJson) // real: Libbox.newService(...) + BoxService.start()
+            val effectiveConfigJson = if (configJson == null) {
+                null
+            } else {
+                val preflighted = CandidatePreflight.preflightConfig(configJson)
+                if (preflighted != configJson) {
+                    Log.i(TAG, "urltest preflight moved the first reachable candidate to the front")
+                }
+                preflighted
             }
-
-            if (stateMachine.onRunning(token)) Log.i(TAG, "state -> Running")
+            val hasUrlTestPool = effectiveConfigJson != null &&
+                CandidatePreflight.extractUrlTestEndpoints(effectiveConfigJson).size >= 2
+            withTimeout(15_000L) {
+                engine.start(pfd.fd, effectiveConfigJson) // real: Libbox.newService(...) + BoxService.start()
+            }
+            // Running is emitted exactly once, inside verifyStartupDataPlane,
+            // and only after the strict data-plane gate passes. Never emit an
+            // early Running here: Running -> Running is illegal and returns
+            // false, so the UI used to flash Connected before verification.
             val gatePassed = verifyStartupDataPlane(
                 token = token,
                 probeConfig = probeConfig,
                 stateMachine = stateMachine,
                 verificationJobHolder = verificationJob,
-                verifier = dataPlaneVerifier,
+                verifier = { cfg -> dataPlaneVerifier(cfg, hasUrlTestPool) },
                 onStopEngine = { stopEngine(StopReason.DATA_PLANE_FAILED) },
                 onCleanupAfterFailure = {
                     if (isLockdownEnabled) {
@@ -475,6 +495,7 @@ class BrickVpnService : VpnService() {
         // Cleared before the engine teardown so the UI drops the resolved
         // country at the same moment the tunnel starts going down.
         ActiveOutboundTagHub.publish(null)
+        UrlTestResultsHub.publish(emptyList())
         runCatching { engine.stop() }
             .onFailure {
                 Log.w(
@@ -641,20 +662,64 @@ class BrickVpnService : VpnService() {
     enum class StopReason { ACTION_STOP, USER_STOP, ON_DESTROY, DATA_PLANE_FAILED }
 
     companion object {
-        private const val START_WATCHDOG_TIMEOUT_MILLIS = 20_000L
+        /**
+         * Start-watchdog ceiling. Covers the candidate preflight (<= 1.5 s),
+         * libbox start (<= 15 s), and the pool data-plane retry window (<= 17.5 s
+         * plus one 3 s probe) with scheduling margin.
+         */
+        private const val START_WATCHDOG_TIMEOUT_MILLIS = 45_000L
         internal const val DATA_PLANE_UNREACHABLE_CODE = "DATA_PLANE_UNREACHABLE"
-        private const val DATA_PLANE_PROBE_HOST = "www.gstatic.com"
-        private const val DATA_PLANE_PROBE_PORT = 443
-        private const val DATA_PLANE_PROBE_PATH = "/webp/gallery/1.webp"
-        private const val DATA_PLANE_MIN_BYTES = 25_000
+
+        /**
+         * Domains blocked inside Iran, each from a different provider, probed
+         * with strict HTTPS validation. gstatic is allowed in Iran and proves
+         * nothing about circumvention, so it is not used for the startup gate.
+         */
+        internal val DATA_PLANE_BLOCKED_IRAN_TARGETS = listOf(
+            StrictProbeTarget(
+                host = "www.youtube.com",
+                path = "/favicon.ico",
+                minBodyBytes = 512,
+            ),
+            StrictProbeTarget(
+                host = "telegram.org",
+                path = "/favicon.ico",
+                minBodyBytes = 512,
+            ),
+            StrictProbeTarget(
+                host = "www.facebook.com",
+                path = "/favicon.ico",
+                minBodyBytes = 512,
+            ),
+        )
+        internal const val DATA_PLANE_REQUIRED_HTTPS_TARGETS = 2
+
+        private const val DATA_PLANE_DOH_HOST = "cloudflare-dns.com"
+        private const val DATA_PLANE_DNS_TEST_HOST = "www.youtube.com"
 
         /**
          * Total wall-clock budget of ONE probe attempt: connect + CONNECT +
          * TLS handshake + request + body are all charged against it, so a
          * peer that trickles bytes can never stretch an attempt past it.
          */
-        private const val DATA_PLANE_TIMEOUT_MS = 4_500
-        private const val DATA_PLANE_RETRY_DELAY_MS = 600L
+        internal const val DATA_PLANE_TIMEOUT_MS = 3_000
+        private const val DATA_PLANE_RETRY_DELAY_MS = 500L
+        private const val DATA_PLANE_MAX_BODY_BYTES = 64 * 1024
+
+        /** Single-outbound startup gate: keep the original two attempts. */
+        internal const val DATA_PLANE_DEFAULT_MAX_ROUNDS = 2
+
+        /**
+         * `urltest` pool startup can spend up to 15 s (sing-box `TCPTimeout`)
+         * finishing its first probing round. Until that round completes,
+         * sing-box routes traffic through the first pool member, so a TCP-
+         * reachable but dead first candidate makes early gate probes fail even
+         * when another candidate is healthy. Retry until the first selection
+         * can take effect instead of failing the whole session and entering a
+         * multi-minute reconnect loop.
+         */
+        internal const val DATA_PLANE_POOL_RETRY_WINDOW_MS = 17_500L
+        internal const val DATA_PLANE_POOL_MAX_ROUNDS = 40
 
         internal suspend fun verifyStartupDataPlane(
             token: SessionToken,
@@ -690,13 +755,64 @@ class BrickVpnService : VpnService() {
 
         internal suspend fun defaultDataPlaneVerify(
             cfg: LoopbackProbeConfig,
-            attemptRunner: (LoopbackProbeConfig, (Socket) -> Unit) -> Boolean = { c, onSock ->
-                probeHttpsAssetViaLoopbackProxy(c, onSocketCreated = onSock)
+            maxRounds: Int = DATA_PLANE_DEFAULT_MAX_ROUNDS,
+            retryWindowMs: Long = 0L,
+            roundRunner: suspend (LoopbackProbeConfig) -> Boolean = { c ->
+                runStrictDataPlaneRound(c)
             },
         ): Boolean {
-            if (runAttemptInterruptible(cfg, attemptRunner)) return true
-            delay(DATA_PLANE_RETRY_DELAY_MS)
-            return runAttemptInterruptible(cfg, attemptRunner)
+            require(maxRounds >= 1) { "maxRounds must be >= 1" }
+            val startedAtNanos = System.nanoTime()
+            for (round in 1..maxRounds) {
+                if (roundRunner(cfg)) return true
+                if (round == maxRounds) break
+                if (retryWindowMs > 0L) {
+                    val elapsedMs = (System.nanoTime() - startedAtNanos) / 1_000_000L
+                    if (elapsedMs >= retryWindowMs) return false
+                }
+                delay(DATA_PLANE_RETRY_DELAY_MS)
+            }
+            return false
+        }
+
+        /**
+         * One strict startup round. Runs the blocked-domain HTTPS probes and
+         * the DoH leak check in parallel, each bounded by [timeoutMs]. The
+         * round passes only when at least [DATA_PLANE_REQUIRED_HTTPS_TARGETS]
+         * of the blocked-domain targets pass AND the DNS answer contains only
+         * public unicast IPs (no Iranian sinkhole addresses).
+         */
+        internal suspend fun runStrictDataPlaneRound(
+            cfg: LoopbackProbeConfig,
+            timeoutMs: Int = DATA_PLANE_TIMEOUT_MS,
+            targets: List<StrictProbeTarget> = DATA_PLANE_BLOCKED_IRAN_TARGETS,
+            httpsProbe: suspend (LoopbackProbeConfig, StrictProbeTarget, Int) -> Boolean = { c, t, ms ->
+                runAttemptInterruptible(c) { c2, onSock ->
+                    probeStrictTargetViaLoopbackProxy(
+                        cfg = c2,
+                        target = t,
+                        timeoutMs = ms,
+                        onSocketCreated = onSock,
+                    )
+                }
+            },
+            dnsProbe: suspend (LoopbackProbeConfig, Int) -> Boolean = { c, ms ->
+                runAttemptInterruptible(c) { c2, onSock ->
+                    probeDnsViaLoopbackProxy(
+                        cfg = c2,
+                        timeoutMs = ms,
+                        onSocketCreated = onSock,
+                    )
+                }
+            },
+        ): Boolean = coroutineScope {
+            val httpsResults = targets.map { target ->
+                async(Dispatchers.IO) { httpsProbe(cfg, target, timeoutMs) }
+            }
+            val dnsResult = async(Dispatchers.IO) { dnsProbe(cfg, timeoutMs) }
+            val httpsPassed = httpsResults.map { it.await() }.count { it }
+            val dnsPassed = dnsResult.await()
+            httpsPassed >= DATA_PLANE_REQUIRED_HTTPS_TARGETS && dnsPassed
         }
 
         private suspend fun runAttemptInterruptible(
@@ -731,29 +847,22 @@ class BrickVpnService : VpnService() {
         }
 
         /**
-         * One HTTPS GET through the loopback HTTP proxy, as the pre-`Running`
-         * data-plane gate.
-         *
-         * `timeoutMs` is the TOTAL wall-clock budget of one attempt — connect,
-         * CONNECT, TLS handshake, request, and body together. Per-socket
-         * timeouts alone cannot express that: a peer that keeps trickling a byte
-         * every few milliseconds resets every read timeout forever, so the probe
-         * would block for minutes on a peer that will never deliver the asset.
-         * A daemon watchdog therefore closes the sockets when the budget is
-         * spent, which guarantees this call returns shortly after `timeoutMs` even
-         * if the peer trickles bytes forever.
+         * Runs one HTTPS exchange through the loopback HTTP proxy with a total
+         * wall-clock budget. A daemon watchdog closes both the raw and TLS
+         * sockets when the budget is spent, so a peer that trickles bytes
+         * cannot stretch the exchange past [timeoutMs]. Returns null on any
+         * transport failure, TLS failure, or hostname mismatch.
          */
-        internal fun probeHttpsAssetViaLoopbackProxy(
+        private fun <T> withLoopbackProxyTls(
             cfg: LoopbackProbeConfig,
-            targetHost: String = DATA_PLANE_PROBE_HOST,
-            targetPort: Int = DATA_PLANE_PROBE_PORT,
-            targetPath: String = DATA_PLANE_PROBE_PATH,
-            minBodyBytes: Int = DATA_PLANE_MIN_BYTES,
-            timeoutMs: Int = DATA_PLANE_TIMEOUT_MS,
-            sslSocketFactory: SSLSocketFactory = SSLSocketFactory.getDefault() as SSLSocketFactory,
-            verifyHostname: Boolean = true,
-            onSocketCreated: ((Socket) -> Unit)? = null,
-        ): Boolean {
+            targetHost: String,
+            targetPort: Int,
+            timeoutMs: Int,
+            sslSocketFactory: SSLSocketFactory,
+            verifyHostname: Boolean,
+            onSocketCreated: ((Socket) -> Unit)?,
+            onTlsReady: (SSLSocket, BufferedInputStream, () -> Int) -> T,
+        ): T? {
             val deadlineNanos = System.nanoTime() + timeoutMs.toLong() * 1_000_000L
             fun remainingMs(): Int {
                 val leftMs = (deadlineNanos - System.nanoTime()) / 1_000_000L
@@ -768,11 +877,6 @@ class BrickVpnService : VpnService() {
 
             onSocketCreated?.invoke(rawSock)
 
-            // Backstop for the case per-socket timeouts cannot catch: a peer that
-            // keeps every single read succeeding while the total budget drains.
-            // The raw socket is closed FIRST because it unblocks a thread parked
-            // in a read or inside startHandshake; closing the TLS socket alone can
-            // leave the handshake waiting on the raw stream.
             val watchdog = Thread({
                 val timedOut = try {
                     !finished.await(timeoutMs.toLong(), TimeUnit.MILLISECONDS)
@@ -805,14 +909,14 @@ class BrickVpnService : VpnService() {
 
                 rawSock.soTimeout = remainingMs()
                 val rawIn = BufferedInputStream(rawSock.getInputStream())
-                val connectStatus = readHttpStatusLineAndHeaders(rawIn).first
-                if (connectStatus !in 200..299) {
-                    return false
+                val connectHead = readHttpHead(rawIn)
+                if (connectHead == null || connectHead.status !in 200..299) {
+                    return null
                 }
 
                 val created = sslSocketFactory.createSocket(rawSock, targetHost, targetPort, true) as SSLSocket
-                // Publish the TLS socket before the handshake so the watchdog can
-                // close it as well as the raw stream.
+                // Publish the TLS socket before the handshake so the watchdog
+                // can close it as well as the raw stream.
                 sslRef.set(created)
                 sslSock = created
                 created.soTimeout = remainingMs()
@@ -820,28 +924,11 @@ class BrickVpnService : VpnService() {
                 if (verifyHostname && !HttpsURLConnection.getDefaultHostnameVerifier().verify(targetHost, created.session)) {
                     throw SSLPeerUnverifiedException("Hostname verification failed for $targetHost")
                 }
-
-                val sslOut = created.getOutputStream()
-                val httpReq = "GET $targetPath HTTP/1.1\r\n" +
-                    "Host: $targetHost\r\n" +
-                    "Connection: close\r\n\r\n"
-                sslOut.write(httpReq.toByteArray(StandardCharsets.US_ASCII))
-                sslOut.flush()
-
                 created.soTimeout = remainingMs()
                 val sslIn = BufferedInputStream(created.getInputStream())
-                val (httpStatus, isChunked) = readHttpStatusLineAndHeaders(sslIn)
-                if (httpStatus != 200) {
-                    return false
-                }
-                val receivedBytes = if (isChunked) {
-                    countChunkedBodyBytes(sslIn, minBodyBytes)
-                } else {
-                    countRawBodyBytes(sslIn, minBodyBytes)
-                }
-                receivedBytes >= minBodyBytes
+                onTlsReady(created, sslIn, ::remainingMs)
             } catch (_: Throwable) {
-                false
+                null
             } finally {
                 finished.countDown()
                 try {
@@ -853,21 +940,229 @@ class BrickVpnService : VpnService() {
             }
         }
 
-        private fun readHttpStatusLineAndHeaders(input: BufferedInputStream): Pair<Int, Boolean> {
-            val statusLine = readAsciiLine(input) ?: return (-1 to false)
+        /**
+         * Strict probe of one blocked-in-Iran HTTPS target through the loopback
+         * proxy: verifies certificate + hostname, exact HTTP 200, an image
+         * Content-Type, minimum body size, and a real image magic header. A
+         * cache-busting query parameter makes a cached Iranian block page
+         * useless.
+         */
+        internal fun probeStrictTargetViaLoopbackProxy(
+            cfg: LoopbackProbeConfig,
+            target: StrictProbeTarget,
+            timeoutMs: Int = DATA_PLANE_TIMEOUT_MS,
+            cacheBuster: String = System.nanoTime().toString(),
+            sslSocketFactory: SSLSocketFactory = SSLSocketFactory.getDefault() as SSLSocketFactory,
+            verifyHostname: Boolean = true,
+            onSocketCreated: ((Socket) -> Unit)? = null,
+        ): Boolean {
+            val path = buildStrictProbePath(target.path, cacheBuster)
+            val result = withLoopbackProxyTls(
+                cfg = cfg,
+                targetHost = target.host,
+                targetPort = target.port,
+                timeoutMs = timeoutMs,
+                sslSocketFactory = sslSocketFactory,
+                verifyHostname = verifyHostname,
+                onSocketCreated = onSocketCreated,
+            ) { ssl, input, remaining ->
+                ssl.soTimeout = remaining()
+                val out = ssl.getOutputStream()
+                val request = "GET $path HTTP/1.1\r\n" +
+                    "Host: ${target.host}\r\n" +
+                    "Accept: image/*,*/*;q=0.8\r\n" +
+                    "Cache-Control: no-cache\r\n" +
+                    "Connection: close\r\n\r\n"
+                out.write(request.toByteArray(StandardCharsets.US_ASCII))
+                out.flush()
+                ssl.soTimeout = remaining()
+                val head = readHttpHead(input) ?: return@withLoopbackProxyTls false
+                if (head.status != 200) return@withLoopbackProxyTls false
+                if (!head.contentType.startsWith(target.contentTypePrefix, ignoreCase = true)) {
+                    return@withLoopbackProxyTls false
+                }
+                val body = readBodyBytes(input, head.isChunked, DATA_PLANE_MAX_BODY_BYTES)
+                body.size >= target.minBodyBytes && looksLikeImage(body)
+            }
+            return result == true
+        }
+
+        internal fun buildStrictProbePath(path: String, cacheBuster: String): String {
+            val separator = if (path.contains('?')) '&' else '?'
+            return "$path${separator}_brick=$cacheBuster"
+        }
+
+        /**
+         * Compatibility wrapper kept for existing callers/tests: one HTTPS
+         * asset probe with explicit target parameters.
+         */
+        internal fun probeHttpsAssetViaLoopbackProxy(
+            cfg: LoopbackProbeConfig,
+            targetHost: String = DATA_PLANE_BLOCKED_IRAN_TARGETS.first().host,
+            targetPort: Int = 443,
+            targetPath: String = DATA_PLANE_BLOCKED_IRAN_TARGETS.first().path,
+            minBodyBytes: Int = DATA_PLANE_BLOCKED_IRAN_TARGETS.first().minBodyBytes,
+            timeoutMs: Int = DATA_PLANE_TIMEOUT_MS,
+            sslSocketFactory: SSLSocketFactory = SSLSocketFactory.getDefault() as SSLSocketFactory,
+            verifyHostname: Boolean = true,
+            onSocketCreated: ((Socket) -> Unit)? = null,
+        ): Boolean = probeStrictTargetViaLoopbackProxy(
+            cfg = cfg,
+            target = StrictProbeTarget(
+                host = targetHost,
+                port = targetPort,
+                path = targetPath,
+                minBodyBytes = minBodyBytes,
+            ),
+            timeoutMs = timeoutMs,
+            sslSocketFactory = sslSocketFactory,
+            verifyHostname = verifyHostname,
+            onSocketCreated = onSocketCreated,
+        )
+
+        /**
+         * DNS-leak check through the tunnel: fetches a DoH JSON A answer for a
+         * blocked-in-Iran domain over the loopback proxy and rejects any answer
+         * set that is empty or contains non-public / Iranian sinkhole IPs
+         * (10.10.34.x and friends).
+         */
+        internal fun probeDnsViaLoopbackProxy(
+            cfg: LoopbackProbeConfig,
+            dnsHost: String = DATA_PLANE_DOH_HOST,
+            queryName: String = DATA_PLANE_DNS_TEST_HOST,
+            timeoutMs: Int = DATA_PLANE_TIMEOUT_MS,
+            sslSocketFactory: SSLSocketFactory = SSLSocketFactory.getDefault() as SSLSocketFactory,
+            verifyHostname: Boolean = true,
+            onSocketCreated: ((Socket) -> Unit)? = null,
+        ): Boolean {
+            val path = "/dns-query?name=$queryName&type=A"
+            val result = withLoopbackProxyTls(
+                cfg = cfg,
+                targetHost = dnsHost,
+                targetPort = 443,
+                timeoutMs = timeoutMs,
+                sslSocketFactory = sslSocketFactory,
+                verifyHostname = verifyHostname,
+                onSocketCreated = onSocketCreated,
+            ) { ssl, input, remaining ->
+                ssl.soTimeout = remaining()
+                val out = ssl.getOutputStream()
+                val request = "GET $path HTTP/1.1\r\n" +
+                    "Host: $dnsHost\r\n" +
+                    "Accept: application/dns-json\r\n" +
+                    "Connection: close\r\n\r\n"
+                out.write(request.toByteArray(StandardCharsets.US_ASCII))
+                out.flush()
+                ssl.soTimeout = remaining()
+                val head = readHttpHead(input) ?: return@withLoopbackProxyTls false
+                if (head.status != 200) return@withLoopbackProxyTls false
+                val contentType = head.contentType.lowercase()
+                if (!contentType.startsWith("application/dns-json") &&
+                    !contentType.startsWith("application/json")
+                ) {
+                    return@withLoopbackProxyTls false
+                }
+                val body = readBodyBytes(input, head.isChunked, DATA_PLANE_MAX_BODY_BYTES)
+                validateDohAnswer(String(body, StandardCharsets.UTF_8))
+            }
+            return result == true
+        }
+
+        /**
+         * Returns true when a resolved IPv4 address is not a usable public
+         * address: RFC1918, loopback, link-local, CGNAT, benchmark/FakeIP
+         * (198.18.0.0/15), multicast/reserved, or the Iranian DNS sinkhole
+         * ranges (10.10.34.0/23). A blocked-domain lookup must never return
+         * any of these.
+         */
+        internal fun isSinkholeOrNonPublicIpv4(ip: String): Boolean {
+            val parts = ip.split('.').map { it.toIntOrNull() }
+            if (parts.size != 4 || parts.any { it == null || it !in 0..255 }) return true
+            val a = parts[0]!!
+            val b = parts[1]!!
+            val c = parts[2]!!
+            if (a == 10 && b == 10 && (c == 34 || c == 35)) return true
+            return when {
+                a == 0 -> true
+                a == 10 -> true
+                a == 100 && b in 64..127 -> true
+                a == 127 -> true
+                a == 169 && b == 254 -> true
+                a == 172 && b in 16..31 -> true
+                a == 192 && b == 168 -> true
+                a == 198 && (b == 18 || b == 19) -> true
+                a >= 224 -> true
+                else -> false
+            }
+        }
+
+        /**
+         * Validates a DoH JSON answer body: NOERROR status, at least one A
+         * record, and every A record must be a public unicast IPv4 address.
+         */
+        internal fun validateDohAnswer(json: String): Boolean {
+            return try {
+                val root = JSONObject(json)
+                if (root.optInt("Status", -1) != 0) return false
+                val answers = root.optJSONArray("Answer") ?: return false
+                val addresses = mutableListOf<String>()
+                for (i in 0 until answers.length()) {
+                    val answer = answers.optJSONObject(i) ?: continue
+                    if (answer.optInt("type", -1) != 1) continue
+                    val data = answer.optString("data").trim()
+                    if (data.isNotEmpty()) addresses.add(data)
+                }
+                addresses.isNotEmpty() && addresses.none { isSinkholeOrNonPublicIpv4(it) }
+            } catch (_: Throwable) {
+                false
+            }
+        }
+
+        /**
+         * True when [bytes] start with a known image magic header (ICO, PNG,
+         * GIF, JPEG or WebP). This rejects HTML block pages / captive portals
+         * served with HTTP 200.
+         */
+        internal fun looksLikeImage(bytes: ByteArray): Boolean {
+            if (bytes.size < 4) return false
+            val ico = bytes[0] == 0x00.toByte() && bytes[1] == 0x00.toByte() &&
+                bytes[2] == 0x01.toByte() && bytes[3] == 0x00.toByte()
+            val png = bytes[0] == 0x89.toByte() && bytes[1] == 0x50.toByte() &&
+                bytes[2] == 0x4E.toByte() && bytes[3] == 0x47.toByte()
+            val gif = bytes[0] == 'G'.code.toByte() && bytes[1] == 'I'.code.toByte() &&
+                bytes[2] == 'F'.code.toByte()
+            val jpeg = bytes[0] == 0xFF.toByte() && bytes[1] == 0xD8.toByte() &&
+                bytes[2] == 0xFF.toByte()
+            val webp = bytes.size >= 12 &&
+                String(bytes, 0, 4, StandardCharsets.US_ASCII) == "RIFF" &&
+                String(bytes, 8, 4, StandardCharsets.US_ASCII) == "WEBP"
+            return ico || png || gif || jpeg || webp
+        }
+
+        private data class HttpHead(
+            val status: Int,
+            val isChunked: Boolean,
+            val contentType: String,
+        )
+
+        private fun readHttpHead(input: BufferedInputStream): HttpHead? {
+            val statusLine = readAsciiLine(input) ?: return null
             val parts = statusLine.split(' ')
-            val code = parts.getOrNull(1)?.toIntOrNull() ?: return (-1 to false)
+            val code = parts.getOrNull(1)?.toIntOrNull() ?: return null
             var isChunked = false
+            var contentType = ""
             while (true) {
                 val line = readAsciiLine(input) ?: break
                 if (line.isEmpty()) break
-                if (line.startsWith("transfer-encoding:", ignoreCase = true) &&
-                    line.contains("chunked", ignoreCase = true)
-                ) {
+                val lower = line.lowercase()
+                if (lower.startsWith("transfer-encoding:") && lower.contains("chunked")) {
                     isChunked = true
                 }
+                if (lower.startsWith("content-type:")) {
+                    contentType = line.substringAfter(':').trim()
+                }
             }
-            return (code to isChunked)
+            return HttpHead(code, isChunked, contentType)
         }
 
         private fun readAsciiLine(input: BufferedInputStream): String? {
@@ -888,37 +1183,39 @@ class BrickVpnService : VpnService() {
             }
         }
 
-        private fun countRawBodyBytes(input: BufferedInputStream, target: Int): Int {
-            var total = 0
+        /**
+         * Reads the response body (raw or chunked) up to [maxBytes], returning
+         * the captured bytes so callers can verify both size and content magic.
+         */
+        private fun readBodyBytes(input: BufferedInputStream, isChunked: Boolean, maxBytes: Int): ByteArray {
+            val out = ByteArrayOutputStream()
             val buf = ByteArray(8192)
-            while (total < target) {
-                val n = input.read(buf)
-                if (n <= 0) break
-                total += n
+            if (!isChunked) {
+                while (out.size() < maxBytes) {
+                    val toRead = minOf(buf.size, maxBytes - out.size())
+                    val n = input.read(buf, 0, toRead)
+                    if (n <= 0) break
+                    out.write(buf, 0, n)
+                }
+                return out.toByteArray()
             }
-            return total
-        }
-
-        private fun countChunkedBodyBytes(input: BufferedInputStream, target: Int): Int {
-            var total = 0
-            val buf = ByteArray(8192)
-            while (total < target) {
+            while (out.size() < maxBytes) {
                 val sizeLine = readAsciiLine(input) ?: break
                 val hex = sizeLine.substringBefore(';').trim()
                 val chunkLen = hex.toIntOrNull(16) ?: break
                 if (chunkLen <= 0) break
-                var rem = chunkLen
-                while (rem > 0) {
-                    val toRead = minOf(rem, buf.size)
+                var remaining = chunkLen
+                while (remaining > 0 && out.size() < maxBytes) {
+                    val toRead = minOf(remaining, buf.size, maxBytes - out.size())
                     val n = input.read(buf, 0, toRead)
-                    if (n <= 0) return total
-                    total += n
-                    rem -= n
-                    if (total >= target) return total
+                    if (n <= 0) return out.toByteArray()
+                    out.write(buf, 0, n)
+                    remaining -= n
                 }
-                readAsciiLine(input) // trailing CRLF after chunk
+                if (remaining > 0) break
+                readAsciiLine(input) // trailing CRLF after the chunk
             }
-            return total
+            return out.toByteArray()
         }
 
         internal fun encodeBase64Ascii(bytes: ByteArray): String {

@@ -19,6 +19,7 @@ import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 import dev.brickvpn.harness.vpn.ActiveOutboundTagHub
+import dev.brickvpn.harness.vpn.UrlTestResultsHub
 import dev.brickvpn.harness.vpn.BrickVpnService
 import dev.brickvpn.harness.vpn.CommandCoordinator
 import dev.brickvpn.harness.vpn.CommandVerdictHub
@@ -226,6 +227,7 @@ class VpnEngineAndroidPlugin : FlutterPlugin, ActivityAware {
     internal val logHandler = PluginLogEventsStreamHandler()
     private var logEventChannel: EventChannel? = null
     private var activeOutboundTagEventChannel: EventChannel? = null
+    private var urlTestResultsEventChannel: EventChannel? = null
 
     /**
      * Bridges [ActiveOutboundTagHub] to Dart.
@@ -255,6 +257,31 @@ class VpnEngineAndroidPlugin : FlutterPlugin, ActivityAware {
         override fun onCancel(arguments: Any?) {
             if (ActiveOutboundTagHub.listener != null) {
                 ActiveOutboundTagHub.listener = null
+            }
+        }
+    }
+    /**
+     * Bridges [UrlTestResultsHub] to Dart.
+     *
+     * Payload: `{"results": [{"tag": "proxy-1", "delay": 120, "time": 123}]}`
+     * — opaque tags and timing numbers only, never hostnames or credentials.
+     */
+    private val urlTestResultsHandler = object : EventChannel.StreamHandler {
+        override fun onListen(arguments: Any?, events: EventChannel.EventSink?) {
+            if (events == null) return
+            val mainHandler = Handler(Looper.getMainLooper())
+            val emitter: (List<Map<String, Any>>) -> Unit = { results ->
+                mainHandler.post {
+                    runCatching { events.success(mapOf("results" to results)) }
+                }
+            }
+            UrlTestResultsHub.listener = emitter
+            UrlTestResultsHub.replayTo(emitter)
+        }
+
+        override fun onCancel(arguments: Any?) {
+            if (UrlTestResultsHub.listener != null) {
+                UrlTestResultsHub.listener = null
             }
         }
     }
@@ -313,6 +340,13 @@ class VpnEngineAndroidPlugin : FlutterPlugin, ActivityAware {
         )
         tagChannel.setStreamHandler(activeOutboundTagHandler)
         activeOutboundTagEventChannel = tagChannel
+
+        val urlTestChannel = EventChannel(
+            binding.binaryMessenger,
+            "dev.brickvpn.harness/url_test_results",
+        )
+        urlTestChannel.setStreamHandler(urlTestResultsHandler)
+        urlTestResultsEventChannel = urlTestChannel
 
         val ksChannel = MethodChannel(binding.binaryMessenger, "dev.brickvpn.harness/kill_switch")
         ksChannel.setMethodCallHandler { call, result ->
@@ -377,6 +411,24 @@ class VpnEngineAndroidPlugin : FlutterPlugin, ActivityAware {
                         result.success(true)
                     }
                 }
+                "openBatteryOptimizationSettings" -> {
+                    try {
+                        val activity = activityBinding?.activity
+                        val intent = Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS).apply {
+                            if (activity == null) {
+                                flags = Intent.FLAG_ACTIVITY_NEW_TASK
+                            }
+                        }
+                        if (activity != null) {
+                            activity.startActivity(intent)
+                        } else {
+                            ctx.startActivity(intent)
+                        }
+                        result.success(true)
+                    } catch (_: Throwable) {
+                        result.success(false)
+                    }
+                }
                 else -> result.notImplemented()
             }
         }
@@ -434,6 +486,11 @@ class VpnEngineAndroidPlugin : FlutterPlugin, ActivityAware {
         activeOutboundTagEventChannel?.setStreamHandler(null)
         activeOutboundTagEventChannel = null
         ActiveOutboundTagHub.listener = null
+        if (UrlTestResultsHub.listener != null) {
+            UrlTestResultsHub.listener = null
+        }
+        urlTestResultsEventChannel?.setStreamHandler(null)
+        urlTestResultsEventChannel = null
         killSwitchMethodChannel?.setMethodCallHandler(null)
         killSwitchMethodChannel = null
         batteryOptimizationMethodChannel?.setMethodCallHandler(null)

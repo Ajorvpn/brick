@@ -16,6 +16,7 @@ final class AndroidVpnEngine
     implements
         PoolVpnEngine,
         ActiveOutboundTagSource,
+        UrlTestResultsSource,
         UrlTestCandidateOrderSource {
   /// Maximum number of candidate outbounds forwarded to native `urltest`.
   static const int kMaxUrlTestCandidates = 10;
@@ -30,6 +31,7 @@ final class AndroidVpnEngine
     Stream<TrafficStatsEvent>? trafficStatsEventsStream,
     Stream<String>? logEventsStream,
     Stream<String?>? activeOutboundTagStream,
+    Stream<List<UrlTestCandidateResult>>? urlTestResultsStream,
     Map<String, dynamic> Function(OutboundConfig config)? outboundSerializer,
   })  : _hostApi = hostApi ?? VpnEngineHostApi(),
         _stateEvents = stateEventsStream ?? stateEvents(),
@@ -42,6 +44,10 @@ final class AndroidVpnEngine
             const EventChannel('dev.brickvpn.harness/active_outbound_tag')
                 .receiveBroadcastStream()
                 .map(_activeOutboundTagFromEvent),
+        _urlTestResults = urlTestResultsStream ??
+            const EventChannel('dev.brickvpn.harness/url_test_results')
+                .receiveBroadcastStream()
+                .map(_urlTestResultsFromEvent),
         _outboundSerializer = outboundSerializer ?? buildSingBoxOutbound;
 
   final VpnEngineHostApi _hostApi;
@@ -49,6 +55,7 @@ final class AndroidVpnEngine
   final Stream<TrafficStatsEvent> _trafficStatsEvents;
   final Stream<String> _logEvents;
   final Stream<String?> _activeOutboundTag;
+  final Stream<List<UrlTestCandidateResult>> _urlTestResults;
   final Map<String, dynamic> Function(OutboundConfig config)
       _outboundSerializer;
 
@@ -69,6 +76,36 @@ final class AndroidVpnEngine
   /// on the Dart side from the ordered candidate list.
   @override
   Stream<String?> get activeOutboundTag => _activeOutboundTag;
+
+  /// Live per-candidate `urltest` delays for the active pool.
+  @override
+  Stream<List<UrlTestCandidateResult>> get urlTestResults => _urlTestResults;
+
+  static List<UrlTestCandidateResult> _urlTestResultsFromEvent(dynamic event) {
+    if (event is! Map) return const <UrlTestCandidateResult>[];
+    final Object? raw = event['results'];
+    if (raw is! List) return const <UrlTestCandidateResult>[];
+    final parsed = <UrlTestCandidateResult>[];
+    for (final entry in raw) {
+      if (entry is! Map) continue;
+      final Object? rawTag = entry['tag'];
+      if (rawTag is! String) continue;
+      final tag = rawTag.trim();
+      if (tag.isEmpty) continue;
+      final Object? rawDelay = entry['delay'];
+      final Object? rawTime = entry['time'];
+      final delayMs = rawDelay is num ? rawDelay.toInt() : 0;
+      final testedAt = rawTime is num ? rawTime.toInt() : 0;
+      parsed.add(
+        UrlTestCandidateResult(
+          tag: tag,
+          delayMs: delayMs < 0 ? 0 : delayMs,
+          testedAtSeconds: testedAt < 0 ? 0 : testedAt,
+        ),
+      );
+    }
+    return List<UrlTestCandidateResult>.unmodifiable(parsed);
+  }
 
   static String? _activeOutboundTagFromEvent(dynamic event) {
     final Object? raw = event is Map ? event['tag'] : event;

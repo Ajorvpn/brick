@@ -174,3 +174,66 @@ object ActiveOutboundTagHub {
         }
     }
 }
+
+/**
+ * Latest per-candidate `urltest` results from `Libbox.CommandGroup`.
+ *
+ * - Payload entries contain only an opaque candidate tag (`proxy-<i>`), the
+ *   measured delay in milliseconds, and the native test timestamp in seconds.
+ *   Never a hostname, IP address, or credential.
+ * - Duplicate publications are dropped; stopping the pool publishes an empty
+ *   list so the UI cannot show stale results.
+ */
+object UrlTestResultsHub {
+
+    private const val TAG = "UrlTestResultsHub"
+
+    private val lock = Any()
+    private var current: List<Map<String, Any>> = emptyList()
+    private var hasValue: Boolean = false
+
+    /** The Dart-side sink. `null` (the default) retains the latest list. */
+    @Volatile
+    @JvmStatic
+    var listener: ((List<Map<String, Any>>) -> Unit)? = null
+
+    /** Publishes [results], dropping an unchanged repeat. Never throws. */
+    @JvmStatic
+    fun publish(results: List<Map<String, Any>>) {
+        val normalized = results.toList()
+        val emit: Boolean
+        synchronized(lock) {
+            emit = !hasValue || current != normalized
+            current = normalized
+            hasValue = true
+        }
+        if (!emit) return
+        val sink = listener ?: return
+        try {
+            sink(normalized)
+        } catch (t: Throwable) {
+            ServiceLifecycleHub.report("$TAG listener", t)
+        }
+    }
+
+    /** Replays the retained value to a freshly attached listener. */
+    @JvmStatic
+    fun replayTo(sink: (List<Map<String, Any>>) -> Unit) {
+        val snapshot = synchronized(lock) { if (hasValue) current else emptyList() }
+        try {
+            sink(snapshot)
+        } catch (t: Throwable) {
+            ServiceLifecycleHub.report("$TAG replay", t)
+        }
+    }
+
+    /** Clears the listener and forgets the retained value (tests call this). */
+    @JvmStatic
+    fun reset() {
+        listener = null
+        synchronized(lock) {
+            current = emptyList()
+            hasValue = false
+        }
+    }
+}

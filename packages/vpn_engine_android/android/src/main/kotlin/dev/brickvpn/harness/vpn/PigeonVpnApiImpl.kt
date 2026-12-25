@@ -475,7 +475,11 @@ class PigeonVpnApiImpl(
     internal companion object {
         const val MAX_URLTEST_CANDIDATES = 10
         const val URLTEST_CONNECT_TIMEOUT = "3s"
-        const val URLTEST_PROBE_URL = "https://www.gstatic.com/generate_204"
+        // Strict urltest health check: a domain blocked inside Iran. A
+        // candidate only counts as healthy when it can actually reach blocked
+        // content through the tunnel (gstatic is allowed in Iran and proves
+        // nothing about circumvention).
+        const val URLTEST_PROBE_URL = "https://www.youtube.com/favicon.ico"
         const val URLTEST_INTERVAL = "2m"
         const val URLTEST_TOLERANCE_MS = 150
         const val URLTEST_IDLE_TIMEOUT = "15m"

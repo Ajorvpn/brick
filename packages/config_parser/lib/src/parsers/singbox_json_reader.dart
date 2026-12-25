@@ -8,7 +8,7 @@ import '../config_parse_error.dart';
 /// Reads a sing-box outbound JSON object back into a typed [OutboundConfig].
 ///
 /// This is the inverse of `SingBoxOutboundSerializer`. It exists because a
-/// user can paste a raw sing-box outbound (from a config file or a QR code)
+/// user can paste a raw sing-box outbound (from a config file or a link)
 /// and the app must understand it, not just emit it.
 ///
 /// Coverage is deliberately bounded to the protocols this package can build

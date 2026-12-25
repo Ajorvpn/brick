@@ -85,7 +85,7 @@ class DataPlaneStartupGateTest {
             stateMachine = sm,
             verificationJobHolder = holder,
             verifier = { cfg ->
-                BrickVpnService.defaultDataPlaneVerify(cfg) { _, _ ->
+                BrickVpnService.defaultDataPlaneVerify(cfg) { _ ->
                     attempts++
                     false
                 }
@@ -104,6 +104,25 @@ class DataPlaneStartupGateTest {
 
         collectJob.cancel()
         sm.close()
+    }
+
+    @Test
+    fun `pool data plane verify retries until urltest selection makes a healthy candidate active`() = runTest {
+        val cfg = LoopbackProbeConfig(port = 40011, username = "u", password = "p")
+        var attempts = 0
+
+        val passed = BrickVpnService.defaultDataPlaneVerify(
+            cfg = cfg,
+            roundRunner = { _ ->
+                attempts++
+                attempts >= 4
+            },
+            maxRounds = 6,
+            retryWindowMs = 60_000L,
+        )
+
+        assertTrue(passed)
+        assertEquals(4, attempts)
     }
 
     @Test
@@ -181,7 +200,7 @@ class DataPlaneStartupGateTest {
         assertFalse(result)
         val expectedAuth = "Proxy-Authorization: Basic ${BrickVpnService.encodeBase64Ascii("u123:p456".toByteArray())}"
         assertTrue("Expected $expectedAuth in $seenHeaders", seenHeaders.any { it.equals(expectedAuth, ignoreCase = true) })
-        assertTrue(seenHeaders.first().startsWith("CONNECT www.gstatic.com:443 HTTP/1.1"))
+        assertTrue(seenHeaders.first().startsWith("CONNECT www.youtube.com:443 HTTP/1.1"))
     }
 
     @Test
@@ -422,5 +441,115 @@ class DataPlaneStartupGateTest {
             "Probe must return shortly after its 400 ms budget, took ${elapsedMs}ms",
             elapsedMs < DEADLINE_SLACK_BOUND_MS,
         )
+    }
+
+    @Test
+    fun `strict round requires at least two blocked-domain HTTPS targets and a clean DNS answer`() = runTest {
+        val cfg = LoopbackProbeConfig(port = 40010, username = "u", password = "p")
+        val targets = BrickVpnService.DATA_PLANE_BLOCKED_IRAN_TARGETS
+        assertEquals(3, targets.size)
+        assertEquals(
+            listOf("www.youtube.com", "telegram.org", "www.facebook.com"),
+            targets.map { it.host },
+        )
+
+        suspend fun runRound(httpsResults: List<Boolean>, dnsOk: Boolean): Boolean =
+            BrickVpnService.runStrictDataPlaneRound(
+                cfg = cfg,
+                targets = targets,
+                httpsProbe = { _, target, _ -> httpsResults[targets.indexOf(target)] },
+                dnsProbe = { _, _ -> dnsOk },
+            )
+
+        assertTrue(runRound(listOf(true, true, true), true))
+        assertTrue(runRound(listOf(true, false, true), true))
+        assertFalse("only one blocked domain is not enough", runRound(listOf(true, false, false), true))
+        assertFalse("a DNS leak must fail the round", runRound(listOf(true, true, true), false))
+        assertFalse(runRound(listOf(false, false, false), false))
+    }
+
+    @Test
+    fun `strict content checks reject HTML block pages and accept real image magic`() {
+        val ico = byteArrayOf(0x00, 0x00, 0x01, 0x00, 0x01, 0x00) + ByteArray(600)
+        val png = byteArrayOf(0x89.toByte(), 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A) + ByteArray(600)
+        val html = ("<!DOCTYPE html><html><body>blocked</body></html>").toByteArray() + ByteArray(600)
+        assertTrue(BrickVpnService.looksLikeImage(ico))
+        assertTrue(BrickVpnService.looksLikeImage(png))
+        assertFalse(BrickVpnService.looksLikeImage(html))
+        assertFalse(BrickVpnService.looksLikeImage(ByteArray(0)))
+    }
+
+    @Test
+    fun `cache buster query is appended without breaking existing query strings`() {
+        assertEquals(
+            "/favicon.ico?_brick=abc123",
+            BrickVpnService.buildStrictProbePath("/favicon.ico", "abc123"),
+        )
+        assertEquals(
+            "/x?y=1&_brick=abc123",
+            BrickVpnService.buildStrictProbePath("/x?y=1", "abc123"),
+        )
+    }
+
+    @Test
+    fun `DNS sinkhole and non-public IPv4 addresses are rejected`() {
+        val rejected = listOf(
+            "10.10.34.34",
+            "10.10.34.36",
+            "10.10.35.35",
+            "10.0.0.1",
+            "127.0.0.1",
+            "192.168.1.1",
+            "172.16.0.1",
+            "100.64.0.1",
+            "169.254.1.1",
+            "198.18.0.5",
+            "224.0.0.1",
+            "not-an-ip",
+        )
+        for (ip in rejected) {
+            assertTrue("$ip must be rejected", BrickVpnService.isSinkholeOrNonPublicIpv4(ip))
+        }
+        for (ip in listOf("142.251.155.4", "149.154.167.99", "57.144.34.1")) {
+            assertFalse("$ip must be accepted", BrickVpnService.isSinkholeOrNonPublicIpv4(ip))
+        }
+    }
+
+    @Test
+    fun `DoH answer validation rejects poisoned, empty and non-NOERROR replies`() {
+        val clean = """{"Status":0,"Answer":[{"name":"www.youtube.com.","type":5,"data":"youtube.com."},{"name":"www.youtube.com.","type":1,"data":"142.251.155.4"}]}"""
+        val poisoned = """{"Status":0,"Answer":[{"name":"www.youtube.com.","type":1,"data":"10.10.34.35"}]}"""
+        val mixed = """{"Status":0,"Answer":[{"name":"www.youtube.com.","type":1,"data":"142.251.155.4"},{"name":"www.youtube.com.","type":1,"data":"10.10.34.36"}]}"""
+        val cnameOnly = """{"Status":0,"Answer":[{"name":"www.youtube.com.","type":5,"data":"youtube.com."}]}"""
+        val nxdomain = """{"Status":3}"""
+        assertTrue(BrickVpnService.validateDohAnswer(clean))
+        assertFalse(BrickVpnService.validateDohAnswer(poisoned))
+        assertFalse(BrickVpnService.validateDohAnswer(mixed))
+        assertFalse(BrickVpnService.validateDohAnswer(cnameOnly))
+        assertFalse(BrickVpnService.validateDohAnswer(nxdomain))
+        assertFalse(BrickVpnService.validateDohAnswer("not-json"))
+    }
+
+    @Test
+    fun `verifyStartupDataPlane with null probeConfig transitions to Running once`() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        val sm = VpnStateMachine(scope = CoroutineScope(SupervisorJob() + dispatcher))
+        sm.start()
+        val token = sm.activeSession!!
+        assertTrue(sm.onPreparingComplete(token))
+
+        val ok = BrickVpnService.verifyStartupDataPlane(
+            token = token,
+            probeConfig = null,
+            stateMachine = sm,
+            verificationJobHolder = AtomicReference<Job?>(null),
+            verifier = { error("verifier must not run without a probeConfig") },
+            onStopEngine = { error("engine must not be stopped") },
+            onCleanupAfterFailure = { error("cleanup must not run") },
+        )
+        assertTrue(ok)
+        assertEquals(VpnState.Running, sm.currentState)
+        assertFalse("a second Running transition must be refused", sm.onRunning(token))
+        sm.close()
     }
 }
