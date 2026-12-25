@@ -8,13 +8,13 @@ import 'brick_typography.dart';
 
 /// Builder class for Material 3 [ThemeData] in Dark and Light modes.
 abstract final class BrickTheme {
-  /// Dark Theme ("Obsidian Glass & Brick Ember").
+  /// Dark Theme ("Midnight Ember").
   static ThemeData dark() => _buildTheme(
     brightness: Brightness.dark,
     colors: BrickSemanticColors.dark,
   );
 
-  /// Light Theme ("Ceramic Light & Brick Ember").
+  /// Light Theme ("Daylight Ember").
   static ThemeData light() => _buildTheme(
     brightness: Brightness.light,
     colors: BrickSemanticColors.light,

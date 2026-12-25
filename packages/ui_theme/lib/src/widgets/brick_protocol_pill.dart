@@ -35,7 +35,7 @@ class BrickProtocolPill extends StatelessWidget {
       return isDark ? const Color(0xFF34D399) : const Color(0xFF047857);
     }
     if (normalized == 'VLESS') {
-      return colors.brandBrick;
+      return isDark ? const Color(0xFFFB923C) : colors.brandBrick;
     }
     if (normalized == 'WG' ||
         normalized == 'WIREGUARD' ||
@@ -49,7 +49,7 @@ class BrickProtocolPill extends StatelessWidget {
       return isDark ? const Color(0xFFFBBF24) : const Color(0xFFB45309);
     }
     // TROJAN, VMESS, SS, SHADOWSOCKS, and any other protocol
-    return isDark ? const Color(0xFFA78BFA) : const Color(0xFF6D28D9);
+    return isDark ? const Color(0xFFC4B5FD) : const Color(0xFF6D28D9);
   }
 
   @override

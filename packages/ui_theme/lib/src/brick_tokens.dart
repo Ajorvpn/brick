@@ -34,6 +34,14 @@ abstract final class BrickRadius {
   static const double cardLarge = 20.0;
   static const double sheet = 24.0;
   static const double pill = 999.0;
+
+  // Preview-theme component radii.
+  static const double heroCard = 31.0;
+  static const double autoCard = 28.0;
+  static const double row = 25.0;
+  static const double searchPill = 25.0;
+  static const double dockPill = 25.0;
+  static const double dockAction = 24.0;
 }
 
 /// Duration and curve tokens for consistent, purposeful motion and micro-interactions.
@@ -42,6 +50,15 @@ abstract final class BrickMotion {
   static const Duration standard = Duration(milliseconds: 250);
   static const Duration stateTransition = Duration(milliseconds: 350);
   static const Duration orbPulse = Duration(milliseconds: 1800);
+
+  // Preview-theme component motion.
+  static const Duration glow = Duration(milliseconds: 750);
+  static const Duration tint = Duration(milliseconds: 550);
+  static const Duration press = Duration(milliseconds: 220);
+  static const Duration citySwap = Duration(milliseconds: 340);
+  static const Duration ripple = Duration(milliseconds: 600);
+  static const Duration pulse = Duration(milliseconds: 1400);
+  static const Duration breathe = Duration(milliseconds: 5000);
 
   static const Curve curveStandard = Curves.easeOutCubic;
   static const Curve curveEmphasized = Curves.easeInOutCubicEmphasized;

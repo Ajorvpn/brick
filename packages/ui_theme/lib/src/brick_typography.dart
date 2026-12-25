@@ -7,7 +7,10 @@ import 'brick_colors.dart';
 /// Typography definitions, scales, and monospace telemetry styles for Brick VPN.
 ///
 /// **GPL-3.0 Compatibility Verification:**
-/// - Primary UI Font: 'Inter' with fallback ['Roboto', 'sans-serif']
+/// - Primary UI Font: 'Vazirmatn' with fallback ['Inter', 'Roboto', 'sans-serif']
+///   - Vazirmatn: SIL Open Font License 1.1 (100% GPL-3.0-compatible). It
+///     renders Persian/Arabic right-to-left script and Latin with one family,
+///     so the Persian UI no longer falls back to a low-quality system face.
 ///   - Inter: SIL Open Font License 1.1 (100% GPL-3.0-compatible).
 ///   - Roboto: Apache License 2.0 (100% GPL-3.0-compatible).
 /// - Telemetry & Logs Monospace Font: 'JetBrains Mono' with fallback
@@ -30,8 +33,9 @@ import 'brick_colors.dart';
 /// default instance. JetBrains Mono is bundled as three static instances, so
 /// its weights come from the real [`FontWeight`] already declared below.
 abstract final class BrickTypography {
-  static const String primaryFontFamily = 'Inter';
+  static const String primaryFontFamily = 'Vazirmatn';
   static const List<String> primaryFontFallbacks = <String>[
+    'Inter',
     'Roboto',
     'sans-serif',
   ];
@@ -57,17 +61,78 @@ abstract final class BrickTypography {
   static const double sizeMonoMetric = 16.0;
   static const double sizeMonoLog = 12.0;
 
-  /// `InterVariable.ttf` `wght` axis value for [FontWeight.w400].
+  // Preview-theme role sizes. These are not part of the Material text theme;
+  // new screens use the named helpers below.
+  static const double sizeHero = 44.0;
+  static const double sizeLocation = 36.0;
+  static const double sizeTimer = 42.0;
+  static const double sizeCardName = 30.0;
+  static const double sizeHeadline = 17.0;
+
+  /// Hero heading line ("Connect to" / "Network").
+  static TextStyle heroStyle({
+    required Color color,
+    double fontSize = sizeHero,
+  }) {
+    return uiStyle(
+      fontSize: fontSize,
+      fontWeight: FontWeight.w700,
+      color: color,
+      height: 1.04,
+      letterSpacing: -1.0,
+    );
+  }
+
+  /// Large location name under the hero heading and on location cards.
+  static TextStyle locationStyle({
+    required Color color,
+    double fontSize = sizeLocation,
+    FontWeight fontWeight = FontWeight.w500,
+  }) {
+    return uiStyle(
+      fontSize: fontSize,
+      fontWeight: fontWeight,
+      color: color,
+      height: 1.08,
+      letterSpacing: -0.5,
+    );
+  }
+
+  /// Small uppercase monospace section caption (e.g. `LOCATIONS`).
+  static TextStyle monoCaption({Color? color}) => TextStyle(
+    fontFamily: monoFontFamily,
+    fontFamilyFallback: monoFontFallbacks,
+    fontSize: sizeLabel,
+    fontWeight: FontWeight.w500,
+    height: 1.2,
+    letterSpacing: 1.6,
+    color: color,
+  );
+
+  /// Large tabular session timer.
+  static TextStyle monoTimer({Color? color, double fontSize = sizeTimer}) =>
+      TextStyle(
+        fontFamily: monoFontFamily,
+        fontFamilyFallback: monoFontFallbacks,
+        fontSize: fontSize,
+        fontWeight: FontWeight.w700,
+        height: 1.1,
+        letterSpacing: -0.5,
+        color: color,
+        fontFeatures: const <FontFeature>[FontFeature.tabularFigures()],
+      );
+
+  /// `VazirmatnVariable.ttf` `wght` axis value for [FontWeight.w400].
   static const List<FontVariation> regularWeight = <FontVariation>[
     FontVariation('wght', 400),
   ];
 
-  /// `InterVariable.ttf` `wght` axis value for [FontWeight.w500].
+  /// `VazirmatnVariable.ttf` `wght` axis value for [FontWeight.w500].
   static const List<FontVariation> mediumWeight = <FontVariation>[
     FontVariation('wght', 500),
   ];
 
-  /// `InterVariable.ttf` `wght` axis value for [FontWeight.w700].
+  /// `VazirmatnVariable.ttf` `wght` axis value for [FontWeight.w700].
   static const List<FontVariation> boldWeight = <FontVariation>[
     FontVariation('wght', 700),
   ];

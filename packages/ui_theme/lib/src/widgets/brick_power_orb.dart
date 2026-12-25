@@ -7,36 +7,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../brick_colors.dart';
+import '../brick_icons.dart';
 import '../brick_tokens.dart';
 import '../brick_typography.dart';
 import 'brick_status_dot.dart';
-
-/// Visual connection state rendered by [BrickPowerOrb].
-///
-/// Deliberately defined here (not imported from `core_domain`) so
-/// `packages/ui_theme` stays pure Flutter/Material UI.
-enum BrickOrbState {
-  /// Tunnel is down and idle.
-  disconnected,
-
-  /// Tunnel is being established.
-  connecting,
-
-  /// Tunnel is up and carrying traffic.
-  connected,
-
-  /// Tunnel dropped and auto-reconnect is retrying.
-  reconnecting,
-
-  /// Tunnel is being torn down.
-  disconnecting,
-
-  /// The engine reported an error.
-  error,
-
-  /// Kill switch is blocking traffic after an unexpected drop.
-  killSwitch,
-}
 
 /// Signature "Obsidian Glass" power orb: the primary connect/disconnect
 /// control and state readout for the connection screen.
@@ -192,12 +166,11 @@ class _BrickPowerOrbState extends State<BrickPowerOrb>
   static IconData _iconFor(BrickOrbState state) {
     return switch (state) {
       BrickOrbState.disconnected ||
-      BrickOrbState.disconnecting => Icons.power_settings_new_rounded,
-      BrickOrbState.connecting ||
-      BrickOrbState.reconnecting => Icons.sync_rounded,
-      BrickOrbState.connected => Icons.shield_rounded,
-      BrickOrbState.error => Icons.error_outline_rounded,
-      BrickOrbState.killSwitch => Icons.gpp_bad_rounded,
+      BrickOrbState.disconnecting => BrickIcons.powerSettingsNew,
+      BrickOrbState.connecting || BrickOrbState.reconnecting => BrickIcons.sync,
+      BrickOrbState.connected => BrickIcons.shieldFilled,
+      BrickOrbState.error => BrickIcons.error,
+      BrickOrbState.killSwitch => BrickIcons.gppBad,
     };
   }
 
@@ -210,6 +183,14 @@ class _BrickPowerOrbState extends State<BrickPowerOrb>
     final isBreathing = !_reduceMotion && _isBreathing(widget.state);
     final isBusy = !_reduceMotion && _isRotating(widget.state);
     final coreSize = widget.size * 0.78;
+    // Connected is the one state where the whole button turns emerald, so the
+    // "VPN is on" status is unmistakable at a glance.
+    final isConnected = widget.state == BrickOrbState.connected;
+    final coreColor = isConnected ? accent : colors.surfaceElevated;
+    final iconColor = isConnected ? colors.onAccent : accent;
+    final hintColor = isConnected
+        ? colors.onAccent.withValues(alpha: 0.82)
+        : colors.textSecondary;
 
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -294,9 +275,11 @@ class _BrickPowerOrbState extends State<BrickPowerOrb>
                       curve: BrickMotion.curveStandard,
                       decoration: BoxDecoration(
                         shape: BoxShape.circle,
-                        color: colors.surfaceElevated,
+                        color: coreColor,
                         border: Border.all(
-                          color: accent.withValues(alpha: isDark ? 0.50 : 0.40),
+                          color: isConnected
+                              ? colors.onAccent.withValues(alpha: 0.22)
+                              : accent.withValues(alpha: isDark ? 0.50 : 0.40),
                           width: 1.5,
                         ),
                         boxShadow: [
@@ -368,7 +351,7 @@ class _BrickPowerOrbState extends State<BrickPowerOrb>
                                             widget.state,
                                           ),
                                           size: 40,
-                                          color: accent,
+                                          color: iconColor,
                                         ),
                                       ),
                                       if (widget.actionHint != null) ...[
@@ -385,7 +368,7 @@ class _BrickPowerOrbState extends State<BrickPowerOrb>
                                               fontSize:
                                                   BrickTypography.sizeLabel,
                                               fontWeight: FontWeight.w500,
-                                              color: colors.textSecondary,
+                                              color: hintColor,
                                             ),
                                             maxLines: 1,
                                             overflow: TextOverflow.ellipsis,

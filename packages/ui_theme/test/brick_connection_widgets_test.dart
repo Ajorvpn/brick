@@ -126,12 +126,12 @@ void main() {
         setHarnessState(() => liveState = BrickOrbState.connected);
         await tester.pump(const Duration(milliseconds: 400));
         expect(find.text('Connected'), findsOneWidget);
-        expect(find.byIcon(Icons.shield_rounded), findsOneWidget);
+        expect(find.byIcon(BrickIcons.shieldFilled), findsOneWidget);
 
         setHarnessState(() => liveState = BrickOrbState.disconnected);
         await tester.pump(const Duration(milliseconds: 400));
         expect(find.text('Disconnected'), findsOneWidget);
-        expect(find.byIcon(Icons.power_settings_new_rounded), findsOneWidget);
+        expect(find.byIcon(BrickIcons.powerSettingsNew), findsOneWidget);
         expect(tester.takeException(), isNull);
 
         // Unmount: every controller must be disposed with zero ticker leaks.
@@ -261,7 +261,7 @@ void main() {
                         child: BrickTelemetryCard(
                           label: 'Download',
                           value: '128.45 MB/s',
-                          icon: Icons.arrow_downward_rounded,
+                          icon: BrickIcons.arrowDownward,
                           accentColor: colors.stateConnected,
                         ),
                       ),

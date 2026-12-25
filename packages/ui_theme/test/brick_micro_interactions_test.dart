@@ -41,7 +41,7 @@ void main() {
 
         for (final style in <TextStyle>[regular, medium, bold]) {
           expect(style.fontFamily, BrickTypography.primaryFontFamily);
-          expect(style.fontFamily, 'Inter');
+          expect(style.fontFamily, 'Vazirmatn');
           expect(
             style.fontFamilyFallback,
             BrickTypography.primaryFontFallbacks,
