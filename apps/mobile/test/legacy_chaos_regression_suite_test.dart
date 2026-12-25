@@ -100,7 +100,7 @@ Future<void> _pumpBoundedHome(
     localizedApp(
       overrides: <Object>[
         vpnEngineProvider.overrideWithValue(engine),
-        ...repositoryOverride(dataSource, connectivitySource),
+        ...repositoryOverride(dataSource, null, connectivitySource),
         if (preferencesRepository != null)
           appPreferencesRepositoryProvider.overrideWithValue(
             preferencesRepository,

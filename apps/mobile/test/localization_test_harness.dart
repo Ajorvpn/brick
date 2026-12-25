@@ -25,7 +25,6 @@ import 'package:mobile/core/providers/vpn_engine_provider.dart';
 import 'package:mobile/features/connection/domain/entities/saved_server.dart';
 import 'package:mobile/features/connection/domain/repositories/server_profile_repository.dart';
 import 'package:mobile/features/connection/domain/usecases/build_server_profile.dart';
-import 'package:mobile/features/connection/presentation/providers/camera_permission_provider.dart';
 import 'package:mobile/features/servers/domain/entities/subscription_metadata.dart';
 import 'package:mobile/features/servers/presentation/providers/built_in_directory_sync_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -368,6 +367,46 @@ class FakeServerProfileRepository implements ServerProfileRepository {
     _dataSource.records.removeWhere((r) => oldAssociated.contains(r.id));
   }
 }
+
+/// Simplified camera permission status (test-local helper).
+enum CameraPermissionStatus {
+  /// Permission has been granted.
+  granted,
+
+  /// Permission has been denied, but may be prompted again.
+  denied,
+
+  /// Permission has been permanently denied.
+  permanentlyDenied,
+}
+
+/// Abstract contract for camera permission checks (test-local).
+abstract interface class CameraPermissionService {
+  /// Checks current camera permission status.
+  Future<CameraPermissionStatus> checkStatus();
+
+  /// Requests camera permission from the platform.
+  Future<CameraPermissionStatus> requestPermission();
+
+  /// Opens system app settings.
+  Future<bool> openSettings();
+}
+
+/// Callback type for injecting a mock scanner in hermetic widget tests.
+typedef QrScannerBuilder = Widget Function(
+  BuildContext context,
+  Future<void> Function(String rawValue) onDetect,
+);
+
+/// Test-local provider exposing the current [CameraPermissionService].
+final Provider<CameraPermissionService> cameraPermissionServiceProvider =
+    Provider<CameraPermissionService>((ref) {
+  return const FakeCameraPermissionService();
+});
+
+/// Test-local provider to override the camera scanner widget in tests.
+final Provider<QrScannerBuilder?> qrScannerBuilderProvider =
+    Provider<QrScannerBuilder?>((ref) => null);
 
 /// A controllable [CameraPermissionService] fake for widget tests.
 class FakeCameraPermissionService implements CameraPermissionService {
