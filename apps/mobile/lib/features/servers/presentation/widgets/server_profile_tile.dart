@@ -173,7 +173,7 @@ class ServerProfileTile extends StatelessWidget {
                     if (onEdit != null)
                       IconButton(
                         key: ValueKey<String>('server_edit_${profile.id}'),
-                        icon: const Icon(Icons.edit_outlined),
+                        icon: const Icon(BrickIcons.edit),
                         tooltip: 'servers.edit'.tr(),
                         onPressed: onEdit,
                         padding: EdgeInsets.zero,
@@ -187,7 +187,7 @@ class ServerProfileTile extends StatelessWidget {
                     if (onDuplicate != null)
                       IconButton(
                         key: ValueKey<String>('server_duplicate_${profile.id}'),
-                        icon: const Icon(Icons.copy_outlined),
+                        icon: const Icon(BrickIcons.contentCopy),
                         tooltip: 'servers.duplicate'.tr(),
                         onPressed: onDuplicate,
                         padding: EdgeInsets.zero,
@@ -200,7 +200,7 @@ class ServerProfileTile extends StatelessWidget {
                       ),
                     IconButton(
                       key: ValueKey<String>('server_delete_${profile.id}'),
-                      icon: const Icon(Icons.delete_outline),
+                      icon: const Icon(BrickIcons.delete),
                       tooltip: 'connection.remove'.tr(),
                       onPressed: onDelete,
                       padding: EdgeInsets.zero,
@@ -262,7 +262,7 @@ class BrokenServerTile extends StatelessWidget {
                 borderRadius: BorderRadius.circular(BrickRadius.sm),
               ),
               child: Icon(
-                Icons.warning_amber_rounded,
+                BrickIcons.warning,
                 color: colors.stateError,
                 size: 20,
               ),
@@ -295,7 +295,7 @@ class BrokenServerTile extends StatelessWidget {
             ),
             IconButton(
               key: ValueKey<String>('server_delete_${server.id}'),
-              icon: const Icon(Icons.delete_outline_rounded, size: 20),
+              icon: const Icon(BrickIcons.delete, size: 20),
               color: colors.stateError,
               tooltip: 'connection.remove'.tr(),
               onPressed: onDelete,

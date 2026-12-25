@@ -99,7 +99,7 @@ class _LiveLogsScreenState extends ConsumerState<LiveLogsScreen> {
           title: Row(
             children: [
               Icon(
-                Icons.privacy_tip_outlined,
+                BrickIcons.privacyTip,
                 size: 20,
                 color: colors.stateConnecting,
               ),
@@ -204,7 +204,7 @@ class _LiveLogsScreenState extends ConsumerState<LiveLogsScreen> {
           IconButton(
             key: const ValueKey<String>('logs_copy_button'),
             tooltip: 'logs.copy_tooltip'.tr(),
-            icon: const Icon(Icons.copy_outlined),
+            icon: const Icon(BrickIcons.contentCopy),
             style: IconButton.styleFrom(
               minimumSize: const Size.square(BrickSpacing.minTouchTarget),
               tapTargetSize: MaterialTapTargetSize.padded,
@@ -218,7 +218,7 @@ class _LiveLogsScreenState extends ConsumerState<LiveLogsScreen> {
           IconButton(
             key: const ValueKey<String>('logs_clear_button'),
             tooltip: 'logs.clear_tooltip'.tr(),
-            icon: const Icon(Icons.delete_sweep_outlined),
+            icon: const Icon(BrickIcons.deleteSweep),
             style: IconButton.styleFrom(
               minimumSize: const Size.square(BrickSpacing.minTouchTarget),
               tapTargetSize: MaterialTapTargetSize.padded,
@@ -252,7 +252,7 @@ class _LiveLogsScreenState extends ConsumerState<LiveLogsScreen> {
                     _autoScrollEnabled = true;
                   });
                 },
-                icon: const Icon(Icons.arrow_downward_rounded, size: 18),
+                icon: const Icon(BrickIcons.arrowDownward, size: 18),
                 label: Text(
                   'logs.jump_to_latest'.tr(),
                   style: const TextStyle(
@@ -288,7 +288,7 @@ class _LiveLogsScreenState extends ConsumerState<LiveLogsScreen> {
                             border: Border.all(color: colors.glassBorder),
                           ),
                           child: Icon(
-                            Icons.terminal_rounded,
+                            BrickIcons.terminal,
                             size: 28,
                             color: colors.textMuted,
                           ),

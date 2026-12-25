@@ -117,19 +117,19 @@ class UpdateServersDisclosureSheet extends StatelessWidget {
                     child: Column(
                       children: [
                         _TrustPointRow(
-                          icon: Icons.lock_outline_rounded,
+                          icon: BrickIcons.lock,
                           iconColor: colors.stateConnected,
                           text: 'servers.disclosure_point_encrypted'.tr(),
                         ),
                         const SizedBox(height: BrickSpacing.sm),
                         _TrustPointRow(
-                          icon: Icons.visibility_off_outlined,
+                          icon: BrickIcons.visibilityOff,
                           iconColor: colors.brandBrick,
                           text: 'servers.disclosure_point_zero_telemetry'.tr(),
                         ),
                         const SizedBox(height: BrickSpacing.sm),
                         _TrustPointRow(
-                          icon: Icons.enhanced_encryption_outlined,
+                          icon: BrickIcons.enhancedEncryption,
                           iconColor: colors.brandBrick,
                           text: 'servers.disclosure_point_local_storage'.tr(),
                         ),

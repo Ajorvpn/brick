@@ -45,6 +45,15 @@ class SettingsScreen extends ConsumerWidget {
         ? 'settings.lang_fa'.tr()
         : 'settings.lang_en'.tr();
 
+    final batteryAsync = ref.watch(batteryOptimizationIgnoredProvider);
+    final batteryChecking = batteryAsync.isLoading;
+    final batteryAllowed = !batteryChecking && batteryAsync.value == true;
+    final batterySubtitle = batteryChecking
+        ? 'settings.battery_optimization_status_checking'.tr()
+        : batteryAllowed
+        ? 'settings.battery_optimization_unrestricted'.tr()
+        : 'settings.battery_optimization_optimized'.tr();
+
     return Scaffold(
       appBar: AppBar(
         title: Row(
@@ -82,7 +91,7 @@ class SettingsScreen extends ConsumerWidget {
                 children: [
                   _sectionHeader(
                     title: 'settings.section_connection'.tr(),
-                    icon: Icons.security_rounded,
+                    icon: BrickIcons.security,
                     isFirst: true,
                   ),
                   BrickGlassCard(
@@ -93,7 +102,7 @@ class SettingsScreen extends ConsumerWidget {
                         children: [
                           SwitchListTile(
                             secondary: _squircleIcon(
-                              Icons.autorenew_rounded,
+                              BrickIcons.autorenew,
                               colors,
                             ),
                             title: Text('settings.auto_reconnect'.tr()),
@@ -118,7 +127,7 @@ class SettingsScreen extends ConsumerWidget {
                               'settings_kill_switch_tile',
                             ),
                             secondary: _squircleIcon(
-                              Icons.gpp_good_outlined,
+                              BrickIcons.gppGood,
                               colors,
                             ),
                             title: Text('settings.kill_switch'.tr()),
@@ -136,38 +145,31 @@ class SettingsScreen extends ConsumerWidget {
                             },
                           ),
                           const Divider(height: 1),
-                          ListTile(
+                          SwitchListTile(
                             key: const ValueKey<String>(
                               'settings_battery_optimization_tile',
                             ),
-                            leading: _squircleIcon(
-                              Icons.battery_saver_rounded,
+                            secondary: _squircleIcon(
+                              BrickIcons.batterySaver,
                               colors,
                             ),
                             title: Text('settings.battery_optimization'.tr()),
-                            subtitle: Text(
-                              ref
-                                          .watch(
-                                            batteryOptimizationIgnoredProvider,
-                                          )
-                                          .value ==
-                                      true
-                                  ? 'settings.battery_optimization_unrestricted'
-                                        .tr()
-                                  : 'settings.battery_optimization_optimized'
-                                        .tr(),
-                            ),
-                            trailing: const Icon(Icons.chevron_right_rounded),
-                            onTap: () {
-                              unawaited(
-                                ref
-                                    .read(
+                            subtitle: Text(batterySubtitle),
+                            value: batteryAllowed,
+                            onChanged: batteryChecking
+                                ? null
+                                : (value) {
+                                    unawaited(HapticFeedback.selectionClick());
+                                    final notifier = ref.read(
                                       batteryOptimizationIgnoredProvider
                                           .notifier,
-                                    )
-                                    .requestExemption(),
-                              );
-                            },
+                                    );
+                                    if (value) {
+                                      unawaited(notifier.requestExemption());
+                                    } else {
+                                      unawaited(notifier.openSettings());
+                                    }
+                                  },
                           ),
                         ],
                       ),
@@ -175,7 +177,7 @@ class SettingsScreen extends ConsumerWidget {
                   ),
                   _sectionHeader(
                     title: 'settings.section_appearance'.tr(),
-                    icon: Icons.palette_outlined,
+                    icon: BrickIcons.palette,
                   ),
                   BrickGlassCard(
                     padding: EdgeInsets.zero,
@@ -185,13 +187,10 @@ class SettingsScreen extends ConsumerWidget {
                         children: [
                           ListTile(
                             key: const ValueKey<String>('settings_theme_tile'),
-                            leading: _squircleIcon(
-                              Icons.contrast_rounded,
-                              colors,
-                            ),
+                            leading: _squircleIcon(BrickIcons.contrast, colors),
                             title: Text('settings.theme'.tr()),
                             subtitle: Text(themeSubtitle),
-                            trailing: const Icon(Icons.chevron_right_rounded),
+                            trailing: const Icon(BrickIcons.chevronRight),
                             onTap: () => _showThemeDialog(context, ref),
                           ),
                           const Divider(height: 1),
@@ -200,12 +199,12 @@ class SettingsScreen extends ConsumerWidget {
                               'settings_language_tile',
                             ),
                             leading: _squircleIcon(
-                              Icons.translate_rounded,
+                              BrickIcons.translate,
                               colors,
                             ),
                             title: Text('settings.language'.tr()),
                             subtitle: Text(langSubtitle),
-                            trailing: const Icon(Icons.chevron_right_rounded),
+                            trailing: const Icon(BrickIcons.chevronRight),
                             onTap: () => _showLanguageDialog(context, ref),
                           ),
                         ],
@@ -214,7 +213,7 @@ class SettingsScreen extends ConsumerWidget {
                   ),
                   _sectionHeader(
                     title: 'settings.section_diagnostics_about'.tr(),
-                    icon: Icons.info_outline_rounded,
+                    icon: BrickIcons.info,
                   ),
                   BrickGlassCard(
                     padding: EdgeInsets.zero,
@@ -223,13 +222,10 @@ class SettingsScreen extends ConsumerWidget {
                       child: Column(
                         children: [
                           ListTile(
-                            leading: _squircleIcon(
-                              Icons.terminal_rounded,
-                              colors,
-                            ),
+                            leading: _squircleIcon(BrickIcons.terminal, colors),
                             title: Text('settings.live_logs'.tr()),
                             subtitle: Text('settings.live_logs_subtitle'.tr()),
-                            trailing: const Icon(Icons.chevron_right_rounded),
+                            trailing: const Icon(BrickIcons.chevronRight),
                             onTap: () => context.go('/settings/logs'),
                           ),
                           const Divider(height: 1),
@@ -238,7 +234,7 @@ class SettingsScreen extends ConsumerWidget {
                               'settings_anonymous_probe_tile',
                             ),
                             secondary: _squircleIcon(
-                              Icons.insights_rounded,
+                              BrickIcons.insights,
                               colors,
                             ),
                             title: Text('settings.anonymous_probe'.tr()),
@@ -269,14 +265,14 @@ class SettingsScreen extends ConsumerWidget {
                               'settings_privacy_policy_tile',
                             ),
                             leading: _squircleIcon(
-                              Icons.privacy_tip_outlined,
+                              BrickIcons.privacyTip,
                               colors,
                             ),
                             title: Text('settings.privacy_policy'.tr()),
                             subtitle: Text(
                               'settings.privacy_policy_subtitle'.tr(),
                             ),
-                            trailing: const Icon(Icons.chevron_right_rounded),
+                            trailing: const Icon(BrickIcons.chevronRight),
                             onTap: () => _showPrivacyPolicySheet(context),
                           ),
                           const Divider(height: 1),
@@ -284,12 +280,12 @@ class SettingsScreen extends ConsumerWidget {
                             key: const ValueKey<String>(
                               'settings_license_tile',
                             ),
-                            leading: _squircleIcon(Icons.gavel_rounded, colors),
+                            leading: _squircleIcon(BrickIcons.gavel, colors),
                             title: Text('settings.open_source_license'.tr()),
                             subtitle: Text(
                               'settings.open_source_license_subtitle'.tr(),
                             ),
-                            trailing: const Icon(Icons.chevron_right_rounded),
+                            trailing: const Icon(BrickIcons.chevronRight),
                             onTap: () => _showLicenseDialog(context),
                           ),
                           const Divider(height: 1),
@@ -297,10 +293,7 @@ class SettingsScreen extends ConsumerWidget {
                             key: const ValueKey<String>(
                               'settings_version_tile',
                             ),
-                            leading: _squircleIcon(
-                              Icons.verified_outlined,
-                              colors,
-                            ),
+                            leading: _squircleIcon(BrickIcons.verified, colors),
                             title: Text('settings.about_version'.tr()),
                             trailing: Container(
                               padding: const EdgeInsets.symmetric(
@@ -408,7 +401,7 @@ class SettingsScreen extends ConsumerWidget {
                       Expanded(child: Text('settings.theme_system'.tr())),
                       if (activeMode == ThemeMode.system)
                         Icon(
-                          Icons.check_rounded,
+                          BrickIcons.check,
                           size: 18,
                           color: colors.brandBrick,
                         ),
@@ -434,7 +427,7 @@ class SettingsScreen extends ConsumerWidget {
                       Expanded(child: Text('settings.theme_light'.tr())),
                       if (activeMode == ThemeMode.light)
                         Icon(
-                          Icons.check_rounded,
+                          BrickIcons.check,
                           size: 18,
                           color: colors.brandBrick,
                         ),
@@ -460,7 +453,7 @@ class SettingsScreen extends ConsumerWidget {
                       Expanded(child: Text('settings.theme_dark'.tr())),
                       if (activeMode == ThemeMode.dark)
                         Icon(
-                          Icons.check_rounded,
+                          BrickIcons.check,
                           size: 18,
                           color: colors.brandBrick,
                         ),
@@ -503,7 +496,7 @@ class SettingsScreen extends ConsumerWidget {
                       Expanded(child: Text('settings.lang_en'.tr())),
                       if (activeLocale.languageCode == 'en')
                         Icon(
-                          Icons.check_rounded,
+                          BrickIcons.check,
                           size: 18,
                           color: colors.brandBrick,
                         ),
@@ -529,7 +522,7 @@ class SettingsScreen extends ConsumerWidget {
                       Expanded(child: Text('settings.lang_fa'.tr())),
                       if (activeLocale.languageCode == 'fa')
                         Icon(
-                          Icons.check_rounded,
+                          BrickIcons.check,
                           size: 18,
                           color: colors.brandBrick,
                         ),
@@ -590,7 +583,7 @@ class SettingsScreen extends ConsumerWidget {
                           Row(
                             children: [
                               Icon(
-                                Icons.privacy_tip_outlined,
+                                BrickIcons.privacyTip,
                                 size: 20,
                                 color: colors.stateConnected,
                               ),
@@ -651,7 +644,7 @@ class SettingsScreen extends ConsumerWidget {
             key: const ValueKey<String>('settings_license_dialog'),
             title: Row(
               children: [
-                Icon(Icons.gavel_rounded, size: 20, color: colors.brandBrick),
+                Icon(BrickIcons.gavel, size: 20, color: colors.brandBrick),
                 const SizedBox(width: BrickSpacing.xs),
                 Expanded(
                   child: Text(
