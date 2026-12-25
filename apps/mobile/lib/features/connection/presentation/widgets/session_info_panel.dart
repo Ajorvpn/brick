@@ -93,7 +93,7 @@ class _ActiveServerText extends ConsumerWidget {
 
     return Row(
       children: [
-        Icon(Icons.public_rounded, size: 16, color: colors.brandBrick),
+        Icon(BrickIcons.public, size: 16, color: colors.brandBrick),
         const SizedBox(width: BrickSpacing.xs),
         Expanded(
           child: Text(
@@ -244,9 +244,7 @@ class _SessionAutoReconnectText extends ConsumerWidget {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final isExhausted = autoReconnect is AutoReconnectExhausted;
     final accent = isExhausted ? colors.stateError : colors.stateConnecting;
-    final icon = isExhausted
-        ? Icons.error_outline_rounded
-        : Icons.autorenew_rounded;
+    final icon = isExhausted ? BrickIcons.error : BrickIcons.autorenew;
 
     final message = switch (autoReconnect) {
       AutoReconnectBackoff(:final attempt, :final maxAttempts, :final delay) =>
@@ -341,11 +339,7 @@ class _KillSwitchBlockingBanner extends ConsumerWidget {
         children: [
           Row(
             children: [
-              Icon(
-                Icons.gpp_bad_rounded,
-                size: 20,
-                color: colors.killSwitchActive,
-              ),
+              Icon(BrickIcons.gppBad, size: 20, color: colors.killSwitchActive),
               const SizedBox(width: BrickSpacing.xs),
               Expanded(
                 child: Text(
@@ -391,7 +385,7 @@ class _KillSwitchBlockingBanner extends ConsumerWidget {
                   fontWeight: FontWeight.w700,
                 ),
               ),
-              icon: const Icon(Icons.close_rounded, size: 16),
+              icon: const Icon(BrickIcons.close, size: 16),
               label: Text('connection.kill_switch_unblock'.tr()),
               onPressed: () {
                 unawaited(

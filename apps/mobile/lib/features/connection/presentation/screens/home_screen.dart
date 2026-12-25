@@ -1,22 +1,25 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:core_domain/core_domain.dart'
     show Connected, Connecting, ConnectionState, Disconnecting, PlatformError;
 import 'package:core_domain/core_domain.dart' as domain show Error;
-import 'package:core_vpn_engine/core_vpn_engine.dart' show VpnCommandAccepted;
+import 'package:core_vpn_engine/core_vpn_engine.dart'
+    show UrlTestCandidateResult, VpnCommandAccepted;
 // `intl` (re-exported by easy_localization) also defines a `TextDirection`
 // whose constants are `LTR`/`RTL`; hide it so this file resolves Flutter's
 // `dart:ui` `TextDirection` (with `.ltr`/`.rtl`) instead.
 import 'package:easy_localization/easy_localization.dart' hide TextDirection;
 import 'package:flutter/material.dart' hide ConnectionState;
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mobile/core/presentation/utils/app_feedback.dart';
 import 'package:mobile/core/presentation/utils/error_mapper.dart';
 import 'package:mobile/features/connection/domain/entities/connection_location_target.dart';
-import 'package:mobile/features/connection/domain/entities/saved_server.dart';
+import 'package:mobile/features/connection/domain/formatters/traffic_formatter.dart';
 import 'package:mobile/features/connection/presentation/providers/active_outbound_country_provider.dart';
 import 'package:mobile/features/connection/presentation/providers/active_server_provider.dart';
 import 'package:mobile/features/connection/presentation/providers/auto_reconnect_provider.dart';
@@ -24,49 +27,89 @@ import 'package:mobile/features/connection/presentation/providers/connection_con
 import 'package:mobile/features/connection/presentation/providers/connection_state_provider.dart';
 import 'package:mobile/features/connection/presentation/providers/kill_switch_provider.dart';
 import 'package:mobile/features/connection/presentation/providers/saved_servers_provider.dart';
-import 'package:mobile/features/connection/presentation/widgets/connection_state_badge.dart';
+import 'package:mobile/features/connection/presentation/providers/session_duration_provider.dart';
+import 'package:mobile/features/connection/presentation/providers/url_test_results_provider.dart';
+import 'package:mobile/features/connection/presentation/widgets/home_auto_card.dart';
+import 'package:mobile/features/connection/presentation/widgets/route_radar_card.dart';
 import 'package:mobile/features/connection/presentation/widgets/session_info_panel.dart';
-import 'package:mobile/features/connection/presentation/widgets/throughput_readout.dart';
+import 'package:mobile/features/connection/presentation/widgets/session_traffic_card.dart';
+import 'package:mobile/features/connection/presentation/widgets/top_routes_card.dart';
 import 'package:mobile/features/servers/domain/models/server_location_group.dart';
 import 'package:ui_theme/ui_theme.dart';
 
 /// Home screen for the `connection` feature — the app's primary connection
-/// dashboard ("Obsidian Glass & Brick Ember").
+/// dashboard with the preview "Midnight Ember" layout.
 ///
-/// Layout: a compact brand bar (emblem, title, live state badge) over a
-/// scrollable body holding the [BrickPowerOrb] hero control, the active-server
-/// selector card, and the isolated telemetry/session cards.
+/// Layout: a large two-line heading with the active location name, the power
+/// dial, the session timer row, a horizontally scrolling location carousel and
+/// the isolated telemetry/session leaves below it.
 ///
 /// ### The connection-state invariant
 ///
-/// Every orb state, label and action is derived **only** from authoritative
+/// Every dial state, label and action is derived **only** from authoritative
 /// streams (`connectionStateProvider`, `initialConnectionStateProvider`,
-/// `autoReconnectProvider`, `killSwitchProvider`). Tapping the orb dispatches
+/// `autoReconnectProvider`, `killSwitchProvider`). Tapping the dial dispatches
 /// an engine command, whose returned `Future` is deliberately never written
 /// back into local state: a completed command means "accepted", not
-/// "connected" (`VpnEngine` Invariant 1). Nothing here infers status from a
-/// tap, which is the exact failure `connection/presentation/README.md`
-/// forbids and which the legacy prototype shipped.
+/// "connected" (`VpnEngine` Invariant 1).
 ///
 /// ### Rebuild isolation
 ///
 /// This screen does not watch `sessionDurationProvider` or
-/// `sessionTrafficMetricsProvider`; those live inside the `const`
-/// `SessionInfoPanel()` and `const` `ThroughputReadout()` leaves. The saved
-/// server list is watched through a narrow `.select` for loading/error status
-/// only.
+/// `sessionTrafficMetricsProvider`; those live inside the leaf timers and the
+/// `const` `SessionInfoPanel()` / `SessionTrafficCard()` widgets.
 ///
 /// Every user-facing string comes from `assets/translations/en.json` via
 /// `.tr()`; hardcoded strings are forbidden (CODING_STANDARDS.md).
 ///
 /// Layering: `presentation/`. Depends on `domain/` and `presentation/`
 /// siblings only — never on `data/` (CODING_STANDARDS.md Section 3.2).
-class HomeScreen extends ConsumerWidget {
+class HomeScreen extends ConsumerStatefulWidget {
   /// Creates the home screen.
   const HomeScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<HomeScreen> createState() => _HomeScreenState();
+}
+
+class _HomeScreenState extends ConsumerState<HomeScreen> {
+  /// How long the Top Routes card stays focused after the Auto session turns
+  /// green (`Connected`), before the carousel glides to the Traffic card. The
+  /// Auto card stays on screen until the server is selected and connected.
+  static const Duration _connectedLingerDuration = Duration(seconds: 2);
+
+  Timer? _trafficFocusTimer;
+  bool _trafficFocusStarted = false;
+  bool _trafficFocusDue = false;
+
+  /// Last successful Auto ranking. Kept after disconnect so the Home row does
+  /// not collapse to a single card; it is replaced by the next Auto test.
+  List<RouteRadarCandidate>? _lastRouteRadarCandidates;
+
+  void _startTrafficFocusLinger() {
+    if (_trafficFocusStarted) return;
+    _trafficFocusStarted = true;
+    _trafficFocusTimer = Timer(_connectedLingerDuration, () {
+      if (!mounted) return;
+      setState(() => _trafficFocusDue = true);
+    });
+  }
+
+  void _resetTrafficFocus() {
+    _trafficFocusTimer?.cancel();
+    _trafficFocusTimer = null;
+    _trafficFocusStarted = false;
+    _trafficFocusDue = false;
+  }
+
+  @override
+  void dispose() {
+    _trafficFocusTimer?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
     ref.listen<AsyncValue<ConnectionState>>(connectionStateProvider, (
       previous,
       next,
@@ -121,10 +164,7 @@ class HomeScreen extends ConsumerWidget {
     final locationTarget = ref.watch(resolvedLocationTargetProvider);
     final serversStatus = ref.watch(
       savedServersProvider.select(
-        (servers) => (
-          isLoading: servers.isLoading,
-          hasError: servers.hasError,
-        ),
+        (servers) => (isLoading: servers.isLoading, hasError: servers.hasError),
       ),
     );
     final resolvedActiveCountryCode = ref.watch(
@@ -138,12 +178,40 @@ class HomeScreen extends ConsumerWidget {
     final isChecking = connStateAsync.isLoading && connectionState == null;
     final autoReconnect = ref.watch(autoReconnectProvider);
     final killSwitch = ref.watch(killSwitchProvider);
+    final autoCandidates = ref.watch(sessionCandidateCountriesProvider);
+    final urlTestResults = ref.watch(urlTestResultsProvider);
 
-    final theme = Theme.of(context);
-    final colors = context.brickColors;
-    final isDark = theme.brightness == Brightness.dark;
-    final reduceMotion = MediaQuery.disableAnimationsOf(context);
+    final isSmartAutoTarget = locationTarget is SmartAutoTarget;
+    final liveRadarCandidates = isSmartAutoTarget && autoCandidates.isNotEmpty
+        ? _buildRouteRadarCandidates(autoCandidates, urlTestResults)
+        : null;
+    if (liveRadarCandidates != null && liveRadarCandidates.isNotEmpty) {
+      _lastRouteRadarCandidates = liveRadarCandidates;
+    }
+
+    // The Auto test card belongs to an active Smart Auto session only. It is
+    // shown while connecting and while connected, then removed on teardown.
+    final routes = liveRadarCandidates;
+    final autoSessionActive =
+        routes != null &&
+        routes.isNotEmpty &&
+        (connectionState is Connecting || connectionState is Connected);
+    // Keep the last Auto ranking visible after disconnect/reopen so the row
+    // never collapses to Auto alone, while still hiding Top Routes itself.
+    final displayRadarCandidates = autoSessionActive
+        ? liveRadarCandidates
+        : _lastRouteRadarCandidates;
+    final showTopRoutes = autoSessionActive;
     final isConnected = connectionState is Connected;
+    // Stay on Top Routes through the whole connecting phase, then hold it for
+    // 2 seconds after the session turns green before moving to Traffic.
+    if (!autoSessionActive || !isConnected) {
+      _resetTrafficFocus();
+    } else {
+      _startTrafficFocusLinger();
+    }
+
+    final colors = context.brickColors;
     final isConnectedOrConnecting =
         isConnected ||
         connectionState is Connecting ||
@@ -157,6 +225,7 @@ class HomeScreen extends ConsumerWidget {
       hasActiveServer: activeServer != null,
       colors: colors,
     );
+    final visual = orbViewModel.state.visual;
 
     final VoidCallback? orbOnTap;
     if (orbViewModel.isDisabled) {
@@ -184,284 +253,318 @@ class HomeScreen extends ConsumerWidget {
               : 'connection.connect'.tr())
         : 'home.browse_servers'.tr();
 
+    final activeLocation = _resolveActiveLocation(
+      locationTarget: locationTarget,
+      isConnected: isConnected,
+      resolvedCountryCode: resolvedActiveCountryCode,
+    );
+    final smartAutoCountryCode = isSmartAutoTarget && isConnected
+        ? resolvedActiveCountryCode
+        : null;
+    final autoCandidate = _findCandidateForCountry(
+      displayRadarCandidates,
+      smartAutoCountryCode,
+    );
+
+    final homeLocations = _buildHomeLocations(
+      rankedCandidates: displayRadarCandidates,
+    );
+    if (!homeLocations.any(
+      (view) => view.countryCode == activeLocation.countryCode,
+    )) {
+      homeLocations.insert(1, activeLocation);
+    }
+
     return Scaffold(
-      body: Stack(
-        children: [
-          // Layer 0 — ambient radial atmosphere. Gradient only: a single
-          // `BoxDecoration` must never carry both `color` and `gradient`.
-          // Only the accent color is tweened, and it is read from the orb view
-          // model alone, so 1 Hz traffic/duration ticks never rebuild it.
-          Positioned.fill(
-            child: IgnorePointer(
-              child: TweenAnimationBuilder<Color?>(
-                tween: ColorTween(end: orbViewModel.atmosphereColor),
-                duration: reduceMotion
-                    ? Duration.zero
-                    : BrickMotion.stateTransition,
-                curve: BrickMotion.curveStandard,
-                builder: (context, atmosphereColor, _) {
-                  return DecoratedBox(
-                    key: const ValueKey<String>('home_atmosphere_glow'),
-                    decoration: BoxDecoration(
-                      gradient: RadialGradient(
-                        center: const Alignment(0, -0.35),
-                        radius: 0.95,
-                        colors: [
-                          (atmosphereColor ?? orbViewModel.atmosphereColor)
-                              .withValues(alpha: isDark ? 0.13 : 0.08),
-                          Colors.transparent,
+      body: BrickSceneBackground(
+        state: orbViewModel.state,
+        glowKey: const ValueKey<String>('home_atmosphere_glow'),
+        child: SafeArea(
+          bottom: false,
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(
+                maxWidth: BrickSpacing.maxReadableWidth,
+              ),
+              child: SingleChildScrollView(
+                // `extendBody` floats the dock over this scrollable, so the
+                // bottom inset carries dock + gesture area.
+                padding: EdgeInsets.only(
+                  top: BrickSpacing.xs,
+                  bottom:
+                      MediaQuery.paddingOf(context).bottom + BrickSpacing.xl,
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    _buildHeading(context, locationName: activeLocation.name),
+                    const SizedBox(height: 4),
+                    Center(
+                      child: BrickPowerDial(
+                        key: orbKey,
+                        state: orbViewModel.state,
+                        onTap: orbOnTap,
+                        semanticLabel: orbSemanticLabel,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 24),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.end,
+                        children: [
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Text(
+                                  orbViewModel.statusLabel,
+                                  key: const ValueKey<String>(
+                                    'home_status_label',
+                                  ),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: BrickTypography.uiStyle(
+                                    fontSize: BrickTypography.sizeBody,
+                                    fontWeight: FontWeight.w500,
+                                    color: colors.textSecondary,
+                                  ),
+                                ),
+                                const SizedBox(height: 2),
+                                FittedBox(
+                                  fit: BoxFit.scaleDown,
+                                  alignment: AlignmentDirectional.centerStart,
+                                  child: Text(
+                                    'home.time_label'.tr(),
+                                    maxLines: 1,
+                                    style: BrickTypography.uiStyle(
+                                      fontSize: 22,
+                                      fontWeight: FontWeight.w500,
+                                      color: colors.textPrimary,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          Flexible(
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              alignment: AlignmentDirectional.centerEnd,
+                              child: _HomeSessionTimer(
+                                color: colors.textPrimary,
+                              ),
+                            ),
+                          ),
                         ],
                       ),
                     ),
-                  );
-                },
-              ),
-            ),
-          ),
-          SafeArea(
-            bottom: false,
-            child: Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(
-                  maxWidth: BrickSpacing.maxReadableWidth,
-                ),
-                child: Column(
-                  children: [
-                    _buildBrandBar(
-                      context,
-                      theme: theme,
-                      isConnected: isConnected,
-                    ),
-                    Expanded(
-                      child: SingleChildScrollView(
-                        // `extendBody` floats the dock over this scrollable,
-                        // so the bottom inset carries dock + gesture area.
-                        padding: EdgeInsets.fromLTRB(
-                          BrickSpacing.md,
-                          BrickSpacing.lg,
-                          BrickSpacing.md,
-                          MediaQuery.paddingOf(context).bottom +
-                              BrickSpacing.xl,
-                        ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            Center(
-                              child: BrickPowerOrb(
-                                key: orbKey,
-                                state: orbViewModel.state,
-                                statusLabel: orbViewModel.statusLabel,
-                                actionHint: orbViewModel.actionHint,
-                                semanticLabel: orbSemanticLabel,
-                                onTap: orbOnTap,
+                    const SizedBox(height: 20),
+                    if (activeServer != null)
+                      _buildLocationSlot(
+                        context,
+                        locations: homeLocations,
+                        selectedCountryCode: activeLocation.countryCode,
+                        visual: visual,
+                        chipLabel: _chipLabelFor(orbViewModel.state),
+                        topRoutes: showTopRoutes ? liveRadarCandidates : null,
+                        showTraffic: true,
+                        trafficFocusDue: _trafficFocusDue,
+                        isConnected: isConnected,
+                        orbState: orbViewModel.state,
+                        autoCountryCode: smartAutoCountryCode ?? '',
+                        autoCountryName: smartAutoCountryCode == null
+                            ? 'servers.smart_auto_title'.tr()
+                            : ServerLocationParser.countryNameForCode(
+                                smartAutoCountryCode,
                               ),
-                            ),
-                            const SizedBox(height: BrickSpacing.xl),
-                            _buildServerCard(
-                              context,
-                              status: serversStatus,
-                              activeServer: activeServer,
-                              locationTarget: locationTarget,
-                              isConnected: isConnected,
-                              resolvedCountryCode: resolvedActiveCountryCode,
-                            ),
-                            const SizedBox(height: BrickSpacing.sm),
-                            const ThroughputReadout(),
-                            const SizedBox(height: BrickSpacing.sm),
-                            const SessionInfoPanel(),
-                          ],
+                        autoCandidate: autoCandidate,
+                        onSelect: (location) => unawaited(
+                          _selectHomeLocation(ref, location.countryCode),
+                        ),
+                      )
+                    else
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 20),
+                        child: _buildNoServerCard(
+                          context,
+                          status: serversStatus,
                         ),
                       ),
+                    // Keeps the safety leaves below the opaque dock on first
+                    // paint; scrolling reveals them above the dock.
+                    const SizedBox(height: 96),
+                    const Padding(
+                      padding: EdgeInsets.symmetric(horizontal: 20),
+                      child: SessionInfoPanel(),
                     ),
                   ],
                 ),
               ),
             ),
           ),
-        ],
+        ),
       ),
     );
   }
 
-  /// Compact top brand bar: emblem, product title and live state badge.
-  Widget _buildBrandBar(
+  /// Location area: one horizontally scrolling row of typed cards. Smart Auto
+  /// is always first, Top Routes follows it while an Auto test is active, the
+  /// live Traffic card is third while connected, and country cards follow.
+  Widget _buildLocationSlot(
     BuildContext context, {
-    required ThemeData theme,
+    required List<_HomeLocationView> locations,
+    required String selectedCountryCode,
+    required BrickStateVisual visual,
+    required String chipLabel,
+    required List<RouteRadarCandidate>? topRoutes,
+    required bool showTraffic,
+    required bool trafficFocusDue,
     required bool isConnected,
+    required BrickOrbState orbState,
+    required String autoCountryCode,
+    required String autoCountryName,
+    required RouteRadarCandidate? autoCandidate,
+    required ValueChanged<_HomeLocationView> onSelect,
   }) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(
-        BrickSpacing.md,
-        BrickSpacing.md,
-        BrickSpacing.md,
-        BrickSpacing.xs,
+    return _LocationCarousel(
+      key: ValueKey<String>(
+        'home_location_slot_carousel_${isConnected ? 'live' : 'idle'}',
       ),
-      child: Row(
+      locations: locations,
+      selectedCountryCode: selectedCountryCode,
+      visual: visual,
+      chipLabel: chipLabel,
+      topRoutes: topRoutes,
+      showTraffic: showTraffic,
+      trafficFocusDue: trafficFocusDue,
+      isConnected: isConnected,
+      orbState: orbState,
+      autoCountryCode: autoCountryCode,
+      autoCountryName: autoCountryName,
+      autoCandidate: autoCandidate,
+      onSelect: onSelect,
+    );
+  }
+
+  String _chipLabelFor(BrickOrbState state) {
+    return switch (state) {
+      BrickOrbState.connected => 'connection.state_connected'.tr(),
+      BrickOrbState.connecting => 'connection.state_connecting'.tr(),
+      BrickOrbState.reconnecting => 'connection.state_reconnecting'.tr(),
+      BrickOrbState.disconnecting => 'connection.state_disconnecting'.tr(),
+      BrickOrbState.error => 'connection.state_error'.tr(),
+      BrickOrbState.killSwitch => 'home.orb_status_kill_switch'.tr(),
+      BrickOrbState.disconnected => 'home.chip_connect'.tr(),
+    };
+  }
+
+  /// Large two-line heading plus the active location name.
+  Widget _buildHeading(BuildContext context, {required String? locationName}) {
+    final colors = context.brickColors;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 4, 20, 0),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          BrickEmblemPlaceholder(size: 26, isConnected: isConnected),
-          const SizedBox(width: BrickSpacing.sm),
-          Expanded(
-            child: Text(
-              'home.title'.tr(),
-              style: theme.textTheme.titleLarge,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-            ),
-          ),
-          const SizedBox(width: BrickSpacing.xs),
-          // Flexible + scale-down keeps the badge inside the bar when the
-          // system font is enlarged (1.5x / 2.0x).
-          const Flexible(
+          SizedBox(
+            width: double.infinity,
             child: FittedBox(
               fit: BoxFit.scaleDown,
-              // Directional so the badge hugs the end edge in both LTR and RTL.
-              alignment: AlignmentDirectional.centerEnd,
-              child: ConnectionStateBadge(),
+              alignment: AlignmentDirectional.centerStart,
+              child: Text(
+                'home.heading_line1'.tr(),
+                maxLines: 1,
+                style: BrickTypography.heroStyle(color: colors.textPrimary),
+              ),
             ),
           ),
-        ],
-      ),
-    );
-  }
-
-  /// Thumb-zone location selector: loading, error, active location
-  /// (`Smart Auto` or selected country), or empty state routing to Servers.
-  Widget _buildServerCard(
-    BuildContext context, {
-    required ({bool isLoading, bool hasError}) status,
-    required SavedServerProfile? activeServer,
-    required ConnectionLocationTarget locationTarget,
-    required bool isConnected,
-    required String? resolvedCountryCode,
-  }) {
-    final theme = Theme.of(context);
-    final colors = context.brickColors;
-
-    if (status.isLoading && activeServer == null) {
-      // Skeleton mirrors the active-location card's exact footprint (42dp
-      // icon tile + title/subtitle bars) so nothing shifts when data lands.
-      return const BrickGlassCard(
-        key: ValueKey<String>('home_server_loading_skeleton'),
-        elevated: true,
-        child: Row(
-          children: [
-            BrickSkeletonBox(width: 42, height: 42),
-            SizedBox(width: BrickSpacing.sm),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  BrickSkeletonBox(height: 14),
-                  SizedBox(height: BrickSpacing.xs),
-                  FractionallySizedBox(
-                    widthFactor: 0.6,
-                    alignment: AlignmentDirectional.centerStart,
-                    child: BrickSkeletonBox(height: 12),
+          SizedBox(
+            width: double.infinity,
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: AlignmentDirectional.centerStart,
+              child: Text(
+                'home.heading_line2'.tr(),
+                maxLines: 1,
+                style: BrickTypography.heroStyle(color: colors.textPrimary),
+              ),
+            ),
+          ),
+          if (locationName != null) ...[
+            const SizedBox(height: 4),
+            SizedBox(
+              width: double.infinity,
+              child: AnimatedSwitcher(
+                duration: MediaQuery.disableAnimationsOf(context)
+                    ? Duration.zero
+                    : const Duration(milliseconds: 280),
+                switchInCurve: Curves.easeOutCubic,
+                switchOutCurve: Curves.easeInCubic,
+                layoutBuilder: (currentChild, previousChildren) => Stack(
+                  alignment: AlignmentDirectional.centerStart,
+                  children: [...previousChildren, ?currentChild],
+                ),
+                transitionBuilder: (child, animation) => FadeTransition(
+                  opacity: animation,
+                  child: SlideTransition(
+                    position: Tween<Offset>(
+                      begin: const Offset(0, 0.18),
+                      end: Offset.zero,
+                    ).animate(animation),
+                    child: child,
                   ),
-                ],
+                ),
+                child: FittedBox(
+                  key: ValueKey<String>('active_location_$locationName'),
+                  fit: BoxFit.scaleDown,
+                  alignment: AlignmentDirectional.centerStart,
+                  child: Text(
+                    locationName,
+                    key: const ValueKey<String>('home_active_server_name'),
+                    maxLines: 1,
+                    style: BrickTypography.locationStyle(
+                      color: colors.textMuted.withValues(alpha: 0.88),
+                      fontSize: 34,
+                      fontWeight: FontWeight.w400,
+                    ),
+                  ),
+                ),
               ),
             ),
           ],
+        ],
+      ),
+    );
+  }
+
+  /// Loading, error or empty card shown when no active server exists yet.
+  Widget _buildNoServerCard(
+    BuildContext context, {
+    required ({bool isLoading, bool hasError}) status,
+  }) {
+    final colors = context.brickColors;
+
+    if (status.isLoading) {
+      return Container(
+        key: const ValueKey<String>('home_server_loading_skeleton'),
+        height: 200,
+        decoration: BoxDecoration(
+          color: colors.surface,
+          borderRadius: BorderRadius.circular(BrickRadius.heroCard),
+          border: Border.all(color: colors.glassBorder),
         ),
+        child: const Center(child: BrickSkeletonBox(width: 120, height: 20)),
       );
     }
 
-    if (status.hasError && activeServer == null) {
+    if (status.hasError) {
       return BrickGlassCard(
         isSelected: true,
         accentColor: colors.stateError,
         child: Text('connection.load_failed'.tr()),
-      );
-    }
-
-    final server = activeServer;
-    if (server != null) {
-      final String leadingGlyph;
-      final String title;
-      final String subtitle;
-      final resolvedCountry = resolvedCountryCode;
-      switch (locationTarget) {
-        case SmartAutoTarget():
-          leadingGlyph = '⚡';
-          title = 'servers.smart_auto_title'.tr();
-          // A live `Smart Auto` session shows the country `urltest` actually
-          // won; until the winner is reported the generic subtitle stays.
-          subtitle = isConnected && resolvedCountry != null
-              ? 'home.smart_auto_connected_country'.tr(
-                  namedArgs: {'country': resolvedCountryLabel(resolvedCountry)},
-                )
-              : 'home.location_best_available'.tr();
-        case CountryTarget(:final countryCode):
-          leadingGlyph = ServerLocationParser.emojiForCountryCode(countryCode);
-          title = countryCode == ServerLocationParser.unknownCountryCode
-              ? 'servers.other_locations'.tr()
-              : ServerLocationParser.countryNameForCode(countryCode);
-          subtitle = 'home.location_country_auto'.tr();
-      }
-
-      return BrickGlassCard(
-        key: const ValueKey<String>('home_active_server_card'),
-        isSelected: isConnected,
-        elevated: true,
-        accentColor: isConnected ? colors.stateConnected : colors.brandBrick,
-        onTap: () => context.go('/servers'),
-        child: Row(
-          children: [
-            Container(
-              width: 42,
-              height: 42,
-              decoration: BoxDecoration(
-                color: colors.surfaceElevated,
-                borderRadius: BorderRadius.circular(BrickRadius.md),
-                border: Border.all(color: colors.glassBorder),
-              ),
-              child: Center(
-                child: Text(leadingGlyph, style: const TextStyle(fontSize: 20)),
-              ),
-            ),
-            const SizedBox(width: BrickSpacing.sm),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    title,
-                    key: const ValueKey<String>('home_active_server_name'),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontFamily: BrickTypography.primaryFontFamily,
-                      fontSize: BrickTypography.sizeBody,
-                      fontWeight: FontWeight.w700,
-                      color: colors.textPrimary,
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    subtitle,
-                    key: const ValueKey<String>('home_active_server_subtitle'),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontFamily: BrickTypography.primaryFontFamily,
-                      fontSize: BrickTypography.sizeLabel,
-                      fontWeight: FontWeight.w400,
-                      color: colors.textMuted,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(width: BrickSpacing.xs),
-            Icon(
-              Icons.chevron_right_rounded,
-              size: 20,
-              color: colors.textMuted,
-            ),
-          ],
-        ),
       );
     }
 
@@ -473,13 +576,12 @@ class HomeScreen extends ConsumerWidget {
         children: [
           Row(
             children: [
-              Icon(Icons.public_rounded, size: 20, color: colors.brandBrick),
+              BrickIcon(BrickGlyphs.globe, size: 20, color: colors.brandBrick),
               const SizedBox(width: BrickSpacing.xs),
               Expanded(
                 child: Text(
                   'connection.no_servers'.tr(),
-                  style: TextStyle(
-                    fontFamily: BrickTypography.primaryFontFamily,
+                  style: BrickTypography.uiStyle(
                     fontSize: BrickTypography.sizeBody,
                     fontWeight: FontWeight.w700,
                     color: colors.textPrimary,
@@ -491,9 +593,8 @@ class HomeScreen extends ConsumerWidget {
           const SizedBox(height: BrickSpacing.xxs),
           Text(
             'home.choose_server_subtitle'.tr(),
-            style: theme.textTheme.bodyMedium?.copyWith(
-              color: colors.textSecondary,
-            ),
+            style: Theme.of(context).textTheme.bodyMedium
+                ?.copyWith(color: colors.textSecondary),
           ),
           const SizedBox(height: BrickSpacing.md),
           FilledButton.icon(
@@ -504,7 +605,7 @@ class HomeScreen extends ConsumerWidget {
               minimumSize: const Size.fromHeight(BrickSpacing.minTouchTarget),
             ),
             onPressed: () => context.go('/servers'),
-            icon: const Icon(Icons.public_rounded, size: 18),
+            icon: const Icon(BrickIcons.public, size: 18),
             label: Text('home.browse_servers'.tr()),
           ),
         ],
@@ -513,7 +614,508 @@ class HomeScreen extends ConsumerWidget {
   }
 }
 
-/// Immutable view model describing exactly how the orb should render.
+/// Session timer leaf: the only Home widget that rebuilds at 1 Hz.
+class _HomeSessionTimer extends ConsumerWidget {
+  const _HomeSessionTimer({required this.color});
+
+  final Color color;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final duration = ref.watch(
+      sessionDurationProvider.select(TrafficFormatter.formatDuration),
+    );
+    return Text(
+      duration,
+      key: const ValueKey<String>('home_session_timer'),
+      maxLines: 1,
+      style: BrickTypography.monoTimer(color: color, fontSize: 40),
+    );
+  }
+}
+
+/// A location shown in the Home carousel.
+@immutable
+final class _HomeLocationView {
+  const _HomeLocationView({required this.countryCode, required this.name});
+
+  final String countryCode;
+  final String name;
+}
+
+/// Resolves the active location card content from the authoritative target.
+_HomeLocationView _resolveActiveLocation({
+  required ConnectionLocationTarget locationTarget,
+  required bool isConnected,
+  required String? resolvedCountryCode,
+}) {
+  switch (locationTarget) {
+    case SmartAutoTarget():
+      if (isConnected && resolvedCountryCode != null) {
+        return _HomeLocationView(
+          countryCode: resolvedCountryCode,
+          name: ServerLocationParser.countryNameForCode(resolvedCountryCode),
+        );
+      }
+      return _HomeLocationView(
+        countryCode: '',
+        name: 'servers.smart_auto_title'.tr(),
+      );
+    case CountryTarget(:final countryCode):
+      final isUnknown = countryCode == ServerLocationParser.unknownCountryCode;
+      return _HomeLocationView(
+        countryCode: countryCode,
+        name: isUnknown
+            ? 'servers.other_locations'.tr()
+            : ServerLocationParser.countryNameForCode(countryCode),
+      );
+  }
+}
+
+/// Finds the route candidate matching [countryCode], when present.
+RouteRadarCandidate? _findCandidateForCountry(
+  List<RouteRadarCandidate>? candidates,
+  String? countryCode,
+) {
+  if (candidates == null || countryCode == null || countryCode.isEmpty) {
+    return null;
+  }
+  for (final candidate in candidates) {
+    if (candidate.countryCode == countryCode) return candidate;
+  }
+  return null;
+}
+
+/// Builds the Home carousel list: Smart Auto, then only the fastest routes
+/// found by the last Auto test (winner plus at most two backups). Saved
+/// countries are never dumped here; the user opens the Servers screen when a
+/// different location is needed.
+List<_HomeLocationView> _buildHomeLocations({
+  required List<RouteRadarCandidate>? rankedCandidates,
+}) {
+  final views = <_HomeLocationView>[
+    _HomeLocationView(countryCode: '', name: 'servers.smart_auto_title'.tr()),
+  ];
+  if (rankedCandidates != null) {
+    final reachable =
+        rankedCandidates.where((candidate) => candidate.isReachable).toList()
+          ..sort((a, b) => a.delayMs.compareTo(b.delayMs));
+    for (final candidate in reachable.take(3)) {
+      views.add(
+        _HomeLocationView(
+          countryCode: candidate.countryCode,
+          name: candidate.countryName,
+        ),
+      );
+    }
+  }
+  return views;
+}
+
+/// One slot of the Home carousel.
+///
+/// A typed entry keeps card order explicit: no raw-list index arithmetic can
+/// put the wrong card in the wrong place when a card is added or removed.
+sealed class _CarouselEntry {
+  const _CarouselEntry();
+}
+
+final class _LocationEntry extends _CarouselEntry {
+  const _LocationEntry(this.view);
+
+  final _HomeLocationView view;
+}
+
+final class _TopRoutesEntry extends _CarouselEntry {
+  const _TopRoutesEntry(this.candidates);
+
+  final List<RouteRadarCandidate> candidates;
+}
+
+final class _TrafficEntry extends _CarouselEntry {
+  const _TrafficEntry();
+}
+
+/// Fades, scales and slides the session traffic card in once when it is
+/// inserted after the tunnel comes up. `TweenAnimationBuilder` runs the same
+/// 650 ms entrance every time the card mounts and does nothing afterwards, so
+/// it never animates on a traffic tick. Reduce-motion users get no motion.
+class _TrafficCardEntrance extends StatelessWidget {
+  const _TrafficCardEntrance({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
+    return TweenAnimationBuilder<double>(
+      tween: Tween<double>(begin: 0, end: 1),
+      duration: reduceMotion
+          ? Duration.zero
+          : const Duration(milliseconds: 650),
+      curve: Curves.easeOutCubic,
+      builder: (context, progress, child) {
+        final t = progress.clamp(0.0, 1.0);
+        return Opacity(
+          opacity: t,
+          child: Transform.scale(scale: 0.86 + 0.14 * t, child: child),
+        );
+      },
+      child: const SessionTrafficCard(),
+    );
+  }
+}
+
+/// Horizontally scrolling location cards.
+///
+/// Smart Auto stays first and countries stay in alphabetical order. Two extra
+/// cards can appear: Top Routes right after Smart Auto, and the session traffic
+/// card right after the active server card while the tunnel is up. Selecting a
+/// card smoothly scrolls it to the centre and fades its selected styling in
+/// place, so nothing jumps around.
+class _LocationCarousel extends StatefulWidget {
+  const _LocationCarousel({
+    super.key,
+    required this.locations,
+    required this.selectedCountryCode,
+    required this.visual,
+    required this.chipLabel,
+    required this.topRoutes,
+    required this.showTraffic,
+    required this.trafficFocusDue,
+    required this.isConnected,
+    required this.orbState,
+    required this.autoCountryCode,
+    required this.autoCountryName,
+    required this.autoCandidate,
+    required this.onSelect,
+  });
+
+  final List<_HomeLocationView> locations;
+  final String selectedCountryCode;
+  final BrickStateVisual visual;
+  final String chipLabel;
+
+  /// Latest Auto ranking, shown as a card right after Smart Auto until the
+  /// next test replaces it. `null` hides the card.
+  final List<RouteRadarCandidate>? topRoutes;
+
+  /// Whether the live session traffic card belongs in the row. It is present
+  /// only while the tunnel is up, so a disconnected row never shows zeros.
+  final bool showTraffic;
+
+  /// Whether the 2-second post-connect hold has elapsed, allowing the traffic
+  /// card to take focus.
+  final bool trafficFocusDue;
+
+  /// Whether the Auto session is currently connected, used to color the Top
+  /// Routes card green once the test has completed.
+  final bool isConnected;
+
+  /// Authoritative orb state for the Smart Auto card accent.
+  final BrickOrbState orbState;
+
+  /// Resolved Smart Auto country, or empty when Auto has no country yet.
+  final String autoCountryCode;
+
+  /// Localized Smart Auto country name, or the Auto title when unresolved.
+  final String autoCountryName;
+
+  /// Measured route for [autoCountryCode], when available.
+  final RouteRadarCandidate? autoCandidate;
+
+  final ValueChanged<_HomeLocationView> onSelect;
+
+  @override
+  State<_LocationCarousel> createState() => _LocationCarouselState();
+}
+
+class _LocationCarouselState extends State<_LocationCarousel> {
+  static const double _gap = 12;
+
+  ScrollController? _controller;
+  double _cardWidth = 212;
+  int? _centeredIndex;
+
+  /// True once the row has already glided to the traffic card for this
+  /// session, so the card is focused exactly once and never fights the user.
+  bool _trafficFocused = false;
+
+  /// True once the row has already glided to the Top Routes card, so it is
+  /// focused exactly once per appearance.
+  bool _topRoutesFocused = false;
+
+  /// Last effective selected-card index, used to re-centre the row when the
+  /// user changes location or when session cards leave after a disconnect.
+  int? _lastSelectedIndex;
+
+  @override
+  void dispose() {
+    _controller?.dispose();
+    super.dispose();
+  }
+
+  double _offsetFor(int index) => index * (_cardWidth + _gap);
+
+  void _animateToIndex(int index) {
+    final controller = _controller;
+    if (controller == null || !controller.hasClients) return;
+    final target = _offsetFor(index)
+        .clamp(0.0, controller.position.maxScrollExtent);
+    if ((controller.offset - target).abs() < 0.5) return;
+    if (MediaQuery.disableAnimationsOf(context)) {
+      controller.jumpTo(target);
+      return;
+    }
+    controller.animateTo(
+      target,
+      duration: const Duration(milliseconds: 320),
+      curve: Curves.easeOutCubic,
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final locations = widget.locations;
+    var selectedLocationIndex = locations.indexWhere(
+      (location) => location.countryCode == widget.selectedCountryCode,
+    );
+    if (selectedLocationIndex < 0) selectedLocationIndex = 0;
+
+    // Country cards: the selected country always sits directly to the right
+    // of Traffic; the remaining routes stay ordered by their ping ranking.
+    _HomeLocationView? selectedCountryView;
+    final remainingCountries = <_HomeLocationView>[];
+    for (final view in locations.skip(1)) {
+      if (view.countryCode == widget.selectedCountryCode) {
+        selectedCountryView = view;
+      } else {
+        remainingCountries.add(view);
+      }
+    }
+    final orderedCountries = <_HomeLocationView>[
+      ?selectedCountryView,
+      ...remainingCountries,
+    ];
+
+    // Every card is a typed entry, so card order can never be inferred wrongly
+    // from raw list indexes:
+    // 1. Smart Auto stays first, always.
+    // 2. Top Routes is second while an Auto test is active.
+    // 3. The live Traffic card is third while the tunnel is up.
+    // 4. The selected country follows directly after Traffic, then the rest of
+    //    the ranked routes in ping order.
+    final topRoutes = widget.topRoutes;
+    final entries = <_CarouselEntry>[
+      _LocationEntry(locations.first),
+      if (topRoutes != null && topRoutes.isNotEmpty) _TopRoutesEntry(topRoutes),
+      if (widget.showTraffic) const _TrafficEntry(),
+      for (final view in orderedCountries) _LocationEntry(view),
+    ];
+    final selectedIndex = entries.indexWhere(
+      (entry) =>
+          entry is _LocationEntry &&
+          entry.view.countryCode == widget.selectedCountryCode,
+    );
+    final topRoutesIndex = entries.indexWhere((e) => e is _TopRoutesEntry);
+    final trafficIndex = entries.indexWhere((e) => e is _TrafficEntry);
+
+    // Keep each one-shot focus marker honest: when a card leaves the row the
+    // next appearance can take focus again.
+    if (topRoutesIndex < 0) _topRoutesFocused = false;
+    if (trafficIndex < 0) _trafficFocused = false;
+
+    // Auto focus order:
+    // - Top Routes is focused once as soon as it appears (the user taps
+    //   Connect and lands on the live ranking, second after Auto).
+    // - Two seconds after the Auto session turns green (`trafficFocusDue`),
+    //   the row glides once to the Traffic card and stays there.
+    // - After both one-shot hand-offs the row stays fully under user control.
+    final selectionChanged =
+        _lastSelectedIndex != null && _lastSelectedIndex != selectedIndex;
+    int? autoFocusIndex;
+    if (trafficIndex >= 0 && widget.trafficFocusDue && !_trafficFocused) {
+      autoFocusIndex = trafficIndex;
+    } else if (topRoutesIndex >= 0 && !_topRoutesFocused) {
+      autoFocusIndex = topRoutesIndex;
+    } else if (topRoutesIndex < 0 &&
+        trafficIndex < 0 &&
+        selectionChanged &&
+        selectedIndex >= 0) {
+      autoFocusIndex = selectedIndex;
+    }
+    final initialFocusIndex =
+        autoFocusIndex ?? (selectedIndex >= 0 ? selectedIndex : 0);
+    _lastSelectedIndex = selectedIndex;
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final maxWidth = constraints.maxWidth;
+        _cardWidth = math.min<double>(212, maxWidth * 0.56);
+        final sidePadding = math.max<double>(20, (maxWidth - _cardWidth) / 2);
+
+        final pendingFocusIndex = autoFocusIndex;
+        if (_controller == null) {
+          _controller = ScrollController(
+            initialScrollOffset: _offsetFor(initialFocusIndex),
+          );
+          _centeredIndex = initialFocusIndex;
+        } else if (pendingFocusIndex != null &&
+            _centeredIndex != pendingFocusIndex) {
+          // A one-shot hand-off: glide the target card to the centre so the
+          // change reads as a smooth transition, not a cut.
+          _centeredIndex = pendingFocusIndex;
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted) _animateToIndex(pendingFocusIndex);
+          });
+        }
+        if (pendingFocusIndex != null) {
+          if (pendingFocusIndex == trafficIndex) _trafficFocused = true;
+          if (pendingFocusIndex == topRoutesIndex) _topRoutesFocused = true;
+        }
+
+        return SizedBox(
+          height: 212,
+          child: ListView.separated(
+            controller: _controller,
+            scrollDirection: Axis.horizontal,
+            padding: EdgeInsets.symmetric(horizontal: sidePadding),
+            itemCount: entries.length,
+            separatorBuilder: (_, _) => const SizedBox(width: _gap),
+            itemBuilder: (context, index) {
+              final entry = entries[index];
+              switch (entry) {
+                case _TrafficEntry():
+                  return SizedBox(
+                    width: _cardWidth,
+                    child: const _TrafficCardEntrance(
+                      key: ValueKey<String>('home_session_traffic_card'),
+                    ),
+                  );
+                case _TopRoutesEntry(:final candidates):
+                  return SizedBox(
+                    width: _cardWidth,
+                    child: BrickTopRoutesCard(
+                      key: const ValueKey<String>('home_top_routes_card'),
+                      candidates: candidates,
+                      isConnected: widget.isConnected,
+                      selectedCountryCode: widget.selectedCountryCode,
+                    ),
+                  );
+                case _LocationEntry(:final view):
+                  final active = index == selectedIndex;
+                  final codeKey = view.countryCode.isEmpty
+                      ? 'auto'
+                      : view.countryCode;
+                  if (view.countryCode.isEmpty) {
+                    return SizedBox(
+                      width: _cardWidth,
+                      child: HomeAutoCard(
+                        key: const ValueKey<String>('home_location_card_auto'),
+                        activeKey: const ValueKey<String>(
+                          'home_active_server_card',
+                        ),
+                        state: widget.orbState,
+                        countryCode: widget.autoCountryCode,
+                        countryName: widget.autoCountryName,
+                        candidate: widget.autoCandidate,
+                        badgeLabel: widget.chipLabel,
+                        selected: active,
+                        semanticLabel: widget.autoCountryName,
+                        onTap: () {
+                          if (active) return;
+                          _centeredIndex = index;
+                          _animateToIndex(index);
+                          widget.onSelect(view);
+                        },
+                      ),
+                    );
+                  }
+                  return SizedBox(
+                    width: _cardWidth,
+                    child: BrickLocationCard(
+                      key: ValueKey<String>('home_location_card_$codeKey'),
+                      activeKey: const ValueKey<String>(
+                        'home_active_server_card',
+                      ),
+                      flagCode: view.countryCode,
+                      label: 'home.location_label'.tr(),
+                      name: view.name,
+                      selected: active,
+                      visual: widget.visual,
+                      chipLabel: active ? widget.chipLabel : null,
+                      semanticLabel: view.name,
+                      onTap: () {
+                        if (active) return;
+                        _centeredIndex = index;
+                        _animateToIndex(index);
+                        widget.onSelect(view);
+                      },
+                    ),
+                  );
+              }
+            },
+          ),
+        );
+      },
+    );
+  }
+}
+
+/// Maps the submitted candidate order and live native results into the
+/// Route Radar card view model.
+List<RouteRadarCandidate> _buildRouteRadarCandidates(
+  List<String> countryCodes,
+  List<UrlTestCandidateResult> results,
+) {
+  final byTag = <String, UrlTestCandidateResult>{
+    for (final result in results) result.tag: result,
+  };
+  // Rank countries, not raw server entries: several candidates can share one
+  // country, so keep the fastest answering server per country. A country is
+  // only shown as timed out once every one of its candidates failed.
+  final grouped = <String, RouteRadarCandidate>{};
+  for (var index = 0; index < countryCodes.length; index++) {
+    final code = countryCodes[index];
+    final result = byTag['proxy-$index'];
+    final unknown = code == ServerLocationParser.unknownCountryCode;
+    final candidate = RouteRadarCandidate(
+      countryCode: code,
+      countryName: unknown
+          ? 'servers.other_locations'.tr()
+          : ServerLocationParser.countryNameForCode(code),
+      delayMs: result?.delayMs ?? 0,
+      testedAtSeconds: result?.testedAtSeconds ?? 0,
+    );
+    final existing = grouped[code];
+    grouped[code] = existing == null
+        ? candidate
+        : _mergeRouteRadarCandidates(existing, candidate);
+  }
+  return grouped.values.toList(growable: false);
+}
+
+/// Combines two servers of the same country into one country entry.
+RouteRadarCandidate _mergeRouteRadarCandidates(
+  RouteRadarCandidate a,
+  RouteRadarCandidate b,
+) {
+  if (a.isReachable && b.isReachable) {
+    return a.delayMs <= b.delayMs ? a : b;
+  }
+  if (a.isReachable) return a;
+  if (b.isReachable) return b;
+  if (!a.isTested || !b.isTested) {
+    // At least one server is still being tested: keep the country pending.
+    return RouteRadarCandidate(
+      countryCode: a.countryCode,
+      countryName: a.countryName,
+      delayMs: 0,
+      testedAtSeconds: 0,
+    );
+  }
+  return a;
+}
+
+/// Immutable view model describing exactly how the dial should render.
 @immutable
 final class _OrbViewModel {
   const _OrbViewModel({
@@ -531,7 +1133,7 @@ final class _OrbViewModel {
   final bool isDisabled;
 }
 
-/// Maps authoritative engine/safety state to the orb view model.
+/// Maps authoritative engine/safety state to the dial view model.
 ///
 /// Priority order mirrors the peripheral beacon in `app_shell.dart`: the
 /// kill switch (fail-closed leak protection) outranks everything, then
@@ -617,6 +1219,21 @@ _OrbViewModel _resolveOrbViewModel({
     actionHint: connectHint,
     atmosphereColor: colors.brandBrick,
   );
+}
+
+/// Selects a location tapped in the Home carousel.
+///
+/// Selection is intentionally simple: it only stores the chosen target.
+/// Connecting stays an explicit action on the dial button.
+Future<void> _selectHomeLocation(WidgetRef ref, String countryCode) async {
+  final target = countryCode.isEmpty
+      ? const SmartAutoTarget()
+      : CountryTarget(countryCode);
+  if (ref.read(selectedLocationProvider).storageKey == target.storageKey) {
+    return;
+  }
+  unawaited(HapticFeedback.selectionClick());
+  await ref.read(selectedLocationProvider.notifier).selectLocation(target);
 }
 
 /// Dispatches a connect command and surfaces diagnostics on rejection.

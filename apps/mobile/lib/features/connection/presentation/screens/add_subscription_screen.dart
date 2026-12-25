@@ -12,6 +12,7 @@ import 'package:mobile/core/presentation/utils/app_feedback.dart';
 import 'package:mobile/core/presentation/utils/error_mapper.dart';
 import 'package:mobile/features/connection/presentation/providers/add_subscription_controller.dart';
 import 'package:shared_utils/shared_utils.dart' show Err, Ok;
+import 'package:ui_theme/ui_theme.dart';
 
 /// Screen for adding a subscription source and importing its server profiles.
 ///
@@ -120,7 +121,7 @@ class _AddSubscriptionScreenState extends ConsumerState<AddSubscriptionScreen> {
                 errorText: _inlineError,
                 suffixIcon: IconButton(
                   key: const ValueKey<String>('add_subscription_paste_button'),
-                  icon: const Icon(Icons.content_paste),
+                  icon: const Icon(BrickIcons.contentPaste),
                   tooltip: 'add_subscription.paste_from_clipboard'.tr(),
                   onPressed: isLoading ? null : _pasteFromClipboard,
                 ),

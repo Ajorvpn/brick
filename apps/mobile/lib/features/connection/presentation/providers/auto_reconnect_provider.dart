@@ -218,6 +218,13 @@ final autoReconnectPolicyProvider = Provider<AutoReconnectPolicy>((ref) {
 ///    stopping all timers and returning to clean idle.
 class AutoReconnectNotifier extends Notifier<AutoReconnectState> {
   bool _userSessionActive = false;
+
+  /// True only after the current user-initiated session has reached
+  /// [Connected] at least once. A session that fails during its initial
+  /// connect attempt must surface the error instead of entering the retry
+  /// loop: retrying an initial failure hid the red error state behind the
+  /// yellow reconnecting state and could connect minutes later.
+  bool _sessionHasConnected = false;
   ServerProfile? _activeProfile;
   List<ServerProfile>? _activeCandidates;
   int _currentAttempt = 0;
@@ -280,6 +287,7 @@ class AutoReconnectNotifier extends Notifier<AutoReconnectState> {
           _userSessionActive = true;
           _activeProfile ??= ref.read(activeServerProvider)?.profile;
         }
+        _sessionHasConnected = true;
         final wasReconnecting = state.isReconnecting;
         _cancelTimers();
         _currentAttempt = 0;
@@ -297,11 +305,7 @@ class AutoReconnectNotifier extends Notifier<AutoReconnectState> {
           return;
         }
         if (conn.reason is InvalidConfig || conn.reason is PermissionDenied) {
-          _userSessionActive = false;
-          _activeProfile = null;
-          _cancelTimers();
-          state = const AutoReconnectIdle();
-          _logDiagnostic(
+          _abandonInitialSession(
             'Non-recoverable error (${conn.reason.runtimeType}). '
             'Auto-reconnect cancelled.',
           );
@@ -310,6 +314,16 @@ class AutoReconnectNotifier extends Notifier<AutoReconnectState> {
         if (_userSessionActive) {
           if (state is AutoReconnectInFlight) {
             state = const AutoReconnectIdle();
+          }
+          if (!_sessionHasConnected) {
+            // The initial connect failed before the tunnel was ever green.
+            // Keep the authoritative Error state visible (red background) and
+            // leave retrying to the user or the explicit reconnect action.
+            _abandonInitialSession(
+              'Initial connection failed before reaching Connected. '
+              'Auto-reconnect cancelled.',
+            );
+            return;
           }
           // Unexpected drop while user session is active!
           _handleUnexpectedDrop();
@@ -322,6 +336,13 @@ class AutoReconnectNotifier extends Notifier<AutoReconnectState> {
           if (state is AutoReconnectInFlight) {
             state = const AutoReconnectIdle();
           }
+          if (!_sessionHasConnected) {
+            _abandonInitialSession(
+              'Initial connection ended before reaching Connected. '
+              'Auto-reconnect cancelled.',
+            );
+            return;
+          }
           // Unexpected drop while user session is active!
           _handleUnexpectedDrop();
         }
@@ -333,6 +354,7 @@ class AutoReconnectNotifier extends Notifier<AutoReconnectState> {
         ref.read(initialConnectionStateProvider);
     if (initialConn is Connected || initialConn is Connecting) {
       _userSessionActive = true;
+      _sessionHasConnected = initialConn is Connected;
       _activeProfile ??= ref.read(activeServerProvider)?.profile;
     }
 
@@ -392,6 +414,7 @@ class AutoReconnectNotifier extends Notifier<AutoReconnectState> {
   }
 
   void _handleUnexpectedDrop() {
+    if (!_sessionHasConnected) return;
     final prefs = ref.read(appPreferencesRepositoryProvider);
     if (!prefs.isAutoReconnectEnabled()) {
       _logDiagnostic(
@@ -424,6 +447,13 @@ class AutoReconnectNotifier extends Notifier<AutoReconnectState> {
     _lastConnectivity = List<ConnectivityResult>.unmodifiable(results);
 
     if (!_userSessionActive) {
+      _rememberPhysicalTransports(results);
+      return;
+    }
+    // During an initial connect attempt (never green yet), network events
+    // must not arm the reconnect coordinator: there is no established session
+    // to recover, and the connect attempt itself is still in flight.
+    if (!_sessionHasConnected) {
       _rememberPhysicalTransports(results);
       return;
     }
@@ -511,6 +541,7 @@ class AutoReconnectNotifier extends Notifier<AutoReconnectState> {
     List<ServerProfile>? candidates,
   }) {
     _userSessionActive = true;
+    _sessionHasConnected = false;
     _activeProfile = profile;
     _activeCandidates = candidates == null || candidates.length < 2
         ? null
@@ -530,6 +561,7 @@ class AutoReconnectNotifier extends Notifier<AutoReconnectState> {
   void onUserInitiatedDisconnect() {
     final wasReconnecting = state.isReconnecting;
     _userSessionActive = false;
+    _sessionHasConnected = false;
     _activeProfile = null;
     _activeCandidates = null;
     _lastPhysicalTransports = const <ConnectivityResult>{};
@@ -545,7 +577,7 @@ class AutoReconnectNotifier extends Notifier<AutoReconnectState> {
   void scheduleReconnect() => _scheduleReconnect();
 
   void _scheduleReconnect() {
-    if (!_userSessionActive) return;
+    if (!_userSessionActive || !_sessionHasConnected) return;
 
     final prefs = ref.read(appPreferencesRepositoryProvider);
     if (!prefs.isAutoReconnectEnabled()) {
@@ -736,6 +768,17 @@ class AutoReconnectNotifier extends Notifier<AutoReconnectState> {
     } on Object {
       // Bounded: a slow or silent teardown must never wedge the switch.
     }
+  }
+
+  void _abandonInitialSession(String diagnostic) {
+    _userSessionActive = false;
+    _sessionHasConnected = false;
+    _activeProfile = null;
+    _activeCandidates = null;
+    _currentAttempt = 0;
+    _cancelTimers();
+    state = const AutoReconnectIdle();
+    _logDiagnostic(diagnostic);
   }
 
   void _cancelTimers() {

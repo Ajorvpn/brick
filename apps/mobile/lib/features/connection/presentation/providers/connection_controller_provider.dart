@@ -271,6 +271,15 @@ class ConnectionController extends _$ConnectionController {
         engine: engine,
         restrictToCountryCode: restrictToCountryCode,
       );
+      // Arm the auto-reconnect coordinator BEFORE `start()` so a fast native
+      // `Connecting` / `Connected` event emitted during start is never
+      // overwritten by a later reset of `_sessionHasConnected`.
+      ref
+          .read(autoReconnectProvider.notifier)
+          .onUserInitiatedConnect(
+            profile,
+            candidates: pool.length >= 2 ? pool : null,
+          );
       final VpnCommandResult startResult;
       if (engine is PoolVpnEngine && pool.length >= 2) {
         startResult = await engine.startPool(profile, pool);
@@ -290,12 +299,6 @@ class ConnectionController extends _$ConnectionController {
           targetStorageKey ??
           ref.read(resolvedLocationTargetProvider).storageKey;
       _recordSessionCandidates(primary: profile, pool: pool, engine: engine);
-      ref
-          .read(autoReconnectProvider.notifier)
-          .onUserInitiatedConnect(
-            profile,
-            candidates: pool.length >= 2 ? pool : null,
-          );
       ref.read(killSwitchProvider.notifier).onUserInitiatedConnect(profile);
 
       try {

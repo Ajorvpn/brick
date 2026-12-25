@@ -12,6 +12,7 @@ import 'package:mobile/core/presentation/utils/app_feedback.dart';
 import 'package:mobile/core/presentation/utils/error_mapper.dart';
 import 'package:mobile/features/connection/presentation/providers/add_server_controller.dart';
 import 'package:shared_utils/shared_utils.dart' show Err, Ok;
+import 'package:ui_theme/ui_theme.dart';
 
 /// Screen for adding a single server profile by manually pasting its URI.
 ///
@@ -76,14 +77,6 @@ class _AddServerScreenState extends ConsumerState<AddServerScreen> {
     }
   }
 
-  /// Navigates to the QR code scan screen and pops if a server was added.
-  Future<void> _scanQr() async {
-    final added = await context.push<bool>('/add-server/scan');
-    if (added == true && mounted) {
-      context.pop();
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     final controllerState = ref.watch(addServerControllerProvider);
@@ -118,7 +111,7 @@ class _AddServerScreenState extends ConsumerState<AddServerScreen> {
                   border: const OutlineInputBorder(),
                   suffixIcon: IconButton(
                     key: const ValueKey<String>('add_server_paste_button'),
-                    icon: const Icon(Icons.paste),
+                    icon: const Icon(BrickIcons.contentPaste),
                     tooltip: 'add_server.paste_from_clipboard'.tr(),
                     onPressed: isLoading ? null : _pasteFromClipboard,
                   ),
@@ -141,13 +134,6 @@ class _AddServerScreenState extends ConsumerState<AddServerScreen> {
                         child: CircularProgressIndicator(strokeWidth: 2),
                       )
                     : Text('add_server.save'.tr()),
-              ),
-              const SizedBox(height: 12),
-              OutlinedButton.icon(
-                key: const ValueKey<String>('add_server_scan_qr_button'),
-                icon: const Icon(Icons.qr_code_scanner),
-                label: Text('add_server.scan_qr'.tr()),
-                onPressed: isLoading ? null : _scanQr,
               ),
             ],
           ),
