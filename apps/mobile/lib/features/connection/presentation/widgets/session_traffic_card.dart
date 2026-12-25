@@ -60,11 +60,7 @@ class SessionTrafficCard extends ConsumerWidget {
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
             colors: [
-              Color.lerp(
-                colors.surface,
-                accent,
-                isDark ? 0.10 : 0.06,
-              )!,
+              Color.lerp(colors.surface, accent, isDark ? 0.10 : 0.06)!,
               colors.surfaceElevated,
             ],
           ),

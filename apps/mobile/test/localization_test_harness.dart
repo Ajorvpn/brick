@@ -401,8 +401,8 @@ typedef QrScannerBuilder = Widget Function(
 /// Test-local provider exposing the current [CameraPermissionService].
 final Provider<CameraPermissionService> cameraPermissionServiceProvider =
     Provider<CameraPermissionService>((ref) {
-  return const FakeCameraPermissionService();
-});
+      return const FakeCameraPermissionService();
+    });
 
 /// Test-local provider to override the camera scanner widget in tests.
 final Provider<QrScannerBuilder?> qrScannerBuilderProvider =

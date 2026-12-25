@@ -145,87 +145,97 @@ void main() {
       ];
       for (final candidate in bogons) {
         final result = parseUri(candidate);
-        expect(result.isErr, isTrue, reason: 'Must reject non-public $candidate');
+        expect(
+          result.isErr,
+          isTrue,
+          reason: 'Must reject non-public $candidate',
+        );
       }
     });
   });
 
-  group('SingBoxOutboundSerializer & readSingBoxOutboundJson for HttpOutbound', () {
-    test('serializes to exact sing-box v1.14.4 HTTP + TLS schema', () {
-      const insecureIp = HttpOutbound(
-        server: '198.51.100.14',
-        serverPort: 443,
-        allowInsecure: true,
-      );
-      final out1 = buildSingBoxOutbound(insecureIp, tag: 'proxy-0');
-      expect(out1, <String, dynamic>{
-        'type': 'http',
-        'tag': 'proxy-0',
-        'server': '198.51.100.14',
-        'server_port': 443,
-        'connect_timeout': '4s',
-        'tls': <String, dynamic>{
-          'enabled': true,
-          'server_name': '198.51.100.14',
-          'insecure': true,
-        },
+  group(
+    'SingBoxOutboundSerializer & readSingBoxOutboundJson for HttpOutbound',
+    () {
+      test('serializes to exact sing-box v1.14.4 HTTP + TLS schema', () {
+        const insecureIp = HttpOutbound(
+          server: '198.51.100.14',
+          serverPort: 443,
+          allowInsecure: true,
+        );
+        final out1 = buildSingBoxOutbound(insecureIp, tag: 'proxy-0');
+        expect(out1, <String, dynamic>{
+          'type': 'http',
+          'tag': 'proxy-0',
+          'server': '198.51.100.14',
+          'server_port': 443,
+          'connect_timeout': '4s',
+          'tls': <String, dynamic>{
+            'enabled': true,
+            'server_name': '198.51.100.14',
+            'insecure': true,
+          },
+        });
+        expect(out1.containsKey('username'), isFalse);
+        expect(out1.containsKey('password'), isFalse);
+        expect(out1.containsKey('path'), isFalse);
+
+        const authDomain = HttpOutbound(
+          server: '203.0.113.5',
+          serverPort: 8443,
+          allowInsecure: false,
+          serverName: 'edge.example.com',
+          username: 'alice',
+          password: 'secret-password',
+          path: '/proxy',
+        );
+        final out2 = buildSingBoxOutbound(authDomain, tag: 'proxy-1');
+        expect(out2['username'], 'alice');
+        expect(out2['password'], 'secret-password');
+        expect(out2['path'], '/proxy');
+        final tls2 = out2['tls'] as Map<String, dynamic>;
+        expect(tls2['enabled'], isTrue);
+        expect(tls2['server_name'], 'edge.example.com');
+        expect(tls2.containsKey('insecure'), isFalse);
       });
-      expect(out1.containsKey('username'), isFalse);
-      expect(out1.containsKey('password'), isFalse);
-      expect(out1.containsKey('path'), isFalse);
 
-      const authDomain = HttpOutbound(
-        server: '203.0.113.5',
-        serverPort: 8443,
-        allowInsecure: false,
-        serverName: 'edge.example.com',
-        username: 'alice',
-        password: 'secret-password',
-        path: '/proxy',
-      );
-      final out2 = buildSingBoxOutbound(authDomain, tag: 'proxy-1');
-      expect(out2['username'], 'alice');
-      expect(out2['password'], 'secret-password');
-      expect(out2['path'], '/proxy');
-      final tls2 = out2['tls'] as Map<String, dynamic>;
-      expect(tls2['enabled'], isTrue);
-      expect(tls2['server_name'], 'edge.example.com');
-      expect(tls2.containsKey('insecure'), isFalse);
-    });
+      test(
+        'readSingBoxOutboundJson round-trips TLS HTTP and rejects plaintext',
+        () {
+          const original = HttpOutbound(
+            server: '198.51.100.14',
+            serverPort: 443,
+            allowInsecure: true,
+            serverName: 'edge.example.com',
+            username: 'alice',
+            password: 'secret',
+            path: '/tunnel',
+          );
+          final normalized = Map<String, dynamic>.from(original.toJson())
+            ..['type'] = 'http';
+          final decoded = readSingBoxOutboundJson(normalized);
+          expect(decoded.isOk, isTrue);
+          expect(
+            (decoded as Ok<OutboundConfig, ConfigParseError>).value,
+            equals(original),
+          );
 
-    test('readSingBoxOutboundJson round-trips TLS HTTP and rejects plaintext', () {
-      const original = HttpOutbound(
-        server: '198.51.100.14',
-        serverPort: 443,
-        allowInsecure: true,
-        serverName: 'edge.example.com',
-        username: 'alice',
-        password: 'secret',
-        path: '/tunnel',
-      );
-      final normalized = Map<String, dynamic>.from(original.toJson())
-        ..['type'] = 'http';
-      final decoded = readSingBoxOutboundJson(normalized);
-      expect(decoded.isOk, isTrue);
-      expect(
-        (decoded as Ok<OutboundConfig, ConfigParseError>).value,
-        equals(original),
-      );
+          final singBoxJson = buildSingBoxOutbound(original);
+          final fromSingBox = readSingBoxOutboundJson(singBoxJson);
+          expect(fromSingBox.isOk, isTrue);
+          expect(
+            (fromSingBox as Ok<OutboundConfig, ConfigParseError>).value,
+            equals(original),
+          );
 
-      final singBoxJson = buildSingBoxOutbound(original);
-      final fromSingBox = readSingBoxOutboundJson(singBoxJson);
-      expect(fromSingBox.isOk, isTrue);
-      expect(
-        (fromSingBox as Ok<OutboundConfig, ConfigParseError>).value,
-        equals(original),
+          final plaintextJson = <String, dynamic>{
+            'type': 'http',
+            'server': '198.51.100.14',
+            'server_port': 8080,
+          };
+          expect(readSingBoxOutboundJson(plaintextJson).isErr, isTrue);
+        },
       );
-
-      final plaintextJson = <String, dynamic>{
-        'type': 'http',
-        'server': '198.51.100.14',
-        'server_port': 8080,
-      };
-      expect(readSingBoxOutboundJson(plaintextJson).isErr, isTrue);
-    });
-  });
+    },
+  );
 }

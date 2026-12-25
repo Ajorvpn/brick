@@ -556,35 +556,25 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
           Row(
             children: <Widget>[
               Expanded(
-                child: _langOption(
-                  'EN',
-                  activeLocale.languageCode == 'en',
-                  () {
-                    const newLocale = Locale('en');
-                    unawaited(
-                      ref.read(localeProvider.notifier).setLocale(newLocale),
-                    );
-                    unawaited(context.setLocale(newLocale));
-                    setState(() {});
-                  },
-                  colors,
-                ),
+                child: _langOption('EN', activeLocale.languageCode == 'en', () {
+                  const newLocale = Locale('en');
+                  unawaited(
+                    ref.read(localeProvider.notifier).setLocale(newLocale),
+                  );
+                  unawaited(context.setLocale(newLocale));
+                  setState(() {});
+                }, colors),
               ),
               const SizedBox(width: BrickSpacing.xs),
               Expanded(
-                child: _langOption(
-                  'FA',
-                  activeLocale.languageCode == 'fa',
-                  () {
-                    const newLocale = Locale('fa');
-                    unawaited(
-                      ref.read(localeProvider.notifier).setLocale(newLocale),
-                    );
-                    unawaited(context.setLocale(newLocale));
-                    setState(() {});
-                  },
-                  colors,
-                ),
+                child: _langOption('FA', activeLocale.languageCode == 'fa', () {
+                  const newLocale = Locale('fa');
+                  unawaited(
+                    ref.read(localeProvider.notifier).setLocale(newLocale),
+                  );
+                  unawaited(context.setLocale(newLocale));
+                  setState(() {});
+                }, colors),
               ),
             ],
           ),

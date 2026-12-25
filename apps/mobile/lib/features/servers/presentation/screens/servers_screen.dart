@@ -592,11 +592,7 @@ class _ServersScreenState extends ConsumerState<ServersScreen> {
             _buildSearchField(context),
             if (allValidServers.isNotEmpty && !isSearching) ...[
               const SizedBox(height: BrickSpacing.sm),
-              _buildActiveSpotlight(
-                context,
-                locationTarget,
-                isConnected,
-              ),
+              _buildActiveSpotlight(context, locationTarget, isConnected),
             ],
             if (userSubscriptions.isNotEmpty) ...[
               const SizedBox(height: BrickSpacing.sm),

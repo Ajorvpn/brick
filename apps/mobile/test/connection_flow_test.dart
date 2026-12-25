@@ -592,12 +592,16 @@ void main() {
       );
       await tester.pump(const Duration(milliseconds: 300));
 
-      final upTotal = tester.widgetList<Text>(
-        find.byKey(const ValueKey<String>('session_traffic_up_total')),
-      ).first;
-      final downTotal = tester.widgetList<Text>(
-        find.byKey(const ValueKey<String>('session_traffic_down_total')),
-      ).first;
+      final upTotal = tester
+          .widgetList<Text>(
+            find.byKey(const ValueKey<String>('session_traffic_up_total')),
+          )
+          .first;
+      final downTotal = tester
+          .widgetList<Text>(
+            find.byKey(const ValueKey<String>('session_traffic_down_total')),
+          )
+          .first;
       expect(upTotal.data, '2.0 KiB');
       expect(downTotal.data, '1.0 MiB');
     });

@@ -230,20 +230,14 @@ void main() {
           container.read(autoReconnectProvider.notifier).isUserSessionActive,
           isFalse,
         );
-        expect(
-          container.read(connectionStateProvider).value,
-          isA<Error>(),
-        );
+        expect(container.read(connectionStateProvider).value, isA<Error>());
 
         // Past the first backoff window and beyond: no retry is dispatched,
         // the red Error state stays visible for the user.
         await tester.pump(const Duration(seconds: 3));
         expect(engine.startCalls.length, equals(1));
         expect(engine.prepareCalls, equals(1));
-        expect(
-          container.read(connectionStateProvider).value,
-          isA<Error>(),
-        );
+        expect(container.read(connectionStateProvider).value, isA<Error>());
         expect(
           container.read(autoReconnectProvider),
           equals(const AutoReconnectIdle()),

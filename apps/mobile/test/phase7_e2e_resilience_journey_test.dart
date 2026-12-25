@@ -197,7 +197,7 @@ void main() {
       engine.emitStats(
         TrafficStats(txBytes: 1024, rxBytes: 2048, timestamp: DateTime.now()),
       );
-            await tester.pump(const Duration(milliseconds: 100));
+      await tester.pump(const Duration(milliseconds: 100));
       // The 2 s green-hold hand-off to the Traffic card glides for 320 ms.
       await tester.pump(const Duration(milliseconds: 400));
       expect(

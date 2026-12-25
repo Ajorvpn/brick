@@ -664,9 +664,11 @@ void main() {
         // stay LTR islands even under an ambient RTL paragraph.
         expect(
           Directionality.of(
-            tester.elementList(
-              find.byKey(const ValueKey<String>('session_traffic_timer')),
-            ).first,
+            tester
+                .elementList(
+                  find.byKey(const ValueKey<String>('session_traffic_timer')),
+                )
+                .first,
           ),
           TextDirection.ltr,
         );
@@ -674,11 +676,13 @@ void main() {
         // The caption itself stays in the ambient RTL paragraph direction.
         expect(
           Directionality.of(
-            tester.elementList(
-              find.byKey(
-                const ValueKey<String>('session_traffic_session_label'),
-              ),
-            ).first,
+            tester
+                .elementList(
+                  find.byKey(
+                    const ValueKey<String>('session_traffic_session_label'),
+                  ),
+                )
+                .first,
           ),
           TextDirection.rtl,
         );

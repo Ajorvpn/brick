@@ -88,7 +88,10 @@ void main() {
 
     test('HttpOutbound keeps extraParams null', () {
       expect(
-        const HttpOutbound(server: '198.51.100.14', serverPort: 443).extraParams,
+        const HttpOutbound(
+          server: '198.51.100.14',
+          serverPort: 443,
+        ).extraParams,
         isNull,
       );
     });

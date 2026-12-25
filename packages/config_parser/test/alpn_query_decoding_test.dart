@@ -23,18 +23,18 @@ void main() {
       expect(_vless('alpn=h2%2Chttp%2F1.1').tls?.alpn, ['h2', 'http/1.1']);
     });
 
-    test('double-encoded alpn=http%252F1.1 is decoded, not passed verbatim', () {
-      // The proven live defect: `Uri.queryParameters` decodes one layer only,
-      // so sing-box received the literal `["http%2F1.1"]` and the TLS
-      // handshake could not negotiate ALPN on that node.
-      expect(_vless('alpn=http%252F1.1').tls?.alpn, ['http/1.1']);
-    });
+    test(
+      'double-encoded alpn=http%252F1.1 is decoded, not passed verbatim',
+      () {
+        // The proven live defect: `Uri.queryParameters` decodes one layer only,
+        // so sing-box received the literal `["http%2F1.1"]` and the TLS
+        // handshake could not negotiate ALPN on that node.
+        expect(_vless('alpn=http%252F1.1').tls?.alpn, ['http/1.1']);
+      },
+    );
 
     test('double-encoded list alpn=h2%252Chttp%252F1.1 yields both tokens', () {
-      expect(
-        _vless('alpn=h2%252Chttp%252F1.1').tls?.alpn,
-        ['h2', 'http/1.1'],
-      );
+      expect(_vless('alpn=h2%252Chttp%252F1.1').tls?.alpn, ['h2', 'http/1.1']);
     });
 
     test('malformed alpn=%ZZ never throws and yields no usable token', () {

@@ -808,8 +808,8 @@ void main() {
         final res1 = await engine.start(insecureIp);
         expect(res1, const VpnCommandAccepted());
         expect(engine.lastUrlTestCandidateIds, isEmpty);
-        final out1 = fakeHostApi.lastStartPayload!['outbound']
-            as Map<String, dynamic>;
+        final out1 =
+            fakeHostApi.lastStartPayload!['outbound'] as Map<String, dynamic>;
         expect(out1, <String, dynamic>{
           'type': 'http',
           'server': '198.51.100.14',
@@ -840,8 +840,8 @@ void main() {
 
         final res2 = await engine.start(authVerified);
         expect(res2, const VpnCommandAccepted());
-        final out2 = fakeHostApi.lastStartPayload!['outbound']
-            as Map<String, dynamic>;
+        final out2 =
+            fakeHostApi.lastStartPayload!['outbound'] as Map<String, dynamic>;
         expect(out2['type'], 'http');
         expect(out2['username'], 'proxyuser');
         expect(out2['password'], 'proxypassword');
@@ -887,8 +887,7 @@ void main() {
         );
 
         final payload = fakeHostApi.lastStartPayload!;
-        final candidates =
-            payload['candidates'] as List<Map<String, Object?>>;
+        final candidates = payload['candidates'] as List<Map<String, Object?>>;
         expect(candidates, hasLength(3));
         expect(candidates[0]['type'], 'http');
         expect(candidates[0]['server'], '198.51.100.14');
