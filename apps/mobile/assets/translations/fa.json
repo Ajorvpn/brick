@@ -95,7 +95,10 @@
     "smart_auto_connected_country": "متصل از طریق {country}",
     "choose_server_subtitle": "برای شروع یک تونل امن، مکانی را از زبانهٔ سرورها انتخاب کنید.",
     "browse_servers": "مرور سرورها",
-    "orb_status_kill_switch": "ترافیک مسدود شد"
+    "orb_status_kill_switch": "ترافیک مسدود شد",
+    "heading_line1": "اتصال به",
+    "heading_line2": "شبکه",
+    "time_label": "زمان"
   },
   "settings": {
     "title": "تنظیمات",

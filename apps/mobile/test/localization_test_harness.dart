@@ -570,6 +570,7 @@ Map<String, dynamic> testEnglishTranslations() => const {
     'get_started': 'Get Started',
     'step_indicator': 'Step {current} of {total}',
     'step1_title': 'Private by Design',
+    'open_source_privacy': 'Open-source privacy',
     'step1_body':
         'Brick VPN is open-source, free of ads and trackers, and keeps your '
         'server profiles encrypted locally on your phone.',
@@ -667,6 +668,9 @@ Map<String, dynamic> testEnglishTranslations() => const {
   'home': {
     'title': 'Brick VPN',
     'label': 'Home',
+    'heading_line1': 'Connect to',
+    'heading_line2': 'Network',
+    'time_label': 'Time',
     'go_to_settings': 'Go to Settings',
     'active_server': 'Active Server',
     'active_server_prefix': 'Active: {name}',

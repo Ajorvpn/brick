@@ -95,7 +95,10 @@
     "smart_auto_connected_country": "Connected via {country}",
     "choose_server_subtitle": "Pick a location from the Servers tab to start a secure tunnel.",
     "browse_servers": "Browse Servers",
-    "orb_status_kill_switch": "Traffic Blocked"
+    "orb_status_kill_switch": "Traffic Blocked",
+    "heading_line1": "Connect to",
+    "heading_line2": "Network",
+    "time_label": "Time"
   },
   "settings": {
     "title": "Settings",
