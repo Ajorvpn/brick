@@ -13,20 +13,57 @@ if (keyPropertiesFile.exists()) {
     FileInputStream(keyPropertiesFile).use { keyProperties.load(it) }
 }
 
-val releaseStoreFile = System.getenv("BRICK_KEYSTORE_PATH")
-    ?: keyProperties.getProperty("storeFile")
-val releaseStorePassword = System.getenv("BRICK_KEYSTORE_PASSWORD")
-    ?: keyProperties.getProperty("storePassword")
-val releaseKeyAlias = System.getenv("BRICK_KEY_ALIAS")
-    ?: keyProperties.getProperty("keyAlias")
-val releaseKeyPassword = System.getenv("BRICK_KEY_PASSWORD")
-    ?: keyProperties.getProperty("keyPassword")
+val keyPropertiesStoreFile = keyProperties.getProperty("storeFile")
+val keyPropertiesStorePassword = keyProperties.getProperty("storePassword")
+val keyPropertiesKeyAlias = keyProperties.getProperty("keyAlias")
+val keyPropertiesKeyPassword = keyProperties.getProperty("keyPassword")
+val keyPropertiesSigningValid = keyPropertiesFile.exists() &&
+    !keyPropertiesStoreFile.isNullOrBlank() &&
+    !keyPropertiesStorePassword.isNullOrBlank() &&
+    !keyPropertiesKeyAlias.isNullOrBlank() &&
+    !keyPropertiesKeyPassword.isNullOrBlank() &&
+    file(keyPropertiesStoreFile).exists() &&
+    file(keyPropertiesStoreFile).length() > 0L
 
-val hasReleaseSigning = !releaseStoreFile.isNullOrBlank() &&
-    !releaseStorePassword.isNullOrBlank() &&
-    !releaseKeyAlias.isNullOrBlank() &&
-    !releaseKeyPassword.isNullOrBlank() &&
-    file(releaseStoreFile).exists() && file(releaseStoreFile).length() > 0L
+// CI (P10-T1) injects the same values as environment variables instead of
+// writing key.properties inside the checkout. Only accept them on GitHub
+// Actions so a local release build always requires key.properties.
+val ciStoreFile = System.getenv("BRICK_KEYSTORE_PATH")
+val ciStorePassword = System.getenv("BRICK_KEYSTORE_PASSWORD")
+val ciKeyAlias = System.getenv("BRICK_KEY_ALIAS")
+val ciKeyPassword = System.getenv("BRICK_KEY_PASSWORD")
+val ciSigningValid = System.getenv("GITHUB_ACTIONS") == "true" &&
+    !ciStoreFile.isNullOrBlank() &&
+    !ciStorePassword.isNullOrBlank() &&
+    !ciKeyAlias.isNullOrBlank() &&
+    !ciKeyPassword.isNullOrBlank() &&
+    file(ciStoreFile).exists() && file(ciStoreFile).length() > 0L
+
+val useKeyPropertiesSigning = keyPropertiesSigningValid
+val hasReleaseSigning = useKeyPropertiesSigning || ciSigningValid
+val releaseStoreFile = if (useKeyPropertiesSigning) keyPropertiesStoreFile else ciStoreFile
+val releaseStorePassword =
+    if (useKeyPropertiesSigning) keyPropertiesStorePassword else ciStorePassword
+val releaseKeyAlias = if (useKeyPropertiesSigning) keyPropertiesKeyAlias else ciKeyAlias
+val releaseKeyPassword =
+    if (useKeyPropertiesSigning) keyPropertiesKeyPassword else ciKeyPassword
+
+val releaseRequested = project.gradle.startParameter.taskNames.any { task ->
+    val name = task.substringAfterLast(':')
+    name.contains("release", ignoreCase = true) ||
+        name == "assemble" ||
+        name == "bundle" ||
+        name == "build"
+}
+
+if (releaseRequested && !hasReleaseSigning) {
+    throw GradleException(
+        "Release signing is not configured. Create apps/mobile/android/key.properties " +
+            "with storeFile, storePassword, keyAlias and keyPassword, and make sure " +
+            "the keystore file exists. Debug builds do not require it. " +
+            "Release builds never fall back to the debug signing key."
+    )
+}
 
 android {
     namespace = "dev.brickvpn.mobile"
@@ -75,10 +112,8 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro",
             )
-            signingConfig = if (hasReleaseSigning) {
-                signingConfigs.getByName("release")
-            } else {
-                signingConfigs.getByName("debug")
+            if (hasReleaseSigning) {
+                signingConfig = signingConfigs.getByName("release")
             }
         }
     }
