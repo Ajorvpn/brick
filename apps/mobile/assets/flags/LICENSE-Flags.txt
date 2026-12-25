@@ -1,0 +1,6 @@
+Flag artwork in this directory is sourced from flagcdn.com (w640 PNG set).
+The flag designs are public-domain works originally contributed to Wikimedia
+Commons; the PNG renditions are provided free of charge by FlagCDN
+(https://flagcdn.com/). Files are named by lowercase ISO 3166-1 alpha-2
+country code and are bundled offline; the app never fetches flag images at
+runtime.
