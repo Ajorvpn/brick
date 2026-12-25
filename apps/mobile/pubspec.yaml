@@ -53,9 +53,7 @@ dependencies:
   flutter_riverpod: ^3.4.3
   go_router: ^18.0.1
   logger: ^2.8.0
-  mobile_scanner: ^7.4.3
   path_provider: ^2.1.2
-  permission_handler: ^13.0.2
   riverpod_annotation: ^4.0.7
   # TODO(Ajorvpn): SECURITY.md Section 3 classifies server configuration as
   # High-sensitivity data that must live in platform-native secure storage
@@ -92,6 +90,8 @@ flutter:
   # are forbidden (see CODING_STANDARDS.md).
   assets:
     - assets/translations/
+    - assets/icons/
+    - assets/flags/
 
   # Bundled SIL OFL-1.1 font families (P11-T5). These assets are the ONLY
   # source of `Inter` and `JetBrains Mono` glyphs: nothing is fetched from the
@@ -109,9 +109,18 @@ flutter:
   # the `tnum`/`zero`/`lnum` OpenType features retained so
   # `FontFeature.tabularFigures()` keeps working.
   fonts:
+    - family: Vazirmatn
+      fonts:
+        - asset: assets/fonts/VazirmatnVariable.ttf
     - family: Inter
       fonts:
         - asset: assets/fonts/InterVariable.ttf
+    - family: Material Symbols Rounded
+      fonts:
+        - asset: assets/fonts/MaterialSymbolsRounded.ttf
+    - family: Material Symbols Rounded Filled
+      fonts:
+        - asset: assets/fonts/MaterialSymbolsRounded-Filled.ttf
     - family: JetBrains Mono
       fonts:
         - asset: assets/fonts/JetBrainsMono-Regular.ttf
