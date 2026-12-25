@@ -162,8 +162,6 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                       ),
                       child: Row(
                         children: [
-                          const BrickEmblemPlaceholder(size: 26),
-                          const SizedBox(width: BrickSpacing.xs),
                           Expanded(
                             child: Text(
                               'app_title'.tr(),
@@ -353,6 +351,13 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
               ),
             ),
             const SizedBox(height: BrickSpacing.lg),
+            if (index == 0)
+              Text(
+                'onboarding.open_source_privacy'.tr(),
+                textAlign: TextAlign.center,
+                style: BrickTypography.monoLog(color: colors.textMuted),
+              ),
+            if (index == 0) const SizedBox(height: BrickSpacing.xs),
             Text(
               'onboarding.step_indicator'.tr(
                 namedArgs: <String, String>{
@@ -364,16 +369,78 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
               style: BrickTypography.monoLog(color: colors.textMuted),
             ),
             const SizedBox(height: BrickSpacing.xs),
-            Text(
-              step.titleKey.tr(),
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                fontSize: BrickTypography.sizeDisplay,
-                fontWeight: FontWeight.w700,
-                height: 1.15,
-                color: colors.textPrimary,
+            if (index == 0)
+              Center(
+                child: RichText(
+                  textAlign: TextAlign.center,
+                  text: TextSpan(
+                    style: TextStyle(
+                      fontSize: BrickTypography.sizeDisplay,
+                      fontWeight: FontWeight.w700,
+                      height: 1.15,
+                      color: colors.textPrimary,
+                    ),
+                    children: (context.locale.languageCode == 'fa')
+                        ? <InlineSpan>[
+                            const TextSpan(text: 'حریم خصوصی\n'),
+                            TextSpan(
+                              text: 'brick',
+                              style: TextStyle(
+                                fontSize: BrickTypography.sizeDisplay,
+                                fontWeight: FontWeight.w700,
+                                height: 1.15,
+                                color: colors.brandBrick,
+                              ),
+                            ),
+                            const TextSpan(text: ' به '),
+                            TextSpan(
+                              text: 'brick',
+                              style: TextStyle(
+                                fontSize: BrickTypography.sizeDisplay,
+                                fontWeight: FontWeight.w700,
+                                height: 1.15,
+                                color: colors.brandBrick,
+                              ),
+                            ),
+                            const TextSpan(text: ' ساخته شده.'),
+                          ]
+                        : <InlineSpan>[
+                            const TextSpan(text: 'Privacy built\n'),
+                            TextSpan(
+                              text: 'brick',
+                              style: TextStyle(
+                                fontSize: BrickTypography.sizeDisplay,
+                                fontWeight: FontWeight.w700,
+                                height: 1.15,
+                                color: colors.brandBrick,
+                              ),
+                            ),
+                            const TextSpan(text: ' by '),
+                            TextSpan(
+                              text: 'brick',
+                              style: TextStyle(
+                                fontSize: BrickTypography.sizeDisplay,
+                                fontWeight: FontWeight.w700,
+                                height: 1.15,
+                                color: colors.brandBrick,
+                              ),
+                            ),
+                            const TextSpan(text: '.'),
+                          ],
+                  ),
+                ),
+              )
+            else
+              Text(
+                step.titleKey.tr(),
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: BrickTypography.sizeDisplay,
+                  fontWeight: FontWeight.w700,
+                  height: 1.15,
+                  color: colors.textPrimary,
+                ),
               ),
-            ),
             const SizedBox(height: BrickSpacing.sm),
             Text(
               step.bodyKey.tr(),
@@ -395,6 +462,21 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                 ],
               ),
             ),
+            if (index == 0) ...[
+              const SizedBox(height: BrickSpacing.md),
+              Wrap(
+                alignment: WrapAlignment.center,
+                spacing: BrickSpacing.xs,
+                runSpacing: BrickSpacing.xs,
+                children: <Widget>[
+                  _badge('OPEN SOURCE', colors),
+                  _badge('PRIVACY', colors),
+                  _badge('FREE SERVERS', colors),
+                ],
+              ),
+              const SizedBox(height: BrickSpacing.md),
+              _languageCard(colors),
+            ],
           ],
         ),
       ),
@@ -419,6 +501,125 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
           ),
         ),
       ],
+    );
+  }
+
+  Widget _badge(String label, BrickSemanticColors colors) {
+    return Container(
+      padding: const EdgeInsets.symmetric(
+        horizontal: BrickSpacing.sm,
+        vertical: BrickSpacing.xxs,
+      ),
+      decoration: BoxDecoration(
+        color: colors.glassBorder,
+        borderRadius: BorderRadius.circular(BrickRadius.xs),
+        border: Border.all(color: colors.glassBorder),
+      ),
+      child: Text(
+        label,
+        style: BrickTypography.monoLog(color: colors.textSecondary),
+      ),
+    );
+  }
+
+  Widget _languageCard(BrickSemanticColors colors) {
+    final activeLocale = ref.read(localeProvider) ?? context.locale;
+    return BrickGlassCard(
+      elevated: true,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: <Widget>[
+              Flexible(
+                child: Text(
+                  'settings.language'.tr(),
+                  style: TextStyle(
+                    fontSize: BrickTypography.sizeBody,
+                    fontWeight: FontWeight.w500,
+                    color: colors.textPrimary,
+                  ),
+                ),
+              ),
+              const SizedBox(width: BrickSpacing.xs),
+              Flexible(
+                child: Text(
+                  'APPLIES INSTANTLY',
+                  textAlign: TextAlign.end,
+                  style: BrickTypography.monoLog(color: colors.textMuted),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: BrickSpacing.sm),
+          Row(
+            children: <Widget>[
+              Expanded(
+                child: _langOption(
+                  'EN',
+                  activeLocale.languageCode == 'en',
+                  () {
+                    const newLocale = Locale('en');
+                    unawaited(
+                      ref.read(localeProvider.notifier).setLocale(newLocale),
+                    );
+                    unawaited(context.setLocale(newLocale));
+                    setState(() {});
+                  },
+                  colors,
+                ),
+              ),
+              const SizedBox(width: BrickSpacing.xs),
+              Expanded(
+                child: _langOption(
+                  'FA',
+                  activeLocale.languageCode == 'fa',
+                  () {
+                    const newLocale = Locale('fa');
+                    unawaited(
+                      ref.read(localeProvider.notifier).setLocale(newLocale),
+                    );
+                    unawaited(context.setLocale(newLocale));
+                    setState(() {});
+                  },
+                  colors,
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _langOption(
+    String label,
+    bool active,
+    VoidCallback onTap,
+    BrickSemanticColors colors,
+  ) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        height: BrickSpacing.minTouchTarget,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: active ? colors.brandBrick.withValues(alpha: 0.13) : null,
+          borderRadius: BorderRadius.circular(BrickRadius.md),
+          border: Border.all(
+            color: active ? colors.brandBrick : colors.glassBorder,
+          ),
+        ),
+        child: Text(
+          label,
+          style: TextStyle(
+            fontSize: BrickTypography.sizeBody,
+            fontWeight: FontWeight.w500,
+            color: active ? colors.brandBrick : colors.textSecondary,
+          ),
+        ),
+      ),
     );
   }
 }
