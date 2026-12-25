@@ -664,6 +664,11 @@ Map<String, dynamic> testEnglishTranslations() => const {
     'sync_cached_notice': 'Showing servers saved on this device.',
     'temporarily_unavailable_network':
         'Temporarily unavailable on this network',
+    'route_radar_title': 'Route Radar',
+    'route_radar_faster': 'Faster',
+    'route_radar_selected': 'Selected',
+    'route_radar_tested_count': 'Testing {done} of {total}',
+    'top_routes_title': 'Top Routes',
   },
   'home': {
     'title': 'Brick VPN',
@@ -671,6 +676,8 @@ Map<String, dynamic> testEnglishTranslations() => const {
     'heading_line1': 'Connect to',
     'heading_line2': 'Network',
     'time_label': 'Time',
+    'chip_connect': 'Connect',
+    'location_label': 'Location',
     'go_to_settings': 'Go to Settings',
     'active_server': 'Active Server',
     'active_server_prefix': 'Active: {name}',
@@ -710,6 +717,7 @@ Map<String, dynamic> testEnglishTranslations() => const {
     'battery_optimization_unrestricted':
         'Unrestricted (recommended for stable VPN)',
     'no_logs': 'No log entries yet',
+    'battery_optimization_status_checking': 'Checking...',
     'section_connection': 'Connection & Resilience',
     'section_appearance': 'Appearance & Language',
     'section_diagnostics_about': 'Diagnostics & About',
@@ -799,6 +807,18 @@ Map<String, dynamic> testEnglishTranslations() => const {
         'Internet traffic outside the VPN is blocked to prevent leaks '
         'while the tunnel is disconnected.',
     'kill_switch_unblock': 'Disconnect & Unblock',
+    'traffic_title': 'Traffic',
+    'traffic_badge_idle': 'IDLE',
+    'traffic_badge_live': 'LIVE',
+    'traffic_badge_error': 'ERROR',
+    'traffic_session_label': 'SESSION',
+    'traffic_download': 'Download',
+    'traffic_upload': 'Upload',
+    'traffic_total_label': 'total',
+  },
+  'launch': {
+    'message': 'Loading...',
+    'tagline': 'PRIVACY BUILT BRICK BY BRICK',
   },
   'error': {
     'generic': 'An unexpected error occurred',

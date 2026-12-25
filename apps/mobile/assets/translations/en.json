@@ -77,7 +77,12 @@
     "sync_success": "Server directory updated — {count} servers",
     "sync_failed_offline": "Couldn't reach the server directory. Check your connection and try again.",
     "sync_cached_notice": "Showing servers saved on this device.",
-    "temporarily_unavailable_network": "Temporarily unavailable on this network"
+    "temporarily_unavailable_network": "Temporarily unavailable on this network",
+    "route_radar_title": "Route Radar",
+    "route_radar_faster": "Faster",
+    "route_radar_selected": "Selected",
+    "route_radar_tested_count": "Testing {done} of {total}",
+    "top_routes_title": "Top Routes"
   },
   "home": {
     "title": "Brick VPN",
@@ -98,7 +103,9 @@
     "orb_status_kill_switch": "Traffic Blocked",
     "heading_line1": "Connect to",
     "heading_line2": "Network",
-    "time_label": "Time"
+    "time_label": "Time",
+    "chip_connect": "Connect",
+    "location_label": "Location"
   },
   "settings": {
     "title": "Settings",
@@ -133,7 +140,8 @@
     "open_source_license": "Open-Source License",
     "open_source_license_subtitle": "GNU GPL v3.0 or later — view attributions",
     "view_licenses": "View Open-Source Notices",
-    "close": "Close"
+    "close": "Close",
+    "battery_optimization_status_checking": "Checking..."
   },
   "logs": {
     "title": "Logs",
@@ -186,7 +194,15 @@
     "session_status": "Tunnel: {status}",
     "kill_switch_blocking_title": "Kill Switch Active — Traffic Blocked",
     "kill_switch_blocking_body": "Internet traffic outside the VPN is blocked to prevent leaks while the tunnel is disconnected.",
-    "kill_switch_unblock": "Disconnect & Unblock"
+    "kill_switch_unblock": "Disconnect & Unblock",
+    "traffic_title": "Traffic",
+    "traffic_badge_idle": "IDLE",
+    "traffic_badge_live": "LIVE",
+    "traffic_badge_error": "ERROR",
+    "traffic_session_label": "SESSION",
+    "traffic_download": "Download",
+    "traffic_upload": "Upload",
+    "traffic_total_label": "total"
   },
   "error": {
     "generic": "An unexpected error occurred",
@@ -231,5 +247,9 @@
     "invalid_url": "Please enter a valid HTTPS subscription URL",
     "paste_from_clipboard": "Paste from clipboard",
     "storage_error": "Failed to save subscription to local storage"
+  },
+  "launch": {
+    "message": "Loading...",
+    "tagline": "PRIVACY BUILT BRICK BY BRICK"
   }
 }
