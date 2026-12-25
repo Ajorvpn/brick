@@ -69,8 +69,8 @@ class _AppShellState extends ConsumerState<AppShell> {
   }
 }
 
-/// Iconic floating bottom dock crafted from translucent obsidian glass,
-/// specular edge highlights, and an animated selection capsule.
+/// Floating pill dock in the preview theme: a Home tab, a Servers tab and a
+/// round Settings action on one rounded track.
 class _ObsidianGlassDock extends StatelessWidget {
   const _ObsidianGlassDock({required this.navigationShell});
 
@@ -80,102 +80,100 @@ class _ObsidianGlassDock extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.brickColors;
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final radius = BorderRadius.circular(BrickRadius.dockPill);
+    final currentIndex = navigationShell.currentIndex;
 
-    // No opaque `colors.background` wrapper: the dock floats over the body.
+    // A soft bottom scrim fades page content behind the floating dock so
+    // nothing peeks through the gap under the pill.
     return SafeArea(
       top: false,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(
-          BrickSpacing.md,
-          BrickSpacing.xs,
-          BrickSpacing.md,
-          BrickSpacing.sm,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            stops: const [0, 0.35],
+            colors: [colors.background.withValues(alpha: 0), colors.background],
+          ),
         ),
-        child: Center(
-          heightFactor: 1,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(
-              maxWidth: BrickSpacing.maxReadableWidth,
-            ),
-            child: DecoratedBox(
-              key: const ValueKey<String>('brick_bottom_dock'),
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(BrickRadius.sheet),
-                border: Border.all(color: colors.glassBorder),
-                boxShadow: [
-                  BoxShadow(
-                    color: colors.tintedShadow,
-                    blurRadius: 24,
-                    offset: const Offset(0, 8),
-                  ),
-                ],
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
+          child: Center(
+            heightFactor: 1,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(
+                maxWidth: BrickSpacing.maxReadableWidth,
               ),
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(BrickRadius.sheet),
-                child: BackdropFilter(
-                  filter: ImageFilter.blur(sigmaX: 20, sigmaY: 20),
-                  child: DecoratedBox(
-                    key: const ValueKey<String>('brick_dock_surface_layer'),
-                    decoration: BoxDecoration(
-                      color: colors.surface.withValues(
-                        alpha: isDark ? 0.86 : 0.94,
-                      ),
+              child: DecoratedBox(
+                key: const ValueKey<String>('brick_bottom_dock'),
+                decoration: BoxDecoration(
+                  borderRadius: radius,
+                  border: Border.all(color: colors.glassBorder),
+                  boxShadow: [
+                    BoxShadow(
+                      color: colors.tintedShadow,
+                      blurRadius: 24,
+                      offset: const Offset(0, 8),
                     ),
+                  ],
+                ),
+                child: ClipRRect(
+                  borderRadius: radius,
+                  child: BackdropFilter(
+                    filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
                     child: DecoratedBox(
-                      key: const ValueKey<String>('brick_dock_sheen_layer'),
-                      decoration: BoxDecoration(
-                        gradient: LinearGradient(
-                          begin: Alignment.topCenter,
-                          end: Alignment.bottomCenter,
-                          stops: const [0.0, 0.35],
-                          colors: [
-                            if (isDark)
-                              const Color(0x14FFFFFF)
-                            else
-                              const Color(0x66FFFFFF),
-                            Colors.transparent,
-                          ],
+                      key: const ValueKey<String>('brick_dock_surface_layer'),
+                      decoration: BoxDecoration(color: colors.dock),
+                      child: DecoratedBox(
+                        key: const ValueKey<String>('brick_dock_sheen_layer'),
+                        decoration: BoxDecoration(
+                          gradient: LinearGradient(
+                            begin: Alignment.topCenter,
+                            end: Alignment.bottomCenter,
+                            stops: const [0.0, 0.4],
+                            colors: [
+                              if (isDark)
+                                const Color(0x0AFFFFFF)
+                              else
+                                const Color(0x66FFFFFF),
+                              Colors.transparent,
+                            ],
+                          ),
                         ),
-                      ),
-                      child: Padding(
-                        padding: const EdgeInsets.all(6),
-                        child: Row(
-                          children: [
-                            Expanded(
-                              child: _DockDestinationItem(
-                                key: const ValueKey<String>('nav_tab_home'),
-                                index: 0,
-                                selectedIndex: navigationShell.currentIndex,
-                                label: 'navigation.home'.tr(),
-                                icon: Icons.shield_outlined,
-                                selectedIcon: Icons.shield_rounded,
-                                onTap: () => _onTabTapped(0),
-                                iconBadge: const _HomeBeaconIcon(),
+                        child: Padding(
+                          padding: const EdgeInsets.all(8),
+                          child: Row(
+                            children: [
+                              Expanded(
+                                child: _DockTabItem(
+                                  key: const ValueKey<String>('nav_tab_home'),
+                                  label: 'navigation.home'.tr(),
+                                  glyph: BrickGlyphs.house,
+                                  selected: currentIndex == 0,
+                                  badge: const _HomeBeaconIcon(),
+                                  onTap: () => _onTabTapped(0),
+                                ),
                               ),
-                            ),
-                            Expanded(
-                              child: _DockDestinationItem(
-                                key: const ValueKey<String>('nav_tab_servers'),
-                                index: 1,
-                                selectedIndex: navigationShell.currentIndex,
-                                label: 'navigation.servers'.tr(),
-                                icon: Icons.public_outlined,
-                                selectedIcon: Icons.public_rounded,
-                                onTap: () => _onTabTapped(1),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: _DockTabItem(
+                                  key: const ValueKey<String>(
+                                    'nav_tab_servers',
+                                  ),
+                                  label: 'navigation.servers'.tr(),
+                                  selected: currentIndex == 1,
+                                  onTap: () => _onTabTapped(1),
+                                ),
                               ),
-                            ),
-                            Expanded(
-                              child: _DockDestinationItem(
+                              const SizedBox(width: 8),
+                              _DockSettingsButton(
                                 key: const ValueKey<String>('nav_tab_settings'),
-                                index: 2,
-                                selectedIndex: navigationShell.currentIndex,
                                 label: 'navigation.settings'.tr(),
-                                icon: Icons.tune_outlined,
-                                selectedIcon: Icons.tune_rounded,
+                                selected: currentIndex == 2,
                                 onTap: () => _onTabTapped(2),
                               ),
-                            ),
-                          ],
+                            ],
+                          ),
                         ),
                       ),
                     ),
@@ -202,106 +200,130 @@ class _ObsidianGlassDock extends StatelessWidget {
   }
 }
 
-/// An individual destination item within the floating obsidian dock.
-class _DockDestinationItem extends StatelessWidget {
-  const _DockDestinationItem({
+/// A pill tab inside the dock. Selected tabs use the bright capsule and ink.
+class _DockTabItem extends StatelessWidget {
+  const _DockTabItem({
     super.key,
-    required this.index,
-    required this.selectedIndex,
     required this.label,
-    required this.icon,
-    required this.selectedIcon,
+    required this.selected,
     required this.onTap,
-    this.iconBadge,
+    this.glyph,
+    this.badge,
   });
 
-  final int index;
-  final int selectedIndex;
   final String label;
-  final IconData icon;
-  final IconData selectedIcon;
+  final bool selected;
   final VoidCallback onTap;
-  final Widget? iconBadge;
+  final String? glyph;
+  final Widget? badge;
 
   @override
   Widget build(BuildContext context) {
-    final isSelected = index == selectedIndex;
     final colors = context.brickColors;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
     final reduceMotion = MediaQuery.disableAnimationsOf(context);
-    final capsuleDuration = reduceMotion ? Duration.zero : BrickMotion.standard;
-
-    final itemColor = isSelected ? colors.brandBrick : colors.textMuted;
-    final capsuleRadius = BorderRadius.circular(BrickRadius.cardLarge - 2);
+    final radius = BorderRadius.circular(BrickRadius.dockAction);
+    final foreground = selected ? colors.dockActiveInk : colors.textMuted;
+    final background = selected ? colors.dockActive : colors.dockTrack;
 
     return Semantics(
-      selected: isSelected,
+      selected: selected,
       button: true,
       label: label,
       child: AnimatedContainer(
-        duration: capsuleDuration,
+        duration: reduceMotion ? Duration.zero : BrickMotion.standard,
         curve: BrickMotion.curveStandard,
-        decoration: BoxDecoration(
-          color: isSelected ? colors.brandBrickSoft : Colors.transparent,
-          borderRadius: capsuleRadius,
-          border: Border.all(
-            color: isSelected
-                ? colors.brandBrick.withValues(alpha: isDark ? 0.30 : 0.24)
-                : Colors.transparent,
-          ),
-        ),
+        decoration: BoxDecoration(color: background, borderRadius: radius),
         child: Material(
           type: MaterialType.transparency,
           child: InkWell(
             onTap: onTap,
-            borderRadius: capsuleRadius,
-            splashColor: colors.brandBrick.withValues(alpha: 0.14),
-            highlightColor: colors.brandBrick.withValues(alpha: 0.06),
+            borderRadius: radius,
+            splashColor: foreground.withValues(alpha: 0.12),
+            highlightColor: foreground.withValues(alpha: 0.06),
             child: ConstrainedBox(
               constraints: const BoxConstraints(minHeight: 52),
               child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
+                padding: const EdgeInsets.symmetric(horizontal: 10),
+                child: Row(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    Stack(
-                      clipBehavior: Clip.none,
-                      alignment: Alignment.center,
-                      children: [
-                        Icon(
-                          isSelected ? selectedIcon : icon,
-                          size: 22,
-                          color: itemColor,
-                        ),
-                        ?iconBadge,
-                      ],
-                    ),
-                    const SizedBox(height: 3),
-                    Text(
-                      label,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontFamily: BrickTypography.primaryFontFamily,
-                        fontSize: BrickTypography.sizeLabel,
-                        fontWeight: FontWeight.w500,
-                        color: itemColor,
+                    if (glyph != null) ...[
+                      Stack(
+                        clipBehavior: Clip.none,
+                        alignment: Alignment.center,
+                        children: [
+                          BrickIcon(glyph!, size: 20, color: foreground),
+                          ?badge,
+                        ],
                       ),
-                    ),
-                    AnimatedContainer(
-                      duration: capsuleDuration,
-                      curve: BrickMotion.curveStandard,
-                      margin: const EdgeInsets.only(top: 3),
-                      height: 2.5,
-                      width: isSelected ? 18.0 : 0.0,
-                      decoration: BoxDecoration(
-                        color: colors.brandBrick,
-                        borderRadius: BorderRadius.circular(BrickRadius.pill),
+                      const SizedBox(width: 8),
+                    ],
+                    Flexible(
+                      child: Text(
+                        label,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: BrickTypography.uiStyle(
+                          fontSize: BrickTypography.sizeBody,
+                          fontWeight: FontWeight.w500,
+                          color: foreground,
+                        ),
                       ),
                     ),
                   ],
                 ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Round Settings action at the end of the dock.
+class _DockSettingsButton extends StatelessWidget {
+  const _DockSettingsButton({
+    super.key,
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.brickColors;
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
+    final foreground = selected ? colors.dockActiveInk : colors.textMuted;
+    final background = selected ? colors.dockActive : colors.dockTrack;
+    final radius = BorderRadius.circular(BrickRadius.dockAction);
+
+    return Semantics(
+      selected: selected,
+      button: true,
+      label: label,
+      child: AnimatedContainer(
+        duration: reduceMotion ? Duration.zero : BrickMotion.standard,
+        curve: BrickMotion.curveStandard,
+        width: 52,
+        height: 52,
+        decoration: BoxDecoration(color: background, borderRadius: radius),
+        child: Material(
+          type: MaterialType.transparency,
+          child: InkWell(
+            onTap: onTap,
+            borderRadius: radius,
+            splashColor: foreground.withValues(alpha: 0.12),
+            highlightColor: foreground.withValues(alpha: 0.06),
+            child: Center(
+              child: BrickIcon(
+                BrickGlyphs.settings,
+                size: 20,
+                color: foreground,
               ),
             ),
           ),

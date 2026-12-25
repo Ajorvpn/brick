@@ -1,55 +1,41 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+import 'dart:async';
+
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mobile/core/bootstrap/app_bootstrap.dart';
+import 'package:mobile/core/presentation/widgets/launch_splash.dart';
 import 'package:mobile/core/providers/app_preferences_provider.dart';
 import 'package:mobile/core/router/app_router.dart';
 import 'package:mobile/features/connection/presentation/providers/connection_state_provider.dart';
 import 'package:ui_theme/ui_theme.dart';
 
 Future<void> main() async {
-  // Execute the explicit, ordered startup sequence:
-  // 1. Flutter Bindings -> 2. Localization -> 3. Preferences (fallback)
-  // -> 4. ProviderContainer -> 5. VPN Resync -> 6. Container Return.
-  final container = await AppBootstrap.init();
+  // Execute the explicit, ordered startup sequence behind the glass splash.
+  // Bindings + localization are ready before the first frame so the splash
+  // can render localized text; the rest of bootstrap runs behind it.
+  WidgetsFlutterBinding.ensureInitialized();
+  await EasyLocalization.ensureInitialized();
 
-  // `UncontrolledProviderScope` passes the bootstrap-initialized container
-  // to the widget tree so all providers share the warmed-up state.
-  //
-  // `EasyLocalization` must sit ABOVE `UncontrolledProviderScope` so that
-  // the whole subtree — including any provider that reads a localized
-  // string — shares one locale.
   runApp(
     EasyLocalization(
-      // Brick VPN ships in English and Persian (the latter renders RTL).
       supportedLocales: const <Locale>[Locale('en'), Locale('fa')],
       path: 'assets/translations',
       fallbackLocale: const Locale('en'),
-      child: UncontrolledProviderScope(
-        container: container,
-        child: const MyApp(),
-      ),
+      child: const _SplashGate(),
     ),
   );
 }
 
 /// Application root.
-///
-/// [ConsumerWidget] because it reads the router and themeMode providers.
-/// Per CODING_STANDARDS.md Section 4, widgets should watch only the specific
-/// providers they need; keeping this list focused means unrelated state
-/// changes never rebuild the root.
 class MyApp extends ConsumerWidget {
   const MyApp({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    // Eagerly listen to connectionStateProvider so the lifecycle observer
-    // and native status reconciliation are active from app root without
-    // causing unnecessary rebuilds of MaterialApp.
     ref.listen(connectionStateProvider, (_, _) {});
 
     final router = ref.watch(appRouterProvider);
@@ -79,14 +65,79 @@ class MyApp extends ConsumerWidget {
           child: child ?? const SizedBox.shrink(),
         );
       },
-      // `EasyLocalization` does not insert its delegate automatically: the
-      // app must register it on `MaterialApp` or `.tr()` silently falls back
-      // to returning the raw key.
       localizationsDelegates: context.localizationDelegates,
       supportedLocales: context.supportedLocales,
       locale: context.locale,
-      // Localized: no hardcoded user-facing string (CODING_STANDARDS.md).
       onGenerateTitle: (context) => 'app_title'.tr(),
+    );
+  }
+}
+
+class _SplashGate extends StatefulWidget {
+  const _SplashGate();
+
+  @override
+  State<_SplashGate> createState() => _SplashGateState();
+}
+
+class _SplashGateState extends State<_SplashGate> {
+  static const Duration _minSplashDuration = Duration(milliseconds: 1200);
+  static const Duration _splashFadeDuration = Duration(milliseconds: 420);
+
+  ProviderContainer? _container;
+  final Stopwatch _elapsed = Stopwatch()..start();
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_bootstrap());
+  }
+
+  Future<void> _bootstrap() async {
+    final container = await AppBootstrap.init(
+      ensureBinding: false,
+      ensureLocalization: false,
+    );
+    // Keep the animated splash on screen long enough to read as an
+    // intentional brand moment, never longer than needed. Bootstrap work
+    // still runs in parallel behind it.
+    final remaining = _minSplashDuration - _elapsed.elapsed;
+    if (remaining > Duration.zero) {
+      await Future<void>.delayed(remaining);
+    }
+    if (!mounted) return;
+    setState(() => _container = container);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final container = _container;
+    return AnimatedSwitcher(
+      duration: _splashFadeDuration,
+      switchInCurve: Curves.easeOutCubic,
+      switchOutCurve: Curves.easeInCubic,
+      layoutBuilder: (currentChild, previousChildren) => Stack(
+        fit: StackFit.expand,
+        alignment: Alignment.topLeft,
+        children: <Widget>[...previousChildren, ?currentChild],
+      ),
+      transitionBuilder: (child, animation) =>
+          FadeTransition(opacity: animation, child: child),
+      child: container == null
+          ? MaterialApp(
+              key: const ValueKey<String>('splash_root'),
+              debugShowCheckedModeBanner: false,
+              theme: BrickTheme.dark(),
+              localizationsDelegates: context.localizationDelegates,
+              supportedLocales: context.supportedLocales,
+              locale: context.locale,
+              home: const LaunchSplash(),
+            )
+          : UncontrolledProviderScope(
+              key: const ValueKey<String>('app_root'),
+              container: container,
+              child: const MyApp(),
+            ),
     );
   }
 }

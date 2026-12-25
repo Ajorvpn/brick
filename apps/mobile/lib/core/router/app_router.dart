@@ -6,7 +6,6 @@ import 'package:mobile/core/providers/app_preferences_provider.dart';
 import 'package:mobile/features/connection/presentation/screens/add_server_screen.dart';
 import 'package:mobile/features/connection/presentation/screens/add_subscription_screen.dart';
 import 'package:mobile/features/connection/presentation/screens/home_screen.dart';
-import 'package:mobile/features/connection/presentation/screens/qr_scan_screen.dart';
 import 'package:mobile/features/logs/presentation/screens/logs_screen.dart';
 import 'package:mobile/features/onboarding/presentation/screens/onboarding_screen.dart';
 import 'package:mobile/features/servers/presentation/screens/servers_screen.dart';
@@ -109,13 +108,6 @@ GoRouter appRouter(Ref ref) {
         path: '/add-server',
         name: 'add-server',
         builder: (context, state) => const AddServerScreen(),
-        routes: [
-          GoRoute(
-            path: 'scan',
-            name: 'add-server-scan',
-            builder: (context, state) => const QrScanScreen(),
-          ),
-        ],
       ),
       GoRoute(
         path: '/add-subscription',

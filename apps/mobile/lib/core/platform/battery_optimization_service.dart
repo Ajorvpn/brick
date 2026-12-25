@@ -18,6 +18,10 @@ abstract interface class BatteryOptimizationService {
   ///
   /// Returns `true` if the platform intent was successfully dispatched.
   Future<bool> requestIgnoreBatteryOptimizations();
+
+  /// Opens the system battery optimization list so the user can revoke the
+  /// exemption. Returns `true` if the settings screen opened.
+  Future<bool> openBatteryOptimizationSettings();
 }
 
 /// Production implementation of [BatteryOptimizationService] communicating over
@@ -59,6 +63,20 @@ class MethodChannelBatteryOptimizationService
       return false;
     }
   }
+
+  @override
+  Future<bool> openBatteryOptimizationSettings() async {
+    try {
+      final result = await _channel.invokeMethod<bool>(
+        'openBatteryOptimizationSettings',
+      );
+      return result ?? false;
+    } on MissingPluginException {
+      return false;
+    } on PlatformException {
+      return false;
+    }
+  }
 }
 
 /// In-memory fake implementation of [BatteryOptimizationService] for hermetic
@@ -82,6 +100,9 @@ class FakeBatteryOptimizationService implements BatteryOptimizationService {
   /// Recorded number of times [isIgnoringBatteryOptimizations] was called.
   int checkCalls = 0;
 
+  /// Recorded number of times [openBatteryOptimizationSettings] was called.
+  int openSettingsCalls = 0;
+
   @override
   Future<bool> isIgnoringBatteryOptimizations() async {
     checkCalls++;
@@ -94,6 +115,12 @@ class FakeBatteryOptimizationService implements BatteryOptimizationService {
     if (autoGrantOnRequest) {
       isIgnoring = true;
     }
+    return true;
+  }
+
+  @override
+  Future<bool> openBatteryOptimizationSettings() async {
+    openSettingsCalls++;
     return true;
   }
 }
@@ -128,15 +155,31 @@ class BatteryOptimizationIgnoredNotifier extends AsyncNotifier<bool> {
   }
 
   /// Requests battery optimization exemption from the OS and updates state.
+  ///
+  /// The native settings dialog pauses the activity, so the answer is not
+  /// known yet when `requestIgnoreBatteryOptimizations()` returns. The row
+  /// enters the loading state and the real status is read only when the app
+  /// resumes (`AppLifecycleListener.onResume` -> [refresh]).
   Future<bool> requestExemption() async {
     final service = ref.read(batteryOptimizationServiceProvider);
+    state = const AsyncValue.loading();
     final launched = await service.requestIgnoreBatteryOptimizations();
-    if (launched) {
-      final current = await service.isIgnoringBatteryOptimizations();
-      state = AsyncValue.data(current);
-      return current;
+    if (!launched && ref.mounted) {
+      // The dialog never opened: do not stay stuck on "Checking…".
+      await refresh();
     }
-    return false;
+    return state.value ?? false;
+  }
+
+  /// Opens the system battery optimization list so the user can undo the
+  /// exemption. The real status is re-read on resume.
+  Future<void> openSettings() async {
+    final service = ref.read(batteryOptimizationServiceProvider);
+    state = const AsyncValue.loading();
+    final launched = await service.openBatteryOptimizationSettings();
+    if (!launched && ref.mounted) {
+      await refresh();
+    }
   }
 }
 
