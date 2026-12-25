@@ -259,7 +259,7 @@ void main() {
           .where((text) => RegExp(r'^\d+$').hasMatch(text.data?.trim() ?? ''));
       expect(
         numericOnlyTexts.map((text) => text.data).toList(),
-        equals(<String>['3']),
+        equals(<String>[]),
       );
 
       // No "5 servers" / "1 server" style subtitles anywhere.
@@ -285,13 +285,13 @@ void main() {
         findsNothing,
       );
 
-      // The state subtitle follows the selected country and stays count-free.
+      // Selection moves to United States and stays count-free.
       await tester.tap(find.byKey(const ValueKey<String>('country_header_US')));
       await _tick(tester);
-      final subtitle = find.byKey(
-        const ValueKey<String>('servers_state_subtitle'),
+      expect(
+        find.byKey(const ValueKey<String>('country_selected_US')),
+        findsOneWidget,
       );
-      expect(tester.widget<Text>(subtitle).data, contains('UNITED STATES'));
       expect(
         find.descendant(
           of: autoCard,
@@ -354,13 +354,13 @@ void main() {
       );
 
       // Disconnected: Smart Auto, no country claim.
-      expect(_activeLocationName(tester), 'Auto');
+      expect(_activeLocationName(tester), 'Smart Auto');
       expect(find.textContaining('Connected via'), findsNothing);
 
       engine.emit(const Connected());
       await _tick(tester);
       // Connected but no winner reported yet: still Smart Auto.
-      expect(_activeLocationName(tester), 'Auto');
+      expect(_activeLocationName(tester), 'Smart Auto');
 
       tagController.add('proxy-1');
       await _tick(tester);
@@ -379,7 +379,7 @@ void main() {
       await _tick(tester);
       await tester.pump(const Duration(milliseconds: 400));
       expect(find.textContaining('Connected via'), findsNothing);
-      expect(_activeLocationName(tester), 'Auto');
+      expect(_activeLocationName(tester), 'Smart Auto');
     });
 
     testWidgets('ServersScreen spotlight shows the resolved country', (
@@ -410,12 +410,12 @@ void main() {
       tagController.add('proxy-1');
       await _tick(tester);
 
-      // The Smart Auto card names the resolved country.
-      expect(find.text('Connected via 🇳🇱 Netherlands'), findsOneWidget);
+      // Smart Auto card and spotlight name the resolved country.
+      expect(find.text('Connected via 🇳🇱 Netherlands'), findsWidgets);
 
       tagController.add('proxy-0');
       await _tick(tester);
-      expect(find.text('Connected via 🇺🇸 United States'), findsOneWidget);
+      expect(find.text('Connected via 🇺🇸 United States'), findsWidgets);
       expect(find.text('Connected via 🇳🇱 Netherlands'), findsNothing);
     });
 

@@ -459,8 +459,8 @@ void main() {
         find.byKey(const ValueKey<String>('home_top_route_faster')),
         findsOneWidget,
       );
-      expect(find.text('SELECTED'), findsOneWidget);
-      expect(find.text('FASTER'), findsOneWidget);
+      expect(find.text('Selected'), findsOneWidget);
+      expect(find.text('Faster'), findsOneWidget);
       final nlTop = tester
           .getTopLeft(
             find.byKey(const ValueKey<String>('home_top_route_row_NL')),
@@ -500,7 +500,7 @@ void main() {
     );
 
     expect(find.text('BRICK VPN'), findsOneWidget);
-    expect(find.text('Preparing your secure tunnel'), findsOneWidget);
+    expect(find.text('Loading...'), findsOneWidget);
     expect(find.byType(CustomPaint), findsWidgets);
     expect(tester.takeException(), isNull);
   });

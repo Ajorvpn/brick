@@ -145,30 +145,42 @@ class BrickTopRoutesCard extends StatelessWidget {
                         ),
                       ),
                       const SizedBox(width: 6),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 6,
-                          vertical: 3,
-                        ),
-                        decoration: BoxDecoration(
-                          color: accent.withValues(alpha: 0.12),
-                          borderRadius: BorderRadius.circular(BrickRadius.pill),
-                          border: Border.all(
-                            color: accent.withValues(alpha: 0.26),
+                      Flexible(
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          alignment: AlignmentDirectional.centerEnd,
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 6,
+                              vertical: 3,
+                            ),
+                            decoration: BoxDecoration(
+                              color: accent.withValues(alpha: 0.12),
+                              borderRadius: BorderRadius.circular(
+                                BrickRadius.pill,
+                              ),
+                              border: Border.all(
+                                color: accent.withValues(alpha: 0.26),
+                              ),
+                            ),
+                            child: Text(
+                              'servers.route_radar_tested_count'.tr(
+                                namedArgs: {
+                                  'done': '$testedCount',
+                                  'total': '${candidates.length}',
+                                },
+                              ),
+                              key: const ValueKey<String>(
+                                'home_top_routes_badge',
+                              ),
+                              maxLines: 1,
+                              style: BrickTypography.monoLog(color: accent)
+                                  .copyWith(
+                                    fontSize: 9,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                            ),
                           ),
-                        ),
-                        child: Text(
-                          'servers.route_radar_tested_count'.tr(
-                            namedArgs: {
-                              'done': '$testedCount',
-                              'total': '${candidates.length}',
-                            },
-                          ),
-                          key: const ValueKey<String>('home_top_routes_badge'),
-                          maxLines: 1,
-                          style: BrickTypography.monoLog(
-                            color: accent,
-                          ).copyWith(fontSize: 9, fontWeight: FontWeight.w700),
                         ),
                       ),
                     ],

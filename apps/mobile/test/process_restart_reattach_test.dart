@@ -446,7 +446,7 @@ void main() {
 
       // Frame-0 assertions: SessionInfoPanel already displays Tunnel & Location
       expect(find.text('Tunnel: Connected'), findsOneWidget);
-      expect(find.text('Location: Auto'), findsOneWidget);
+      expect(find.text('Location: Smart Auto'), findsOneWidget);
 
       // Frame-0 assertion: the orb's connect toggle is already in the
       // Connected state and offers Disconnect (UX Refinement #3 replaced the

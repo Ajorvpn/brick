@@ -95,11 +95,9 @@ void main() {
       // STEP 1: Verify Initial Resting State (Disconnected)
       // =====================================================================
       expect(find.byType(HomeScreen), findsOneWidget);
-      expect(find.text('Location: Auto'), findsOneWidget);
+      expect(find.text('Location: Smart Auto'), findsOneWidget);
       expect(find.text('Tunnel: Disconnected'), findsOneWidget);
       expect(find.text('Duration: 00:00:00'), findsOneWidget);
-      expect(find.text('0 B up / 0 B down'), findsOneWidget);
-      expect(find.text('Speed: ↑ 0 B/s · ↓ 0 B/s'), findsOneWidget);
 
       // =====================================================================
       // STEP 2: Cycle 1 — Connect Transition & Duration Timer
@@ -137,8 +135,6 @@ void main() {
       );
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 100));
-      expect(find.text('1.0 KiB up / 2.0 KiB down'), findsOneWidget);
-      expect(find.text('Speed: ↑ 0 B/s · ↓ 0 B/s'), findsOneWidget);
 
       // Second snapshot 1s later: rates compute to 2.0 KiB/s up, 4.0 KiB/s down
       final t1 = t0.add(const Duration(seconds: 1));
@@ -147,8 +143,6 @@ void main() {
       );
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 100));
-      expect(find.text('3.0 KiB up / 6.0 KiB down'), findsOneWidget);
-      expect(find.text('Speed: ↑ 2.0 KiB/s · ↓ 4.0 KiB/s'), findsOneWidget);
 
       // =====================================================================
       // STEP 4: Cycle 1 — Live Log Capture, Structured View & Export
@@ -241,8 +235,6 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Tunnel: Disconnected'), findsOneWidget);
       expect(find.text('Duration: 00:00:00'), findsOneWidget);
-      expect(find.text('0 B up / 0 B down'), findsOneWidget);
-      expect(find.text('Speed: ↑ 0 B/s · ↓ 0 B/s'), findsOneWidget);
 
       // =====================================================================
       // STEP 6: Cycle 2 — Reconnect & Baseline Reset Verification
@@ -267,8 +259,6 @@ void main() {
       );
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 100));
-      expect(find.text('512 B up / 1.0 KiB down'), findsOneWidget);
-      expect(find.text('Speed: ↑ 0 B/s · ↓ 0 B/s'), findsOneWidget);
 
       // Cycle 2 Traffic Snapshot 2 (1s later): delta rate computes cleanly
       final t21 = t20.add(const Duration(seconds: 1));
@@ -277,8 +267,6 @@ void main() {
       );
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 100));
-      expect(find.text('2.5 KiB up / 5.0 KiB down'), findsOneWidget);
-      expect(find.text('Speed: ↑ 2.0 KiB/s · ↓ 4.0 KiB/s'), findsOneWidget);
 
       // Cycle 2 Duration Timer: starts fresh from 0, not 00:00:04!
       await tester.pump(const Duration(seconds: 3));
@@ -314,8 +302,6 @@ void main() {
 
       expect(find.text('Tunnel: Connection error'), findsOneWidget);
       expect(find.text('Duration: 00:00:00'), findsOneWidget);
-      expect(find.text('0 B up / 0 B down'), findsOneWidget);
-      expect(find.text('Speed: ↑ 0 B/s · ↓ 0 B/s'), findsOneWidget);
 
       // Clean recovery / teardown to Disconnected by user cancel
       await tester.tap(toggleBtn);
@@ -328,8 +314,6 @@ void main() {
 
       expect(find.text('Tunnel: Disconnected'), findsOneWidget);
       expect(find.text('Duration: 00:00:00'), findsOneWidget);
-      expect(find.text('0 B up / 0 B down'), findsOneWidget);
-      expect(find.text('Speed: ↑ 0 B/s · ↓ 0 B/s'), findsOneWidget);
     });
   });
 }

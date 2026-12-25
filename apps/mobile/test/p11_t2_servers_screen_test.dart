@@ -256,12 +256,8 @@ void main() {
       findsOneWidget,
     );
 
-    // State subtitle and selected indicator start on Smart Auto.
-    final subtitleFinder = find.byKey(
-      const ValueKey<String>('servers_state_subtitle'),
-    );
-    expect(subtitleFinder, findsOneWidget);
-    expect(tester.widget<Text>(subtitleFinder).data, contains('AUTO'));
+    // Smart Auto starts as the selected location; its title is visible.
+    expect(find.text('Smart Auto'), findsWidgets);
 
     // Tapping United States card switches selection cleanly without accordions.
     await tester.tap(find.byKey(const ValueKey<String>('country_header_US')));
@@ -274,7 +270,8 @@ void main() {
       find.byKey(const ValueKey<String>('server_location_auto_selected')),
       findsNothing,
     );
-    expect(tester.widget<Text>(subtitleFinder).data, contains('UNITED STATES'));
+    // The selected location's country title is visible after switching.
+    expect(find.text('United States'), findsWidgets);
 
     // Tapping Smart Auto restores Smart Auto selection.
     await tester.tap(

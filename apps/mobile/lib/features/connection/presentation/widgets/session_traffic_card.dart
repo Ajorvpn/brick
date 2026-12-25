@@ -219,18 +219,27 @@ class _SessionTimeRow extends ConsumerWidget {
         ),
         const SizedBox(width: 6),
         // `00:00:00` is technical data: a locked LTR island under Persian RTL.
-        Directionality(
-          textDirection: TextDirection.ltr,
-          child: Text(
-            duration,
-            key: const ValueKey<String>('session_traffic_timer'),
-            maxLines: 1,
-            style: BrickTypography.monoLog(color: colors.textPrimary).copyWith(
-              fontSize: 20,
-              height: 1.05,
-              letterSpacing: -0.5,
-              fontWeight: FontWeight.w700,
-              fontFeatures: const [FontFeature.tabularFigures()],
+        // Wrapped in FittedBox so the timer scales down instead of overflowing
+        // the row at large text scales (accessibility).
+        Flexible(
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: AlignmentDirectional.centerEnd,
+            child: Directionality(
+              textDirection: TextDirection.ltr,
+              child: Text(
+                duration,
+                key: const ValueKey<String>('session_traffic_timer'),
+                maxLines: 1,
+                style: BrickTypography.monoLog(color: colors.textPrimary)
+                    .copyWith(
+                      fontSize: 20,
+                      height: 1.05,
+                      letterSpacing: -0.5,
+                      fontWeight: FontWeight.w700,
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
+              ),
             ),
           ),
         ),
@@ -266,9 +275,10 @@ class _DirectionBlock extends StatelessWidget {
         : 'connection.traffic_upload'.tr();
 
     return Padding(
-      padding: EdgeInsets.only(top: downlink ? 2 : 0, bottom: 2),
+      padding: EdgeInsets.only(top: downlink ? 2 : 0),
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
+        mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Row(
@@ -316,7 +326,6 @@ class _DirectionBlock extends StatelessWidget {
               ),
             ],
           ),
-          const SizedBox(height: 2),
           Padding(
             padding: const EdgeInsetsDirectional.only(start: 22),
             child: _TotalText(

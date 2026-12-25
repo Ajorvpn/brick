@@ -126,7 +126,10 @@ void main() {
         findsNothing,
         reason: 'A first-run user must never land on HomeScreen',
       );
-      expect(find.text('Private by Design'), findsOneWidget);
+      expect(
+        find.text('Privacy built\nbrick by brick.', findRichText: true),
+        findsOneWidget,
+      );
       expect(find.text('Step 1 of 3'), findsOneWidget);
       expect(find.byKey(_backKey), findsNothing);
 
@@ -330,7 +333,10 @@ void main() {
       startLocale: const Locale('fa'),
     );
 
-    expect(find.text('حریم خصوصی از پایه'), findsOneWidget);
+    expect(
+      find.text('حریم خصوصی\nbrick به brick ساخته شده.', findRichText: true),
+      findsOneWidget,
+    );
     expect(find.text('گام 1 از 3'), findsOneWidget);
     expect(find.text('رد کردن'), findsOneWidget);
     expect(find.text('بعدی'), findsOneWidget);

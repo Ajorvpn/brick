@@ -370,7 +370,7 @@ void main() {
       find.byKey(const ValueKey<String>('home_active_server_card')),
       findsOneWidget,
     );
-    expect(find.text('Auto'), findsWidgets);
+    expect(find.text('Smart Auto'), findsWidgets);
     expect(
       find.byKey(const ValueKey<String>('home_active_server_name')),
       findsOneWidget,

@@ -148,10 +148,10 @@ void main() {
 
     testWidgets(
       'Test 2: SettingsScreen displays settings_battery_optimization_tile '
-      'with "Optimized — Android may pause the VPN" when '
+      'with "Optimized — tap to exclude from battery limits" when '
       'isIgnoring == false, and tapping it calls '
-      'requestIgnoreBatteryOptimizations(), shows Checking…, and updates the '
-      'UI to "Unrestricted — VPN stays on in background" on resume',
+      'requestIgnoreBatteryOptimizations(), shows Checking..., and updates the '
+      'UI to "Unrestricted (recommended for stable VPN)" on resume',
       (tester) async {
         final fakePrefs = FakeAppPreferencesRepository();
         final fakeBatteryService = FakeBatteryOptimizationService();
@@ -175,7 +175,7 @@ void main() {
 
         // Before tap: optimized subtitle + same switch row as the rows above.
         expect(
-          find.text('Optimized — Android may pause the VPN'),
+          find.text('Optimized — tap to exclude from battery limits'),
           findsOneWidget,
         );
         expect(tester.widget<SwitchListTile>(tileFinder).value, isFalse);
@@ -187,7 +187,7 @@ void main() {
 
         expect(fakeBatteryService.requestCalls, equals(1));
         expect(fakeBatteryService.isIgnoring, isTrue);
-        expect(find.text('Checking…'), findsOneWidget);
+        expect(find.text('Checking...'), findsOneWidget);
 
         // Returning from the system dialog reads the real status.
         tester.binding.handleAppLifecycleStateChanged(
@@ -207,7 +207,7 @@ void main() {
 
         // After resume: unrestricted subtitle + switch on
         expect(
-          find.text('Unrestricted — VPN stays on in background'),
+          find.text('Unrestricted (recommended for stable VPN)'),
           findsOneWidget,
         );
         expect(tester.widget<SwitchListTile>(tileFinder).value, isTrue);
@@ -241,7 +241,7 @@ void main() {
 
         // Before tap: optimized subtitle
         expect(
-          find.text('Optimized — Android may pause the VPN'),
+          find.text('Optimized — tap to exclude from battery limits'),
           findsOneWidget,
         );
 
@@ -251,7 +251,7 @@ void main() {
 
         expect(fakeBatteryService.requestCalls, equals(1));
         // The row waits for the real answer instead of guessing either state.
-        expect(find.text('Checking…'), findsOneWidget);
+        expect(find.text('Checking...'), findsOneWidget);
 
         // User approves in system settings and returns to the app
         fakeBatteryService.isIgnoring = true;
@@ -273,7 +273,7 @@ void main() {
 
         // Subtitle automatically updates to unrestricted on resume!
         expect(
-          find.text('Unrestricted — VPN stays on in background'),
+          find.text('Unrestricted (recommended for stable VPN)'),
           findsOneWidget,
         );
         expect(tester.widget<SwitchListTile>(tileFinder).value, isTrue);

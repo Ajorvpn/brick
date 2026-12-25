@@ -149,7 +149,7 @@ void main() {
         find.byKey(const ValueKey<String>('home_active_server_card')),
         findsOneWidget,
       );
-      expect(find.text('Auto'), findsWidgets);
+      expect(find.text('Smart Auto'), findsWidgets);
 
       // =====================================================================
       // STEP 3: Add a second standalone server via manual URI paste
