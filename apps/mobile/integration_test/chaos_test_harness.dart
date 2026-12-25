@@ -16,12 +16,13 @@ import 'package:vpn_engine_android/vpn_engine_android.dart';
 /// Key of the [ConnectionStateBadge] chip.
 const Key connectionBadgeKey = ValueKey<String>('connection_state_badge');
 
-/// Key of the ThroughputReadout widget.
-const Key throughputKey = ValueKey<String>('throughput_readout');
+/// Keys of the two running totals on the session traffic card.
+const Key throughputUpKey = ValueKey<String>('session_traffic_up_total');
+const Key throughputDownKey = ValueKey<String>('session_traffic_down_total');
 
 /// Fake VLESS URI used for testing (contains dummy credentials only).
 // TEMP-ARTIFACT: Hardcoded test URI from P3-T15 scaffolding.
-// Phase 5 will introduce dynamic server profiles and QR scan.
+// Phase 5 will introduce dynamic server profiles.
 const String dummyVlessUri =
     'vless://11111111-2222-3333-4444-555555555555@example.com:443#Chaos%20Node';
 
@@ -40,10 +41,12 @@ String getBadgeText(WidgetTester tester) {
   return '';
 }
 
-/// Extracts the raw string label from the ThroughputReadout.
+/// Extracts the running totals from the session traffic card as the stable
+/// `"<up> up / <down> down"` shape the Gate B assertions parse.
 String getThroughputText(WidgetTester tester) {
-  final textWidget = tester.widget<Text>(find.byKey(throughputKey));
-  return textWidget.data ?? '';
+  final up = tester.widget<Text>(find.byKey(throughputUpKey)).data ?? '';
+  final down = tester.widget<Text>(find.byKey(throughputDownKey)).data ?? '';
+  return '$up up / $down down';
 }
 
 /// Polls the badge text until [condition] is met or [timeout] elapses.

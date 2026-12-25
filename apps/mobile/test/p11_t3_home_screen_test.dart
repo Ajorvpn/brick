@@ -128,8 +128,12 @@ const ValueKey<String> _toggleKey = ValueKey<String>(
   'home_connect_toggle_button',
 );
 
-BrickPowerOrb _orb(WidgetTester tester, [ValueKey<String> key = _toggleKey]) =>
-    tester.widget<BrickPowerOrb>(find.byKey(key));
+BrickPowerDial _orb(WidgetTester tester, [ValueKey<String> key = _toggleKey]) =>
+    tester.widget<BrickPowerDial>(find.byKey(key));
+
+String? _status(WidgetTester tester) => tester
+    .widget<Text>(find.byKey(const ValueKey<String>('home_status_label')))
+    .data;
 
 void main() {
   setUpAll(initTestLocalization);
@@ -208,44 +212,40 @@ void main() {
 
       // Disconnected (initial pre-warmed state).
       expect(_orb(tester).state, BrickOrbState.disconnected);
-      expect(_orb(tester).statusLabel, 'Disconnected');
+      expect(_status(tester), 'Disconnected');
 
       engine.emit(const Connecting());
       await tester.pump(const Duration(milliseconds: 200));
       expect(_orb(tester).state, BrickOrbState.connecting);
-      expect(_orb(tester).statusLabel, 'Connecting');
-      expect(_orb(tester).actionHint, 'Cancel');
+      expect(_status(tester), 'Connecting');
 
       engine.emit(const Connected());
       await tester.pump(const Duration(milliseconds: 200));
       expect(_orb(tester).state, BrickOrbState.connected);
-      expect(_orb(tester).statusLabel, 'Connected');
-      expect(_orb(tester).actionHint, 'Disconnect');
+      expect(_status(tester), 'Connected');
 
       _autoReconnect(tester).startReconnecting();
       await tester.pump(const Duration(milliseconds: 200));
       expect(_orb(tester).state, BrickOrbState.reconnecting);
-      expect(_orb(tester).statusLabel, 'Reconnecting');
-      expect(_orb(tester).actionHint, 'Cancel');
+      expect(_status(tester), 'Reconnecting');
 
       _autoReconnect(tester).reset();
       engine.emit(const Disconnecting());
       await tester.pump(const Duration(milliseconds: 200));
       expect(_orb(tester).state, BrickOrbState.disconnecting);
-      expect(_orb(tester).statusLabel, 'Disconnecting');
+      expect(_status(tester), 'Disconnecting');
       expect(_orb(tester).onTap, isNull);
 
       engine.emit(const Error(PlatformError('bad')));
       await tester.pump(const Duration(milliseconds: 200));
       expect(_orb(tester).state, BrickOrbState.error);
-      expect(_orb(tester).statusLabel, 'Connection error');
+      expect(_status(tester), 'Connection error');
       expect(_orb(tester).onTap, isNotNull);
 
       _killSwitch(tester).block();
       await tester.pump(const Duration(milliseconds: 200));
       expect(_orb(tester).state, BrickOrbState.killSwitch);
-      expect(_orb(tester).statusLabel, 'Traffic Blocked');
-      expect(_orb(tester).actionHint, 'Unblock');
+      expect(_status(tester), 'Traffic Blocked');
       expect(_orb(tester).onTap, isNotNull);
       expect(tester.takeException(), isNull);
 
@@ -294,8 +294,8 @@ void main() {
   );
 
   testWidgets('Test 4: atmosphere glow uses a gradient only, typography stays '
-      'w600-free, the browse action uses onAccent, and the active server card '
-      'routes to /servers', (tester) async {
+      'w600-free, the browse action uses onAccent, and Home shows only Auto '
+      'until Auto results rank backup routes', (tester) async {
     tester.view.devicePixelRatio = 1.0;
     tester.view.physicalSize = const Size(412, 915);
     addTearDown(tester.view.reset);
@@ -370,19 +370,34 @@ void main() {
       find.byKey(const ValueKey<String>('home_active_server_card')),
       findsOneWidget,
     );
-    expect(find.text('Smart Auto'), findsOneWidget);
-    expect(find.text('Best available server'), findsOneWidget);
+    expect(find.text('Auto'), findsWidgets);
+    expect(
+      find.byKey(const ValueKey<String>('home_active_server_name')),
+      findsOneWidget,
+    );
     expect(
       find.byKey(const ValueKey<String>('home_active_server_endpoint')),
       findsNothing,
     );
+    expect(
+      find.byKey(const ValueKey<String>('home_session_timer')),
+      findsOneWidget,
+    );
 
+    // Fresh Home shows Smart Auto only; saved countries are not listed here.
+    expect(
+      find.byKey(const ValueKey<String>('home_location_card_DE')),
+      findsNothing,
+    );
+
+    // Tapping the active card stays on Home (selection is a no-op for the
+    // already-active target).
     await tester.tap(
       find.byKey(const ValueKey<String>('home_active_server_card')),
     );
     await tester.pumpAndSettle();
-
-    expect(find.byType(ServersScreen), findsOneWidget);
+    expect(find.byType(HomeScreen), findsOneWidget);
+    expect(find.byType(ServersScreen), findsNothing);
     expect(tester.takeException(), isNull);
   });
 

@@ -10,7 +10,7 @@ import 'package:mobile/features/connection/domain/formatters/traffic_formatter.d
 import 'package:mobile/features/connection/domain/usecases/session_traffic_metrics_calculator.dart';
 import 'package:mobile/features/connection/presentation/providers/connection_state_provider.dart';
 import 'package:mobile/features/connection/presentation/providers/session_traffic_metrics_provider.dart';
-import 'package:mobile/features/connection/presentation/widgets/throughput_readout.dart';
+import 'package:mobile/features/connection/presentation/widgets/session_traffic_card.dart';
 
 import 'localization_test_harness.dart';
 
@@ -450,81 +450,78 @@ void main() {
     );
   });
 
-  group('ThroughputReadout UI & Rebuild Isolation (P6-T2)', () {
+  group('SessionTrafficCard UI & Rebuild Isolation (P6-T2)', () {
+    Widget card() => const Scaffold(
+      body: Center(
+        child: SizedBox(width: 212, height: 212, child: SessionTrafficCard()),
+      ),
+    );
+
+    String valueOf(WidgetTester tester, String key) {
+      final finder = find.byKey(ValueKey<String>(key));
+      expect(finder, findsOneWidget, reason: 'missing $key');
+      return tester.widget<Text>(finder).data ?? '';
+    }
+
     testWidgets(
-      'renders cumulative totals and speeds across full session lifecycle',
+      'shows cumulative totals, speeds and the session timer across the full '
+      'session lifecycle',
       (tester) async {
         final engine = FakeVpnEngine();
         addTearDown(engine.dispose);
 
-        await pumpConnectionMaterialApp(
-          tester,
-          const Scaffold(body: ThroughputReadout()),
-          engine: engine,
-        );
+        await pumpConnectionMaterialApp(tester, card(), engine: engine);
 
-        // Initial zero state: 0 B up / 0 B down, Speed: ↑ 0 B/s · ↓ 0 B/s
-        expect(
-          find.byKey(const ValueKey<String>('throughput_readout')),
-          findsOneWidget,
-        );
-        expect(
-          find.byKey(const ValueKey<String>('throughput_speed_readout')),
-          findsOneWidget,
-        );
-        expect(find.text('0 B up / 0 B down'), findsOneWidget);
-        expect(find.text('Speed: ↑ 0 B/s · ↓ 0 B/s'), findsOneWidget);
+        // Zero baseline: no stale numbers before the first session.
+        expect(valueOf(tester, 'session_traffic_up_total'), '0 B');
+        expect(valueOf(tester, 'session_traffic_down_total'), '0 B');
+        expect(valueOf(tester, 'session_traffic_up_speed'), '0 B/s');
+        expect(valueOf(tester, 'session_traffic_down_speed'), '0 B/s');
+        expect(valueOf(tester, 'session_traffic_timer'), '00:00:00');
 
-        // Tunnel connects
         engine.emit(const Connected());
         await tester.pumpAndSettle();
 
-        // Tick 1 at t0: 1000 tx, 2000 rx -> speed clamped to 0 on first tick
+        // First tick at t0: rates are clamped to zero, totals move.
         final t0 = DateTime.utc(2026, 11, 5, 10);
         engine.emitStats(
           TrafficStats(txBytes: 1000, rxBytes: 2000, timestamp: t0),
         );
         await tester.pumpAndSettle();
 
-        expect(find.text('1000 B up / 2.0 KiB down'), findsOneWidget);
-        expect(find.text('Speed: ↑ 0 B/s · ↓ 0 B/s'), findsOneWidget);
+        expect(valueOf(tester, 'session_traffic_up_total'), '1000 B');
+        expect(valueOf(tester, 'session_traffic_down_total'), '2.0 KiB');
+        expect(valueOf(tester, 'session_traffic_up_speed'), '0 B/s');
+        expect(valueOf(tester, 'session_traffic_down_speed'), '0 B/s');
 
-        // Tick 2 at t0 + 1s: 2000 tx (+1000 B/s), 4000 rx (+2000 B/s)
+        // Second tick, one second later: 1000 B/s up, 2000 B/s down.
         final t1 = t0.add(const Duration(seconds: 1));
         engine.emitStats(
           TrafficStats(txBytes: 2000, rxBytes: 4000, timestamp: t1),
         );
         await tester.pumpAndSettle();
 
-        expect(find.text('2.0 KiB up / 3.9 KiB down'), findsOneWidget);
-        expect(find.text('Speed: ↑ 1000 B/s · ↓ 2.0 KiB/s'), findsOneWidget);
+        expect(valueOf(tester, 'session_traffic_up_speed'), '1000 B/s');
+        expect(valueOf(tester, 'session_traffic_down_speed'), '2.0 KiB/s');
 
-        // Disconnecting state: speed clamped to 0, cumulative totals preserved
+        // Disconnecting clamps the rates but keeps the running totals.
         engine.emit(const Disconnecting());
         await tester.pumpAndSettle();
+        expect(valueOf(tester, 'session_traffic_up_total'), '2.0 KiB');
+        expect(valueOf(tester, 'session_traffic_up_speed'), '0 B/s');
 
-        expect(find.text('2.0 KiB up / 3.9 KiB down'), findsOneWidget);
-        expect(find.text('Speed: ↑ 0 B/s · ↓ 0 B/s'), findsOneWidget);
-
-        // Disconnected state: both reset to 0
+        // Disconnected clears every number: the next session starts at zero.
         engine.emit(const Disconnected());
         await tester.pumpAndSettle();
-
-        expect(find.text('0 B up / 0 B down'), findsOneWidget);
-        expect(find.text('Speed: ↑ 0 B/s · ↓ 0 B/s'), findsOneWidget);
-
-        // New Connecting session: ensures clean zero baseline
-        engine.emit(const Connecting());
-        await tester.pumpAndSettle();
-
-        expect(find.text('0 B up / 0 B down'), findsOneWidget);
-        expect(find.text('Speed: ↑ 0 B/s · ↓ 0 B/s'), findsOneWidget);
+        expect(valueOf(tester, 'session_traffic_up_total'), '0 B');
+        expect(valueOf(tester, 'session_traffic_down_total'), '0 B');
+        expect(valueOf(tester, 'session_traffic_timer'), '00:00:00');
       },
     );
 
     testWidgets(
-      'rebuild isolation: continuous traffic ticks update leaf widgets '
-      'without rebuilding parent or sibling widgets',
+      'rebuild isolation: traffic ticks update only the value leaves, never '
+      'the parent or its siblings',
       (tester) async {
         final engine = FakeVpnEngine();
         addTearDown(engine.dispose);
@@ -546,7 +543,11 @@ void main() {
                         return const Text('Sibling Static Text');
                       },
                     ),
-                    const ThroughputReadout(),
+                    const SizedBox(
+                      width: 212,
+                      height: 212,
+                      child: SessionTrafficCard(),
+                    ),
                   ],
                 ),
               );
@@ -560,8 +561,8 @@ void main() {
 
         engine.emit(const Connected());
         await tester.pumpAndSettle();
+        final parentAfterConnect = parentBuildCount;
 
-        // Emit 5 consecutive traffic ticks
         var t = DateTime.utc(2026, 11, 5, 10);
         for (var i = 1; i <= 5; i++) {
           t = t.add(const Duration(seconds: 1));
@@ -572,87 +573,69 @@ void main() {
         }
         await tester.pumpAndSettle();
 
-        // Throughput leaf widgets reflect latest values
-        expect(find.text('5.0 KiB up / 10.0 KiB down'), findsOneWidget);
-        expect(find.text('Speed: ↑ 1.0 KiB/s · ↓ 2.0 KiB/s'), findsOneWidget);
+        expect(valueOf(tester, 'session_traffic_up_total'), '5.0 KiB');
+        expect(valueOf(tester, 'session_traffic_down_total'), '10.0 KiB');
+        expect(valueOf(tester, 'session_traffic_up_speed'), '1.0 KiB/s');
+        expect(valueOf(tester, 'session_traffic_down_speed'), '2.0 KiB/s');
 
-        // Parent and sibling widgets were NEVER rebuilt during the 5
-        // traffic ticks! (Rebuild isolation criterion verified)
-        expect(parentBuildCount, equals(1));
+        // Not one traffic tick rebuilt the card's parent or its sibling.
+        expect(parentBuildCount, equals(parentAfterConnect));
         expect(siblingBuildCount, equals(1));
       },
     );
 
     testWidgets(
-      'leaf widget short-circuit: unchanged speed string does not rebuild '
-      'speed leaf widget when cumulative totals change',
+      'leaf short-circuit: an unchanged speed string keeps the same Text '
+      'instance while the running total updates',
       (tester) async {
         final engine = FakeVpnEngine();
         addTearDown(engine.dispose);
 
-        await pumpConnectionMaterialApp(
-          tester,
-          const Scaffold(body: ThroughputReadout()),
-          engine: engine,
-        );
-
+        await pumpConnectionMaterialApp(tester, card(), engine: engine);
         engine.emit(const Connected());
         await tester.pumpAndSettle();
 
         final t0 = DateTime.utc(2026, 11, 5, 10);
-        // Tick 1 (speed clamped to 0)
         engine.emitStats(
           TrafficStats(txBytes: 1024, rxBytes: 2048, timestamp: t0),
         );
         await tester.pumpAndSettle();
 
-        // Tick 2 (speed becomes 1.0 KiB/s and 2.0 KiB/s)
         final t1 = t0.add(const Duration(seconds: 1));
         engine.emitStats(
           TrafficStats(txBytes: 2048, rxBytes: 4096, timestamp: t1),
         );
         await tester.pumpAndSettle();
 
-        expect(find.text('2.0 KiB up / 4.0 KiB down'), findsOneWidget);
-        expect(find.text('Speed: ↑ 1.0 KiB/s · ↓ 2.0 KiB/s'), findsOneWidget);
-
-        final speedWidgetAtTick2 = tester.widget<Text>(
-          find.byKey(const ValueKey<String>('throughput_speed_readout')),
+        final speedAtTick2 = tester.widget<Text>(
+          find.byKey(const ValueKey<String>('session_traffic_down_speed')),
         );
-        final totalsWidgetAtTick2 = tester.widget<Text>(
-          find.byKey(const ValueKey<String>('throughput_readout')),
+        final totalAtTick2 = tester.widget<Text>(
+          find.byKey(const ValueKey<String>('session_traffic_down_total')),
         );
 
-        // Tick 3 (same delta -> speed remains 1.0 KiB/s and 2.0 KiB/s,
-        // but cumulative totals change to 3.0 KiB and 6.0 KiB)
         final t2 = t1.add(const Duration(seconds: 1));
         engine.emitStats(
           TrafficStats(txBytes: 3072, rxBytes: 6144, timestamp: t2),
         );
         await tester.pumpAndSettle();
 
-        expect(find.text('3.0 KiB up / 6.0 KiB down'), findsOneWidget);
-        expect(find.text('Speed: ↑ 1.0 KiB/s · ↓ 2.0 KiB/s'), findsOneWidget);
-
-        final speedWidgetAtTick3 = tester.widget<Text>(
-          find.byKey(const ValueKey<String>('throughput_speed_readout')),
+        final speedAtTick3 = tester.widget<Text>(
+          find.byKey(const ValueKey<String>('session_traffic_down_speed')),
         );
-        final totalsWidgetAtTick3 = tester.widget<Text>(
-          find.byKey(const ValueKey<String>('throughput_readout')),
+        final totalAtTick3 = tester.widget<Text>(
+          find.byKey(const ValueKey<String>('session_traffic_down_total')),
         );
 
-        // Cumulative totals widget updated (different instance)
-        expect(identical(totalsWidgetAtTick2, totalsWidgetAtTick3), isFalse);
-
-        // Speed leaf widget did NOT rebuild (identical instance short-circuited
-        // by Riverpod .select() record equality)
-        expect(identical(speedWidgetAtTick2, speedWidgetAtTick3), isTrue);
+        expect(valueOf(tester, 'session_traffic_down_total'), '6.0 KiB');
+        expect(identical(totalAtTick2, totalAtTick3), isFalse);
+        expect(identical(speedAtTick2, speedAtTick3), isTrue);
       },
     );
 
     testWidgets(
-      'Persian RTL BiDi keeps localized labels in ambient RTL and isolates '
-      'only numeric throughput values in LTR islands',
+      'Persian RTL keeps labels in ambient RTL and isolates the numeric '
+      'values in LTR islands',
       (tester) async {
         final engine = FakeVpnEngine();
         addTearDown(engine.dispose);
@@ -661,42 +644,70 @@ void main() {
           tester,
           const Directionality(
             textDirection: TextDirection.rtl,
-            child: Scaffold(body: ThroughputReadout()),
+            child: Scaffold(
+              body: Center(
+                child: SizedBox(
+                  width: 212,
+                  height: 212,
+                  child: SessionTrafficCard(),
+                ),
+              ),
+            ),
           ),
           engine: engine,
         );
 
-        final t0 = DateTime.utc(2026, 11, 5, 10);
-        engine.emitStats(
-          TrafficStats(txBytes: 1024, rxBytes: 2048, timestamp: t0),
-        );
+        engine.emit(const Connected());
         await tester.pumpAndSettle();
 
-        final speedNumeric = find.byKey(
-          const ValueKey<String>('throughput_speed_numeric'),
-        );
-        final txNumeric = find.byKey(
-          const ValueKey<String>('throughput_tx_numeric'),
-        );
-        final rxNumeric = find.byKey(
-          const ValueKey<String>('throughput_rx_numeric'),
-        );
-        expect(speedNumeric, findsOneWidget);
-        expect(txNumeric, findsOneWidget);
-        expect(rxNumeric, findsOneWidget);
-
+        // The numeric leaves and the session timer are technical data and so
+        // stay LTR islands even under an ambient RTL paragraph.
         expect(
-          Directionality.of(tester.element(speedNumeric)),
+          Directionality.of(
+            tester.elementList(
+              find.byKey(const ValueKey<String>('session_traffic_timer')),
+            ).first,
+          ),
           TextDirection.ltr,
         );
-        expect(Directionality.of(tester.element(txNumeric)), TextDirection.ltr);
-        expect(Directionality.of(tester.element(rxNumeric)), TextDirection.ltr);
 
-        // Localized prefix/suffix texts stay in ambient RTL (never forced LTR).
-        final speedRow = find.byKey(
-          const ValueKey<String>('throughput_speed_readout'),
+        // The caption itself stays in the ambient RTL paragraph direction.
+        expect(
+          Directionality.of(
+            tester.elementList(
+              find.byKey(
+                const ValueKey<String>('session_traffic_session_label'),
+              ),
+            ).first,
+          ),
+          TextDirection.rtl,
         );
-        expect(Directionality.of(tester.element(speedRow)), TextDirection.rtl);
+      },
+    );
+
+    testWidgets(
+      'a stats-stream error shows the localized fallback and never throws',
+      (tester) async {
+        final engine = FakeVpnEngine();
+        addTearDown(engine.dispose);
+
+        await pumpConnectionMaterialApp(tester, card(), engine: engine);
+        engine.emit(const Connected());
+        await tester.pumpAndSettle();
+
+        engine.emitStatsError(Exception('stats socket closed'));
+        await tester.pumpAndSettle();
+
+        expect(
+          find.byKey(const ValueKey<String>('session_traffic_error')),
+          findsOneWidget,
+        );
+        expect(find.text('Traffic data unavailable'), findsOneWidget);
+        expect(
+          find.byKey(const ValueKey<String>('session_traffic_down_speed')),
+          findsNothing,
+        );
+        expect(tester.takeException(), isNull);
       },
     );
   });

@@ -40,9 +40,14 @@ void main() {
       final forbiddenFileNames = ['key.properties', 'keystore.env'];
 
       final foundViolations = <String>[];
+      // key.properties is required locally for release signing and must stay
+      // git-ignored; it is never allowed to be tracked by git.
+      final allowedLocalKeyProperties =
+          '${repoRoot.path}/apps/mobile/android/key.properties';
 
       for (final entity in walkRepoSourceFiles(repoRoot)) {
         final path = entity.path;
+        if (path == allowedLocalKeyProperties) continue;
         final fileName = entity.uri.pathSegments.last;
 
         for (final ext in forbiddenExtensions) {
@@ -64,6 +69,26 @@ void main() {
         reason:
             'Private key material or credential files discovered in git tree: '
             '$foundViolations',
+      );
+
+      final trackedSecrets = Process.runSync('git', [
+        '-C',
+        repoRoot.path,
+        'ls-files',
+        '--',
+        'key.properties',
+        '*.jks',
+        '*.keystore',
+        '*.p12',
+        '*.pem',
+        '*.der',
+      ]).stdout.toString().trim();
+      expect(
+        trackedSecrets,
+        isEmpty,
+        reason:
+            'Private key material or credential files are tracked by git: '
+            '$trackedSecrets',
       );
     });
 

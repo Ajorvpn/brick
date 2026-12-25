@@ -218,7 +218,7 @@ void main() {
         expect(find.byType(BrickGlassCard), findsOneWidget);
         expect(find.text('Unreadable server'), findsOneWidget);
         expect(find.text('Config syntax error at line 1'), findsOneWidget);
-        expect(find.byIcon(Icons.warning_amber_rounded), findsOneWidget);
+        expect(find.byIcon(BrickIcons.warning), findsOneWidget);
 
         final brokenDeleteSize = tester.getSize(
           find.byKey(const ValueKey<String>('server_delete_broken-99')),

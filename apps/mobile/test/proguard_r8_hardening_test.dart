@@ -158,17 +158,7 @@ void main() {
       // Enum static method preservation
       expect(content.contains('-keepclassmembers enum * {'), isTrue);
 
-      // Google ML Kit Barcode Scanning & Barhopper keep rules
-      expect(
-        content.contains(
-          '-keep class com.google.android.libraries.barhopper.**',
-        ),
-        isTrue,
-      );
-      expect(content.contains('-keep class com.google.mlkit.**'), isTrue);
-
-      // AndroidX CameraX & DataStore keep rules
-      expect(content.contains('-keep class androidx.camera.**'), isTrue);
+      // AndroidX DataStore keep rules
       expect(content.contains('-keep class androidx.datastore.**'), isTrue);
 
       // Application MainActivity & Flutter plugin registrants
@@ -190,7 +180,6 @@ void main() {
         expect(seeds.contains('io.nekohasekai.libbox'), isTrue);
         expect(seeds.contains('dev.brickvpn.harness'), isTrue);
         expect(seeds.contains('dev.brickvpn.mobile.MainActivity'), isTrue);
-        expect(seeds.contains('barhopper'), isTrue);
       }
     });
 

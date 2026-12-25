@@ -144,7 +144,7 @@ void main() {
           pubspec.contains('family: ${BrickTypography.monoFontFamily}'),
           isTrue,
         );
-        expect(BrickTypography.primaryFontFamily, 'Inter');
+        expect(BrickTypography.primaryFontFamily, 'Vazirmatn');
         expect(BrickTypography.monoFontFamily, 'JetBrains Mono');
 
         // Invariant 37: zero runtime network font fetching.
@@ -155,12 +155,16 @@ void main() {
         );
 
         const ttfAssets = <String>[
+          'apps/mobile/assets/fonts/VazirmatnVariable.ttf',
           'apps/mobile/assets/fonts/InterVariable.ttf',
+          'apps/mobile/assets/fonts/MaterialSymbolsRounded.ttf',
+          'apps/mobile/assets/fonts/MaterialSymbolsRounded-Filled.ttf',
           'apps/mobile/assets/fonts/JetBrainsMono-Regular.ttf',
           'apps/mobile/assets/fonts/JetBrainsMono-Medium.ttf',
           'apps/mobile/assets/fonts/JetBrainsMono-Bold.ttf',
         ];
         const licenceAssets = <String>[
+          'apps/mobile/assets/fonts/OFL-Vazirmatn.txt',
           'apps/mobile/assets/fonts/OFL-Inter.txt',
           'apps/mobile/assets/fonts/OFL-JetBrainsMono.txt',
         ];
@@ -412,7 +416,7 @@ void main() {
       expect(bold.fontVariations, const <FontVariation>[
         FontVariation('wght', 700),
       ]);
-      expect(regular.fontFamily, 'Inter');
+      expect(regular.fontFamily, 'Vazirmatn');
       expect(regular.fontFamilyFallback, BrickTypography.primaryFontFallbacks);
     });
 

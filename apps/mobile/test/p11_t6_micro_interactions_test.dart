@@ -16,7 +16,6 @@ import 'package:mobile/core/providers/app_preferences_provider.dart';
 import 'package:mobile/core/providers/server_profile_repository_provider.dart';
 import 'package:mobile/core/providers/vpn_engine_provider.dart';
 import 'package:mobile/features/connection/domain/repositories/server_profile_repository.dart';
-import 'package:mobile/features/connection/presentation/providers/camera_permission_provider.dart';
 import 'package:mobile/features/connection/presentation/screens/home_screen.dart';
 import 'package:mobile/features/servers/presentation/screens/servers_screen.dart';
 import 'package:mobile/features/settings/presentation/screens/settings_screen.dart';
@@ -133,9 +132,6 @@ Future<void> _pumpLoadingScreen(
       overrides: <Object>[
         vpnEngineProvider.overrideWithValue(engine),
         serverProfileRepositoryProvider.overrideWith(repository),
-        cameraPermissionServiceProvider.overrideWithValue(
-          const FakeCameraPermissionService(),
-        ),
         connectivitySourceProvider.overrideWithValue(connectivity),
         appPreferencesRepositoryProvider.overrideWithValue(
           FakeAppPreferencesRepository(),
@@ -228,7 +224,7 @@ void main() {
             of: homeSkeleton,
             matching: find.byType(BrickSkeletonBox),
           ),
-          findsNWidgets(3),
+          findsOneWidget,
         );
         // The raw spinner placeholder it replaced is gone.
         expect(find.byType(CircularProgressIndicator), findsNothing);
@@ -310,7 +306,8 @@ void main() {
         expect(initialGlow.color, isNull);
 
         const orbKey = ValueKey<String>('home_connect_toggle_button');
-        BrickPowerOrb orb() => tester.widget<BrickPowerOrb>(find.byKey(orbKey));
+        BrickPowerDial orb() =>
+            tester.widget<BrickPowerDial>(find.byKey(orbKey));
 
         expect(orb().state, BrickOrbState.disconnected);
 
@@ -339,6 +336,11 @@ void main() {
         await tester.pump(const Duration(milliseconds: 400));
         expect(orb().state, BrickOrbState.connected);
         expect((glow().decoration as BoxDecoration).color, isNull);
+
+        // Let the Auto card's 2-second post-connect transition finish first so
+        // its one-shot rebuild is not counted as a traffic-tick rebuild.
+        await tester.pump(const Duration(seconds: 2));
+        await tester.pump(const Duration(milliseconds: 500));
 
         // 1 Hz rebuild isolation, measured while actually Connected: the
         // telemetry leaves must render the live bytes, while the orb widget

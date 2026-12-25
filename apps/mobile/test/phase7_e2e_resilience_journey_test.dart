@@ -6,6 +6,7 @@ import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:core_domain/core_domain.dart'
     show
         Connected,
+        Connecting,
         Disconnected,
         Error,
         PlatformError,
@@ -186,7 +187,7 @@ void main() {
         container.read(autoReconnectProvider.notifier).isUserSessionActive,
         isTrue,
       );
-      expect(find.textContaining('Smart Auto'), findsWidgets);
+      expect(find.textContaining('Auto'), findsWidgets);
 
       // Verify session duration ticking
       await tester.pump(const Duration(seconds: 2));
@@ -196,8 +197,25 @@ void main() {
       engine.emitStats(
         TrafficStats(txBytes: 1024, rxBytes: 2048, timestamp: DateTime.now()),
       );
-      await tester.pump(const Duration(milliseconds: 100));
-      expect(find.text('1.0 KiB up / 2.0 KiB down'), findsOneWidget);
+            await tester.pump(const Duration(milliseconds: 100));
+      // The 2 s green-hold hand-off to the Traffic card glides for 320 ms.
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(
+        tester
+            .widget<Text>(
+              find.byKey(const ValueKey<String>('session_traffic_up_total')),
+            )
+            .data,
+        equals('1.0 KiB'),
+      );
+      expect(
+        tester
+            .widget<Text>(
+              find.byKey(const ValueKey<String>('session_traffic_down_total')),
+            )
+            .data,
+        equals('2.0 KiB'),
+      );
 
       // Verify live logs captured
       engine.emitLog(
@@ -334,7 +352,7 @@ void main() {
       // immediately
       expect(find.text('Disconnected'), findsNothing);
       expect(container.read(connectionStateProvider).value, isA<Connected>());
-      expect(find.textContaining('Smart Auto'), findsWidgets);
+      expect(find.textContaining('Auto'), findsWidgets);
       expect(container.read(killSwitchProvider), isA<KillSwitchArmed>());
       expect(
         container.read(autoReconnectProvider.notifier).isUserSessionActive,
@@ -363,8 +381,39 @@ void main() {
         ),
       );
       await tester.pump(const Duration(milliseconds: 100));
-      expect(find.text('3.0 KiB up / 6.0 KiB down'), findsOneWidget);
-      expect(find.text('Speed: ↑ 2.0 KiB/s · ↓ 4.0 KiB/s'), findsOneWidget);
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(
+        tester
+            .widget<Text>(
+              find.byKey(const ValueKey<String>('session_traffic_up_total')),
+            )
+            .data,
+        equals('3.0 KiB'),
+      );
+      expect(
+        tester
+            .widget<Text>(
+              find.byKey(const ValueKey<String>('session_traffic_down_total')),
+            )
+            .data,
+        equals('6.0 KiB'),
+      );
+      expect(
+        tester
+            .widget<Text>(
+              find.byKey(const ValueKey<String>('session_traffic_up_speed')),
+            )
+            .data,
+        equals('2.0 KiB/s'),
+      );
+      expect(
+        tester
+            .widget<Text>(
+              find.byKey(const ValueKey<String>('session_traffic_down_speed')),
+            )
+            .data,
+        equals('4.0 KiB/s'),
+      );
 
       // Verify live logs resume capturing in relaunched process
       engine.emitLog('2026-11-06 12:00:00 INFO Resumed log line in Stage D');
@@ -391,12 +440,16 @@ void main() {
       expect(switchRes, isA<VpnCommandAccepted>());
       expect(engine.startCalls, contains(osakaProfile));
 
+      // The fake engine starts without emitting a state change; model the
+      // native sequence so the new session leaves the stale Connected state.
+      engine.emit(const Connecting());
+      await tester.pump();
       engine.emit(const Connected());
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 400));
 
       expect(container.read(activeServerProvider)?.id, equals(osakaProfile.id));
-      expect(find.textContaining('Smart Auto'), findsWidgets);
+      expect(find.textContaining('Auto'), findsWidgets);
 
       // ---------------------------------------------------------------------
       // STAGE E: 5-Attempt Retry Exhaustion on Osaka Node & Clean Unblock

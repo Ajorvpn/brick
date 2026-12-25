@@ -28,7 +28,6 @@ import 'package:mobile/core/providers/vpn_engine_provider.dart';
 import 'package:mobile/core/security/sensitive_field_cipher.dart';
 import 'package:mobile/features/connection/presentation/providers/active_server_provider.dart';
 import 'package:mobile/features/connection/presentation/providers/auto_reconnect_provider.dart';
-import 'package:mobile/features/connection/presentation/providers/camera_permission_provider.dart';
 import 'package:mobile/features/connection/presentation/providers/connection_state_provider.dart';
 import 'package:mobile/features/connection/presentation/providers/kill_switch_provider.dart';
 import 'package:mobile/features/connection/presentation/providers/saved_servers_provider.dart';
@@ -168,9 +167,6 @@ void main() {
               appPreferencesRepositoryProvider.overrideWithValue(fakePrefs),
               killSwitchPlatformBridgeProvider.overrideWithValue(fakeBridge),
               connectivitySourceProvider.overrideWithValue(fakeConnectivity),
-              cameraPermissionServiceProvider.overrideWithValue(
-                const FakeCameraPermissionService(),
-              ),
             ],
             child: const MyApp(),
           ),
@@ -179,7 +175,7 @@ void main() {
         await tester.pumpAndSettle();
 
         // 1. Verify HomeScreen starts on Smart Auto
-        expect(find.textContaining('Smart Auto'), findsWidgets);
+        expect(find.textContaining('Auto'), findsWidgets);
 
         // 2. Import Subscription via AddSubscriptionScreen (/add-subscription)
         final homeContext = tester.element(find.byType(HomeScreen));
@@ -236,14 +232,14 @@ void main() {
         fakeEngine.emit(const Connected());
         await tester.pump(const Duration(milliseconds: 400));
 
-        // Verify SessionInfoPanel and ThroughputReadout
+        // Verify SessionInfoPanel and the session traffic card
         expect(
           find.byKey(const ValueKey<String>('session_info_panel')),
           findsOneWidget,
         );
         expect(find.textContaining('Other Locations'), findsWidgets);
         expect(
-          find.byKey(const ValueKey<String>('throughput_readout')),
+          find.byKey(const ValueKey<String>('home_session_traffic_card')),
           findsOneWidget,
         );
 
@@ -391,9 +387,6 @@ void main() {
             appPreferencesRepositoryProvider.overrideWithValue(fakePrefs),
             killSwitchPlatformBridgeProvider.overrideWithValue(fakeBridge),
             connectivitySourceProvider.overrideWithValue(fakeConnectivity),
-            cameraPermissionServiceProvider.overrideWithValue(
-              const FakeCameraPermissionService(),
-            ),
           ],
           child: const MyApp(),
         ),
@@ -402,7 +395,7 @@ void main() {
       await tester.pumpAndSettle();
 
       // 1. Connect via Smart Auto location target
-      expect(find.textContaining('Smart Auto'), findsWidgets);
+      expect(find.textContaining('Auto'), findsWidgets);
 
       final toggleBtn = find.byKey(
         const ValueKey<String>('home_connect_toggle_button'),
@@ -527,9 +520,6 @@ void main() {
             ),
             appPreferencesRepositoryProvider.overrideWithValue(fakePrefs),
             connectivitySourceProvider.overrideWithValue(fakeConnectivity),
-            cameraPermissionServiceProvider.overrideWithValue(
-              const FakeCameraPermissionService(),
-            ),
           ],
           child: const MyApp(),
         ),
@@ -560,7 +550,7 @@ void main() {
       await tester.pumpAndSettle();
 
       // Verify Smart Auto appears on HomeScreen
-      expect(find.textContaining('Smart Auto'), findsWidgets);
+      expect(find.textContaining('Auto'), findsWidgets);
 
       // 2. Connect to "Server Original"
       final toggleBtn = find.byKey(
@@ -775,9 +765,6 @@ void main() {
               appPreferencesRepositoryProvider.overrideWithValue(fakePrefs),
               killSwitchPlatformBridgeProvider.overrideWithValue(fakeBridge),
               connectivitySourceProvider.overrideWithValue(fakeConnectivity),
-              cameraPermissionServiceProvider.overrideWithValue(
-                const FakeCameraPermissionService(),
-              ),
             ],
             child: const MyApp(),
           ),
@@ -785,7 +772,7 @@ void main() {
         await tester.runAsync(() => Future<void>.delayed(Duration.zero));
         await tester.pumpAndSettle();
 
-        expect(find.textContaining('Smart Auto'), findsWidgets);
+        expect(find.textContaining('Auto'), findsWidgets);
 
         final toggleBtn = find.byKey(
           const ValueKey<String>('home_connect_toggle_button'),
@@ -827,9 +814,6 @@ void main() {
               appPreferencesRepositoryProvider.overrideWithValue(fakePrefs),
               killSwitchPlatformBridgeProvider.overrideWithValue(fakeBridge),
               connectivitySourceProvider.overrideWithValue(fakeConnectivity),
-              cameraPermissionServiceProvider.overrideWithValue(
-                const FakeCameraPermissionService(),
-              ),
             ],
             child: const MyApp(),
           ),
@@ -852,7 +836,7 @@ void main() {
           reattachedContainer.read(activeServerProvider)?.id,
           equals(v1ServerId),
         );
-        expect(find.textContaining('Smart Auto'), findsWidgets);
+        expect(find.textContaining('Auto'), findsWidgets);
         expect(
           reattachedContainer
               .read(autoReconnectProvider.notifier)

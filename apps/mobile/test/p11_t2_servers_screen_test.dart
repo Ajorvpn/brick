@@ -9,7 +9,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mobile/core/network/network_status_provider.dart';
 import 'package:mobile/core/providers/server_profile_repository_provider.dart';
 import 'package:mobile/core/providers/vpn_engine_provider.dart';
-import 'package:mobile/features/connection/presentation/providers/camera_permission_provider.dart';
 import 'package:mobile/features/servers/presentation/providers/built_in_directory_sync_provider.dart';
 import 'package:mobile/features/servers/presentation/screens/servers_screen.dart';
 import 'package:ui_theme/ui_theme.dart';
@@ -81,9 +80,6 @@ Future<void> _pumpServersScreen(
       vpnEngineProvider.overrideWithValue(engine),
       serverProfileRepositoryProvider.overrideWith(
         (ref) async => FakeServerProfileRepository(dataSource),
-      ),
-      cameraPermissionServiceProvider.overrideWithValue(
-        const FakeCameraPermissionService(),
       ),
       connectivitySourceProvider.overrideWithValue(connectivity),
       // Hermetic: the directory sync never reaches the network in tests.
@@ -260,15 +256,12 @@ void main() {
       findsOneWidget,
     );
 
-    // Active spotlight starts on Smart Auto.
-    final spotlight = find.byKey(
-      const ValueKey<String>('servers_active_spotlight'),
+    // State subtitle and selected indicator start on Smart Auto.
+    final subtitleFinder = find.byKey(
+      const ValueKey<String>('servers_state_subtitle'),
     );
-    expect(spotlight, findsOneWidget);
-    expect(
-      find.descendant(of: spotlight, matching: find.text('Smart Auto')),
-      findsOneWidget,
-    );
+    expect(subtitleFinder, findsOneWidget);
+    expect(tester.widget<Text>(subtitleFinder).data, contains('AUTO'));
 
     // Tapping United States card switches selection cleanly without accordions.
     await tester.tap(find.byKey(const ValueKey<String>('country_header_US')));
@@ -281,13 +274,7 @@ void main() {
       find.byKey(const ValueKey<String>('server_location_auto_selected')),
       findsNothing,
     );
-    expect(
-      find.descendant(
-        of: find.byKey(const ValueKey<String>('servers_active_spotlight')),
-        matching: find.text('United States'),
-      ),
-      findsOneWidget,
-    );
+    expect(tester.widget<Text>(subtitleFinder).data, contains('UNITED STATES'));
 
     // Tapping Smart Auto restores Smart Auto selection.
     await tester.tap(
@@ -463,7 +450,7 @@ void main() {
                 '${size.height.toInt()} in $themeMode',
           );
           expect(
-            find.byKey(const ValueKey<String>('servers_active_spotlight')),
+            find.byKey(const ValueKey<String>('server_location_auto')),
             findsOneWidget,
           );
           expect(

@@ -252,7 +252,7 @@ void main() {
         engine.emit(const Connecting());
         await tester.pumpAndSettle();
 
-        expect(find.byType(BrickPowerOrb), findsOneWidget);
+        expect(find.byType(BrickPowerDial), findsOneWidget);
         expect(
           tester.binding.transientCallbackCount,
           0,

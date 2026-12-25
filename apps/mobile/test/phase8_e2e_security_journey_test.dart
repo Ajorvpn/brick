@@ -17,7 +17,6 @@ import 'package:mobile/core/providers/server_profile_repository_provider.dart';
 import 'package:mobile/core/providers/vpn_engine_provider.dart';
 import 'package:mobile/core/security/sensitive_field_cipher.dart';
 import 'package:mobile/features/connection/domain/entities/saved_server.dart';
-import 'package:mobile/features/connection/presentation/providers/camera_permission_provider.dart';
 import 'package:mobile/features/connection/presentation/screens/add_server_screen.dart';
 import 'package:mobile/features/connection/presentation/screens/home_screen.dart';
 import 'package:mobile/features/logs/presentation/screens/logs_screen.dart';
@@ -152,9 +151,6 @@ void main() {
               serverProfileRepositoryProvider.overrideWith(
                 (ref) async => repository,
               ),
-              cameraPermissionServiceProvider.overrideWithValue(
-                const FakeCameraPermissionService(),
-              ),
               connectivitySourceProvider.overrideWithValue(
                 FakeConnectivitySource(),
               ),
@@ -227,7 +223,7 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.byType(HomeScreen), findsOneWidget);
         // The dashboard displays the active location cleanly.
-        expect(find.textContaining('Smart Auto'), findsWidgets);
+        expect(find.textContaining('Auto'), findsWidgets);
 
         // =====================================================================
         // STAGE B: P8-T1 Field-Level Encrypted Storage at Rest & Sanitization
@@ -306,8 +302,12 @@ void main() {
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 400));
         expect(
-          find.descendant(of: toggleBtn, matching: find.text('Connected')),
-          findsOneWidget,
+          tester
+              .widget<Text>(
+                find.byKey(const ValueKey<String>('home_status_label')),
+              )
+              .data,
+          'Connected',
         );
         expect(
           fakeEngine.startCalls.map((p) => p.id),

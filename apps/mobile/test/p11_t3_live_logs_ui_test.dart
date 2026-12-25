@@ -76,7 +76,7 @@ void main() {
           reason:
               'Empty state must use the Obsidian glass surface ($themeMode)',
         );
-        expect(find.byIcon(Icons.terminal_rounded), findsOneWidget);
+        expect(find.byIcon(BrickIcons.terminal), findsOneWidget);
         expect(find.text('No log entries yet'), findsOneWidget);
         expect(
           tester.widget<IconButton>(find.byKey(_copyKey)).onPressed,

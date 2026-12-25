@@ -35,7 +35,7 @@ import 'package:mobile/features/connection/presentation/providers/connection_sta
 import 'package:mobile/features/connection/presentation/providers/kill_switch_provider.dart';
 import 'package:mobile/features/connection/presentation/providers/session_duration_provider.dart';
 import 'package:mobile/features/connection/presentation/screens/home_screen.dart';
-import 'package:mobile/features/connection/presentation/widgets/throughput_readout.dart';
+import 'package:mobile/features/connection/presentation/widgets/session_traffic_card.dart';
 import 'package:ui_theme/ui_theme.dart';
 
 import 'localization_test_harness.dart';
@@ -72,7 +72,7 @@ class _IpcFaultVpnEngine extends FakeVpnEngine {
 /// Pumps exactly one bounded frame pair instead of `pumpAndSettle()`.
 ///
 /// The redesigned `HomeScreen` intentionally keeps repeating tickers running
-/// (`BrickPowerOrb` breathing/rotation, `_HomeBeaconIcon` pulse) whenever a
+/// (`BrickPowerDial` breathing/rotation, `_HomeBeaconIcon` pulse) whenever a
 /// tunnel is active or transitioning, so `pumpAndSettle()` can never settle
 /// there — it throws after its timeout. Bounded pumps keep every chaos and
 /// resilience assertion identical while advancing the state machine
@@ -100,7 +100,7 @@ Future<void> _pumpBoundedHome(
     localizedApp(
       overrides: <Object>[
         vpnEngineProvider.overrideWithValue(engine),
-        ...repositoryOverride(dataSource, null, connectivitySource),
+        ...repositoryOverride(dataSource, connectivitySource),
         if (preferencesRepository != null)
           appPreferencesRepositoryProvider.overrideWithValue(
             preferencesRepository,
@@ -155,7 +155,7 @@ void main() {
         );
         await tester.pump();
 
-        expect(find.byType(ThroughputReadout), findsOneWidget);
+        expect(find.byType(SessionTrafficCard), findsOneWidget);
         expect(find.text('Traffic data unavailable'), findsNothing);
 
         // 2. Inject stats error: Invariant 2 requires connectionState untouched
@@ -555,7 +555,7 @@ void main() {
 
       // Connect control disabled during disconnecting (UX Refinement #3: the
       // orb replaced the legacy FilledButton, so its tap target must be null).
-      final orb = tester.widget<BrickPowerOrb>(
+      final orb = tester.widget<BrickPowerDial>(
         find.byKey(const ValueKey<String>('home_connect_toggle_button')),
       );
       expect(orb.onTap, isNull);

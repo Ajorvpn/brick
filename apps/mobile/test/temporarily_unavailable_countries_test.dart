@@ -132,9 +132,13 @@ void main() {
         );
 
         expect(find.byType(SnackBar), findsOneWidget);
-        expect(find.text('Smart Auto'), findsOneWidget);
+        final autoAction = find.descendant(
+          of: find.byType(SnackBar),
+          matching: find.text('Auto'),
+        );
+        expect(autoAction, findsOneWidget);
 
-        await tester.tap(find.text('Smart Auto'));
+        await tester.tap(autoAction);
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 200));
 

@@ -360,7 +360,7 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.byIcon(Icons.check_rounded), findsOneWidget);
+      expect(find.byIcon(BrickIcons.check), findsOneWidget);
       for (final element in find.byType(SimpleDialogOption).evaluate()) {
         expect(
           tester.getSize(find.byWidget(element.widget)).height,
@@ -381,7 +381,7 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.byIcon(Icons.check_rounded), findsOneWidget);
+      expect(find.byIcon(BrickIcons.check), findsOneWidget);
       for (final element in find.byType(SimpleDialogOption).evaluate()) {
         expect(
           tester.getSize(find.byWidget(element.widget)).height,

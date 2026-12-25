@@ -26,7 +26,6 @@ import 'package:mobile/core/providers/vpn_engine_provider.dart';
 import 'package:mobile/features/connection/domain/entities/connection_location_target.dart';
 import 'package:mobile/features/connection/presentation/providers/active_outbound_country_provider.dart';
 import 'package:mobile/features/connection/presentation/providers/active_server_provider.dart';
-import 'package:mobile/features/connection/presentation/providers/camera_permission_provider.dart';
 import 'package:mobile/features/connection/presentation/providers/connection_controller_provider.dart'
     show connectionControllerProvider;
 import 'package:mobile/features/connection/presentation/providers/temporarily_unavailable_countries_provider.dart';
@@ -182,9 +181,6 @@ Future<void> _pumpScreen(
       serverProfileRepositoryProvider.overrideWith(
         (ref) async => FakeServerProfileRepository(dataSource),
       ),
-      cameraPermissionServiceProvider.overrideWithValue(
-        const FakeCameraPermissionService(),
-      ),
       connectivitySourceProvider.overrideWithValue(connectivity),
       builtInFeedFetcherProvider.overrideWithValue(offlineDirectoryFetcher),
       ...extraOverrides,
@@ -202,6 +198,10 @@ Future<void> _tick(WidgetTester tester) async {
     await tester.pump(const Duration(milliseconds: 20));
   }
 }
+
+String? _activeLocationName(WidgetTester tester) => tester
+    .widget<Text>(find.byKey(const ValueKey<String>('home_active_server_name')))
+    .data;
 
 FakeServerProfileDataSource _seedCountries() {
   final dataSource = FakeServerProfileDataSource();
@@ -252,11 +252,15 @@ void main() {
         ],
       );
 
-      // The removed total badge was a bare integer next to `Servers`.
+      // The only numeric-only text left is the LOCATIONS header count; server
+      // counts stay removed.
       final numericOnlyTexts = tester
           .widgetList<Text>(find.byType(Text))
           .where((text) => RegExp(r'^\d+$').hasMatch(text.data?.trim() ?? ''));
-      expect(numericOnlyTexts, isEmpty);
+      expect(
+        numericOnlyTexts.map((text) => text.data).toList(),
+        equals(<String>['3']),
+      );
 
       // No "5 servers" / "1 server" style subtitles anywhere.
       expect(find.textContaining(RegExp(r'\b\d+ servers?\b')), findsNothing);
@@ -268,28 +272,32 @@ void main() {
         findsOneWidget,
       );
 
-      // The spotlight no longer interpolates a count either.
-      final spotlight = find.byKey(
-        const ValueKey<String>('servers_active_spotlight'),
+      // The Smart Auto card and the state subtitle stay count-free.
+      final autoCard = find.byKey(
+        const ValueKey<String>('server_location_auto'),
       );
-      expect(spotlight, findsOneWidget);
+      expect(autoCard, findsOneWidget);
       expect(
         find.descendant(
-          of: spotlight,
+          of: autoCard,
           matching: find.textContaining(RegExp(r'\d+ servers?')),
         ),
         findsNothing,
       );
 
-      // Country target spotlight is count-free after selecting a country.
+      // The state subtitle follows the selected country and stays count-free.
       await tester.tap(find.byKey(const ValueKey<String>('country_header_US')));
       await _tick(tester);
+      final subtitle = find.byKey(
+        const ValueKey<String>('servers_state_subtitle'),
+      );
+      expect(tester.widget<Text>(subtitle).data, contains('UNITED STATES'));
       expect(
         find.descendant(
-          of: spotlight,
-          matching: find.text('Auto-selects best server'),
+          of: autoCard,
+          matching: find.textContaining(RegExp(r'\d+ servers?')),
         ),
-        findsOneWidget,
+        findsNothing,
       );
     });
 
@@ -310,7 +318,13 @@ void main() {
         ],
       );
 
-      expect(find.text('Best server in this location'), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byKey(const ValueKey<String>('home_active_server_card')),
+          matching: find.text('United States'),
+        ),
+        findsOneWidget,
+      );
       expect(find.textContaining(RegExp('Auto-selected')), findsNothing);
       expect(find.textContaining(RegExp(r'\b\d+ servers?\b')), findsNothing);
     });
@@ -339,30 +353,33 @@ void main() {
         ],
       );
 
-      // Disconnected: generic subtitle, no country claim.
-      expect(find.text('Best available server'), findsOneWidget);
+      // Disconnected: Smart Auto, no country claim.
+      expect(_activeLocationName(tester), 'Auto');
+      expect(find.textContaining('Connected via'), findsNothing);
 
       engine.emit(const Connected());
       await _tick(tester);
-      // Connected but no winner reported yet: still generic.
-      expect(find.text('Best available server'), findsOneWidget);
+      // Connected but no winner reported yet: still Smart Auto.
+      expect(_activeLocationName(tester), 'Auto');
 
       tagController.add('proxy-1');
       await _tick(tester);
-      expect(find.text('Connected via 🇳🇱 Netherlands'), findsOneWidget);
-      expect(find.text('Best available server'), findsNothing);
+      // The winner heading updates with a transition.
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(_activeLocationName(tester), 'Netherlands');
 
       // Live switch to the other candidate.
       tagController.add('proxy-0');
       await _tick(tester);
-      expect(find.text('Connected via 🇺🇸 United States'), findsOneWidget);
-      expect(find.textContaining('Netherlands'), findsNothing);
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(_activeLocationName(tester), 'United States');
 
       // Disconnect clears the country immediately.
       engine.emit(const Disconnected());
       await _tick(tester);
+      await tester.pump(const Duration(milliseconds: 400));
       expect(find.textContaining('Connected via'), findsNothing);
-      expect(find.text('Best available server'), findsOneWidget);
+      expect(_activeLocationName(tester), 'Auto');
     });
 
     testWidgets('ServersScreen spotlight shows the resolved country', (
@@ -388,34 +405,18 @@ void main() {
         ],
       );
 
-      final spotlight = find.byKey(
-        const ValueKey<String>('servers_active_spotlight'),
-      );
-
       engine.emit(const Connected());
       await _tick(tester);
       tagController.add('proxy-1');
       await _tick(tester);
-      expect(
-        find.descendant(
-          of: spotlight,
-          matching: find.text('Connected via 🇳🇱 Netherlands'),
-        ),
-        findsOneWidget,
-      );
 
-      // The Smart Auto list card shows the same resolved country.
-      expect(find.text('Connected via 🇳🇱 Netherlands'), findsWidgets);
+      // The Smart Auto card names the resolved country.
+      expect(find.text('Connected via 🇳🇱 Netherlands'), findsOneWidget);
 
       tagController.add('proxy-0');
       await _tick(tester);
-      expect(
-        find.descendant(
-          of: spotlight,
-          matching: find.text('Connected via 🇺🇸 United States'),
-        ),
-        findsOneWidget,
-      );
+      expect(find.text('Connected via 🇺🇸 United States'), findsOneWidget);
+      expect(find.text('Connected via 🇳🇱 Netherlands'), findsNothing);
     });
 
     testWidgets('single-candidate sessions resolve without a urltest tag', (
@@ -441,7 +442,8 @@ void main() {
 
       engine.emit(const Connected());
       await _tick(tester);
-      expect(find.text('Connected via 🇳🇱 Netherlands'), findsOneWidget);
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(_activeLocationName(tester), 'Netherlands');
     });
 
     testWidgets('Persian locale renders resolved-country subtitles, not keys', (

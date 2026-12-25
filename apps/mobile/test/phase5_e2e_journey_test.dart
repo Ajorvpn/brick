@@ -18,6 +18,7 @@ import 'package:mobile/features/connection/presentation/screens/home_screen.dart
 import 'package:mobile/features/servers/presentation/providers/server_management_controller.dart';
 import 'package:mobile/features/servers/presentation/screens/servers_screen.dart';
 import 'package:mobile/main.dart';
+import 'package:ui_theme/ui_theme.dart' show BrickOrbState, BrickPowerDial;
 
 import 'localization_test_harness.dart';
 
@@ -46,7 +47,7 @@ const String _uuid4 = '44444444-5555-6666-7777-888888888888';
 
 const String _manualVlessUri =
     'vless://$_uuid1@node1.example.com:443?security=none#Germany%20Node%201';
-const String _qrVlessUri =
+const String _ukVlessUri =
     'vless://$_uuid2@node2.example.com:443?security=none#United%20Kingdom%20Node%202';
 const String _subVlessUri1 =
     'vless://$_uuid3@sub1.example.com:443?security=none#Japan%20Node%201';
@@ -84,11 +85,6 @@ void main() {
         dataSource: dataSource,
         preferencesRepository: fakePrefs,
         subscriptionFetcher: fetcher,
-        scannerBuilder: (context, onDetect) => ElevatedButton(
-          key: const ValueKey<String>('test_qr_scanner_trigger'),
-          onPressed: () => onDetect(_qrVlessUri),
-          child: const Text('Simulate Scan'),
-        ),
       );
 
       expect(find.byType(HomeScreen), findsOneWidget);
@@ -153,11 +149,10 @@ void main() {
         find.byKey(const ValueKey<String>('home_active_server_card')),
         findsOneWidget,
       );
-      expect(find.text('Smart Auto'), findsOneWidget);
-      expect(find.text('Best available server'), findsOneWidget);
+      expect(find.text('Auto'), findsWidgets);
 
       // =====================================================================
-      // STEP 3: Add a second standalone server via QR scan (P5-T3)
+      // STEP 3: Add a second standalone server via manual URI paste
       // =====================================================================
       await tester.tap(find.byKey(const ValueKey<String>('nav_tab_servers')));
       await tester.pumpAndSettle();
@@ -166,17 +161,12 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.byType(AddServerScreen), findsOneWidget);
-      await tester.tap(
-        find.byKey(const ValueKey<String>('add_server_scan_qr_button')),
-      );
-      await tester.pumpAndSettle();
-
-      expect(
-        find.byKey(const ValueKey<String>('test_qr_scanner_trigger')),
-        findsOneWidget,
+      await tester.enterText(
+        find.byKey(const ValueKey<String>('add_server_uri_field')),
+        _ukVlessUri,
       );
       await tester.tap(
-        find.byKey(const ValueKey<String>('test_qr_scanner_trigger')),
+        find.byKey(const ValueKey<String>('add_server_save_button')),
       );
       await tester.pumpAndSettle();
 
@@ -190,7 +180,7 @@ void main() {
         find.byKey(const ValueKey<String>('country_group_GB')),
         findsOneWidget,
       );
-      expect(find.text('United Kingdom'), findsOneWidget);
+      expect(find.text('United Kingdom'), findsWidgets);
 
       // =====================================================================
       // STEP 4: Import subscription URL yielding servers (P5-T4, P5-T5)
@@ -217,7 +207,7 @@ void main() {
       // Popped back to ServersScreen
       expect(find.byType(ServersScreen), findsOneWidget);
 
-      // Verify country grouping (manual DE, QR GB, subscription nodes ZZ)
+      // Verify country grouping (manual DE + GB, subscription nodes ZZ)
       expect(
         find.byKey(const ValueKey<String>('country_group_ZZ')),
         findsOneWidget,
@@ -252,7 +242,7 @@ void main() {
       final manualNode = allServers.firstWhere(
         (s) => s.name == 'Germany Node 1',
       );
-      final qrNode = allServers.firstWhere(
+      final ukNode = allServers.firstWhere(
         (s) => s.name == 'United Kingdom Node 2',
       );
       final subNode1 = allServers.firstWhere((s) => s.subscriptionId != null);
@@ -350,16 +340,15 @@ void main() {
       await tester.tap(find.byKey(const ValueKey<String>('nav_tab_home')));
       await tester.pumpAndSettle();
 
-      expect(find.text('United Kingdom'), findsOneWidget);
-      expect(find.text('Best server in this location'), findsOneWidget);
+      expect(find.text('United Kingdom'), findsWidgets);
 
       final connectToggle = find.byKey(
         const ValueKey<String>('home_connect_toggle_button'),
       );
       expect(connectToggle, findsOneWidget);
       expect(
-        find.descendant(of: connectToggle, matching: find.text('Connect')),
-        findsOneWidget,
+        tester.widget<BrickPowerDial>(connectToggle).state,
+        BrickOrbState.disconnected,
       );
 
       // Tap Connect toggle button
@@ -368,7 +357,7 @@ void main() {
 
       expect(engine.prepareCalls, equals(1));
       expect(engine.startCalls, hasLength(1));
-      expect(engine.startCalls.single.id, equals(qrNode.id));
+      expect(engine.startCalls.single.id, equals(ukNode.id));
       expect(engine.startCalls.single.name, equals('United Kingdom Node 2'));
 
       // Push Connected state from engine
@@ -376,10 +365,10 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 400));
 
-      // The orb hint switches to disconnect
+      // The dial switches to the connected state once the stream reports it.
       expect(
-        find.descendant(of: connectToggle, matching: find.text('Disconnect')),
-        findsOneWidget,
+        tester.widget<BrickPowerDial>(connectToggle).state,
+        BrickOrbState.connected,
       );
 
       // Push live traffic stats and verify ThroughputReadout
@@ -408,14 +397,14 @@ void main() {
       await tester.pump(const Duration(milliseconds: 400));
 
       expect(
-        find.descendant(of: connectToggle, matching: find.text('Connect')),
-        findsOneWidget,
+        tester.widget<BrickPowerDial>(connectToggle).state,
+        BrickOrbState.disconnected,
       );
 
       // Verify lastUsedAt was stamped on United Kingdom Node 2
       final finalServers = await buildRepository(dataSource).getAll();
-      final finalQrNode = finalServers.firstWhere((s) => s.id == qrNode.id);
-      expect(finalQrNode.lastUsedAt, isNotNull);
+      final finalUkNode = finalServers.firstWhere((s) => s.id == ukNode.id);
+      expect(finalUkNode.lastUsedAt, isNotNull);
     });
   });
 }

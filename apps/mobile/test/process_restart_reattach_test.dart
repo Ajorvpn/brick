@@ -72,7 +72,7 @@ class _DelayedStatusVpnEngine extends FakeVpnEngine {
 /// Pumps exactly one bounded frame pair instead of `pumpAndSettle()`.
 ///
 /// The redesigned `HomeScreen` intentionally keeps repeating tickers running
-/// (`BrickPowerOrb` breathing/rotation, `_HomeBeaconIcon` pulse) whenever a
+/// (`BrickPowerDial` breathing/rotation, `_HomeBeaconIcon` pulse) whenever a
 /// tunnel is active or transitioning, so `pumpAndSettle()` can never settle
 /// there — it throws after its timeout. Bounded pumps advance the state
 /// machine deterministically without waiting for animations to stop.
@@ -205,7 +205,7 @@ void main() {
       // Authoritative connection state is Connected immediately upon settling
       expect(container.read(connectionStateProvider).value, isA<Connected>());
       expect(container.read(activeServerProvider)?.id, equals(profile.id));
-      expect(find.textContaining('Smart Auto'), findsWidgets);
+      expect(find.textContaining('Auto'), findsWidgets);
 
       // Coordinators re-arm
       expect(container.read(killSwitchProvider), isA<KillSwitchArmed>());
@@ -254,8 +254,38 @@ void main() {
         ),
       );
       await tester.pump(const Duration(milliseconds: 100));
-      expect(find.text('3.0 KiB up / 6.0 KiB down'), findsOneWidget);
-      expect(find.text('Speed: ↑ 2.0 KiB/s · ↓ 4.0 KiB/s'), findsOneWidget);
+      expect(
+        tester
+            .widget<Text>(
+              find.byKey(const ValueKey<String>('session_traffic_up_total')),
+            )
+            .data,
+        equals('3.0 KiB'),
+      );
+      expect(
+        tester
+            .widget<Text>(
+              find.byKey(const ValueKey<String>('session_traffic_down_total')),
+            )
+            .data,
+        equals('6.0 KiB'),
+      );
+      expect(
+        tester
+            .widget<Text>(
+              find.byKey(const ValueKey<String>('session_traffic_up_speed')),
+            )
+            .data,
+        equals('2.0 KiB/s'),
+      );
+      expect(
+        tester
+            .widget<Text>(
+              find.byKey(const ValueKey<String>('session_traffic_down_speed')),
+            )
+            .data,
+        equals('4.0 KiB/s'),
+      );
 
       // Live log capture via structuredLogEntriesProvider
       engine.emitLog('2026-11-06 12:00:00 INFO Post-restart log line');
@@ -305,7 +335,7 @@ void main() {
       engine.emit(const Connected());
       await _settleAnimated(tester);
       expect(container.read(activeServerProvider)?.id, equals(profile2.id));
-      expect(find.textContaining('Smart Auto'), findsWidgets);
+      expect(find.textContaining('Auto'), findsWidgets);
 
       // Clean disconnect works in relaunched process
       final discRes = await container
@@ -345,10 +375,10 @@ void main() {
 
       // On initial frame before 200ms delay elapses:
       // ConnectionStateBadge shows "Checking...", NOT "Disconnected"
-      final badgeChip = tester.widget<Chip>(
-        find.byKey(const ValueKey<String>('connection_state_badge')),
+      final badgeChip = tester.widget<Text>(
+        find.byKey(const ValueKey<String>('home_status_label')),
       );
-      expect((badgeChip.label as Text).data, equals('Checking...'));
+      expect(badgeChip.data, equals('Checking...'));
       expect(find.text('Disconnected'), findsNothing);
 
       // Also check SessionInfoPanel renders "Checking..."
@@ -407,31 +437,27 @@ void main() {
       await tester.pump();
 
       // On frame 0, pre-warmed state is already Connected
-      final prewarmedBadge = tester.widget<Chip>(
-        find.byKey(const ValueKey<String>('connection_state_badge')),
+      final prewarmedBadge = tester.widget<Text>(
+        find.byKey(const ValueKey<String>('home_status_label')),
       );
-      expect((prewarmedBadge.label as Text).data, equals('Connected'));
+      expect(prewarmedBadge.data, equals('Connected'));
       expect(find.text('Checking...'), findsNothing);
       expect(find.text('Disconnected'), findsNothing);
 
       // Frame-0 assertions: SessionInfoPanel already displays Tunnel & Location
       expect(find.text('Tunnel: Connected'), findsOneWidget);
-      expect(find.text('Location: Smart Auto'), findsOneWidget);
+      expect(find.text('Location: Auto'), findsOneWidget);
 
       // Frame-0 assertion: the orb's connect toggle is already in the
       // Connected state and offers Disconnect (UX Refinement #3 replaced the
-      // legacy FilledButton with BrickPowerOrb).
+      // legacy FilledButton with BrickPowerDial).
       final toggleFinder = find.byKey(
         const ValueKey<String>('home_connect_toggle_button'),
       );
       expect(toggleFinder, findsOneWidget);
       expect(
-        tester.widget<BrickPowerOrb>(toggleFinder).state,
+        tester.widget<BrickPowerDial>(toggleFinder).state,
         BrickOrbState.connected,
-      );
-      expect(
-        find.descendant(of: toggleFinder, matching: find.text('Disconnect')),
-        findsOneWidget,
       );
 
       await tester.pumpWidget(const SizedBox.shrink());

@@ -16,7 +16,6 @@ void main() {
         'android.permission.FOREGROUND_SERVICE_SPECIAL_USE',
         'android.permission.POST_NOTIFICATIONS',
         'android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS',
-        'android.permission.CAMERA',
       };
 
       const prohibitedInvasivePermissions = <String>[
@@ -30,6 +29,7 @@ void main() {
         'android.permission.QUERY_ALL_PACKAGES',
         'android.permission.SYSTEM_ALERT_WINDOW',
         'android.permission.INSTALL_PACKAGES',
+        'android.permission.CAMERA',
       ];
 
       final manifestFiles = [

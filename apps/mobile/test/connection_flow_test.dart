@@ -21,11 +21,11 @@ import 'package:mobile/features/connection/presentation/providers/connection_sta
 import 'package:mobile/features/connection/presentation/screens/add_server_screen.dart';
 import 'package:mobile/features/connection/presentation/screens/home_screen.dart';
 import 'package:mobile/main.dart';
-import 'package:ui_theme/ui_theme.dart' show BrickPowerOrb;
+import 'package:ui_theme/ui_theme.dart' show BrickPowerDial;
 
 import 'localization_test_harness.dart';
 
-/// Flushes pending frames without waiting for the [BrickPowerOrb]'s repeating
+/// Flushes pending frames without waiting for the [BrickPowerDial]'s repeating
 /// state animations to settle — connecting, connected, reconnecting,
 /// disconnecting and kill-switch states never stop scheduling frames, so a
 /// `pumpAndSettle()` there would time out.
@@ -39,12 +39,10 @@ Future<void> pumpBounded(WidgetTester tester) async {
 /// Reads the descendant [Text]'s `data` rather than casting `Chip.label`,
 /// because `Chip.label` is a `Widget`, not a `String`.
 String badgeText(WidgetTester tester) {
-  final label = tester.widget<Chip>(find.byKey(badgeKey)).label;
-  return (label as Text).data!;
+  return tester
+      .widget<Text>(find.byKey(const ValueKey<String>('home_status_label')))
+      .data!;
 }
-
-/// The key on the connection state badge's [Chip].
-const Key badgeKey = ValueKey<String>('connection_state_badge');
 
 /// A [VpnEngine] fake whose [prepare] is rejected (permission denied),
 /// used to verify [ConnectionController.connect] aborts without starting.
@@ -254,12 +252,11 @@ void main() {
         find.byKey(const ValueKey<String>('home_active_server_card')),
         findsOneWidget,
       );
-      expect(find.text('Smart Auto'), findsOneWidget);
+      expect(find.text('Auto'), findsWidgets);
       final activeName = tester.widget<Text>(
         find.byKey(const ValueKey<String>('home_active_server_name')),
       );
-      expect(activeName.data, 'Smart Auto');
-      expect(find.text('Best available server'), findsOneWidget);
+      expect(activeName.data, 'Auto');
       expect(
         find.byKey(const ValueKey<String>('home_active_server_endpoint')),
         findsNothing,
@@ -497,7 +494,10 @@ void main() {
 
       engine.emit(const Disconnected());
       await pumpBounded(tester);
-      expect(badgeText(tester), 'Disconnected');
+      // The tunnel is Disconnected; auto-reconnect arms on the drop so the
+      // status line switches to Reconnecting.
+      expect(find.text('Tunnel: Disconnected'), findsOneWidget);
+      expect(badgeText(tester), 'Reconnecting');
     });
 
     testWidgets('an accepted start() alone does NOT show Connected', (
@@ -570,11 +570,18 @@ void main() {
       final engine = FakeVpnEngine();
       addTearDown(engine.dispose);
 
+      final dataSource = FakeServerProfileDataSource();
+      await buildRepository(dataSource).addServer(validVlessUri);
+
       await pumpConnectionMaterialApp(
         tester,
         const HomeScreen(),
         engine: engine,
+        dataSource: dataSource,
       );
+
+      engine.emit(const Connected());
+      await pumpBounded(tester);
 
       engine.emitStats(
         TrafficStats(
@@ -583,13 +590,16 @@ void main() {
           timestamp: DateTime.utc(2026),
         ),
       );
-      await tester.pumpAndSettle();
+      await tester.pump(const Duration(milliseconds: 300));
 
-      final readout = tester.widget<Text>(
-        find.byKey(const ValueKey<String>('throughput_readout')),
-      );
-      expect(readout.data, contains('2.0 KiB'));
-      expect(readout.data, contains('1.0 MiB'));
+      final upTotal = tester.widgetList<Text>(
+        find.byKey(const ValueKey<String>('session_traffic_up_total')),
+      ).first;
+      final downTotal = tester.widgetList<Text>(
+        find.byKey(const ValueKey<String>('session_traffic_down_total')),
+      ).first;
+      expect(upTotal.data, '2.0 KiB');
+      expect(downTotal.data, '1.0 MiB');
     });
 
     testWidgets(
@@ -598,10 +608,14 @@ void main() {
         final engine = FakeVpnEngine();
         addTearDown(engine.dispose);
 
+        final dataSource = FakeServerProfileDataSource();
+        await buildRepository(dataSource).addServer(validVlessUri);
+
         await pumpConnectionMaterialApp(
           tester,
           const HomeScreen(),
           engine: engine,
+          dataSource: dataSource,
         );
 
         engine.emit(const Connected());
@@ -798,7 +812,7 @@ void main() {
       engine.emit(const Disconnecting());
       await pumpBounded(tester);
 
-      final orb = tester.widget<BrickPowerOrb>(toggleFinder);
+      final orb = tester.widget<BrickPowerDial>(toggleFinder);
       expect(orb.onTap, isNull);
     });
 
@@ -855,7 +869,7 @@ void main() {
         final ukServer = servers[1];
 
         // Home starts on Smart Auto by default.
-        expect(find.text('Smart Auto'), findsOneWidget);
+        expect(find.text('Auto'), findsWidgets);
 
         // Select United Kingdom on the Servers tab.
         await tester.tap(find.byKey(const ValueKey<String>('nav_tab_servers')));
@@ -868,8 +882,7 @@ void main() {
         // Back on Home, the dashboard shows United Kingdom and connects it.
         await tester.tap(find.byKey(const ValueKey<String>('nav_tab_home')));
         await tester.pumpAndSettle();
-        expect(find.text('United Kingdom'), findsOneWidget);
-        expect(find.text('Best server in this location'), findsOneWidget);
+        expect(find.text('United Kingdom'), findsWidgets);
 
         await tester.tap(
           find.byKey(const ValueKey<String>('home_connect_toggle_button')),

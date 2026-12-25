@@ -14,12 +14,9 @@ import 'localization_test_harness.dart';
 
 /// The label currently shown in the connection state badge.
 String _badgeText(WidgetTester tester) {
-  final label = tester
-      .widget<Chip>(
-        find.byKey(const ValueKey<String>('connection_state_badge')),
-      )
-      .label;
-  return (label as Text).data!;
+  return tester
+      .widget<Text>(find.byKey(const ValueKey<String>('home_status_label')))
+      .data!;
 }
 
 /// Simulates the app transitioning into the background / paused state,
@@ -43,7 +40,7 @@ void _simulateAppResumed(WidgetTester tester) {
 /// Pumps exactly one bounded frame pair instead of `pumpAndSettle()`.
 ///
 /// The redesigned `HomeScreen` intentionally keeps repeating tickers running
-/// (`BrickPowerOrb` breathing/rotation, `_HomeBeaconIcon` pulse) whenever a
+/// (`BrickPowerDial` breathing/rotation, `_HomeBeaconIcon` pulse) whenever a
 /// tunnel is active or transitioning, so `pumpAndSettle()` can never settle
 /// there — it throws after its timeout. Bounded pumps advance the state
 /// machine deterministically without waiting for animations to stop.
@@ -86,48 +83,48 @@ void main() {
   setUpAll(initTestLocalization);
 
   group('AppLifecycleListener & Native State Resync (P4-T1)', () {
-    testWidgets(
-      'silent native disconnect while paused is reconciled immediately on '
-      'resume',
-      (tester) async {
-        final engine = FakeVpnEngine();
-        final dataSource = FakeServerProfileDataSource();
-        addTearDown(engine.dispose);
+    testWidgets('silent native disconnect while paused reconciles on resume', (
+      tester,
+    ) async {
+      final engine = FakeVpnEngine();
+      final dataSource = FakeServerProfileDataSource();
+      addTearDown(engine.dispose);
 
-        // 1. Initial state is Connected.
-        engine.emit(const Connected());
+      // 1. Initial state is Connected.
+      engine.emit(const Connected());
 
-        await _pumpBoundedHome(
-          tester,
-          const HomeScreen(),
-          engine: engine,
-          dataSource: dataSource,
-        );
+      await _pumpBoundedHome(
+        tester,
+        const HomeScreen(),
+        engine: engine,
+        dataSource: dataSource,
+      );
 
-        expect(_badgeText(tester), 'Connected');
+      expect(_badgeText(tester), 'Connected');
 
-        // 2. Simulate OS suspending the app (going to background/paused).
-        _simulateAppPaused(tester);
-        await tester.pump();
+      // 2. Simulate OS suspending the app (going to background/paused).
+      _simulateAppPaused(tester);
+      await tester.pump();
 
-        // 3. Silently drop the native VPN while suspended (no stream event
-        // emitted because the EventChannel was suspended/missed).
-        engine.lastState = const Disconnected();
+      // 3. Silently drop the native VPN while suspended (no stream event
+      // emitted because the EventChannel was suspended/missed).
+      engine.lastState = const Disconnected();
 
-        // The badge must still show Connected while paused (VM was suspended).
-        expect(_badgeText(tester), 'Connected');
+      // The badge must still show Connected while paused (VM was suspended).
+      expect(_badgeText(tester), 'Connected');
 
-        // 4. Simulate app returning to foreground (resumed).
-        _simulateAppResumed(tester);
+      // 4. Simulate app returning to foreground (resumed).
+      _simulateAppResumed(tester);
 
-        // Allow microtasks and stream events from getStatus() to resolve.
-        await tester.runAsync(() => Future<void>.delayed(Duration.zero));
-        await _settleAnimated(tester);
+      // Allow microtasks and stream events from getStatus() to resolve.
+      await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+      await _settleAnimated(tester);
 
-        // 5. Assert badge instantly updated to Disconnected without user input.
-        expect(_badgeText(tester), 'Disconnected');
-      },
-    );
+      // 5. The tunnel is reconciled to Disconnected without user input and
+      // auto-reconnect arms on the drop, so the status line reads Reconnecting.
+      expect(find.text('Tunnel: Disconnected'), findsOneWidget);
+      expect(_badgeText(tester), 'Reconnecting');
+    });
 
     testWidgets(
       'silent native connect while paused is reconciled immediately on resume',
@@ -218,8 +215,10 @@ void main() {
         await tester.runAsync(() => Future<void>.delayed(Duration.zero));
         await _settleAnimated(tester);
 
-        // Should render localized connection error
-        expect(_badgeText(tester), 'Connection error');
+        // Engine reports the localized connection error; auto-reconnect is
+        // armed on the drop, so the status line reads Reconnecting.
+        expect(find.text('Tunnel: Connection error'), findsOneWidget);
+        expect(_badgeText(tester), 'Reconnecting');
       },
     );
 
@@ -253,7 +252,8 @@ void main() {
         await tester.runAsync(() => Future<void>.delayed(Duration.zero));
         await _settleAnimated(tester);
 
-        expect(_badgeText(tester), 'Disconnected');
+        expect(find.text('Tunnel: Disconnected'), findsOneWidget);
+        expect(_badgeText(tester), 'Reconnecting');
       },
     );
   });

@@ -18,7 +18,6 @@ import 'package:mobile/core/presentation/widgets/app_shell.dart';
 import 'package:mobile/core/providers/app_preferences_provider.dart';
 import 'package:mobile/core/providers/server_profile_repository_provider.dart';
 import 'package:mobile/core/providers/vpn_engine_provider.dart';
-import 'package:mobile/features/connection/presentation/providers/camera_permission_provider.dart';
 import 'package:mobile/features/connection/presentation/screens/home_screen.dart';
 import 'package:mobile/features/onboarding/presentation/screens/onboarding_screen.dart';
 import 'package:mobile/features/servers/presentation/screens/servers_screen.dart';
@@ -216,9 +215,6 @@ List<Object> _serversOverrides(
     vpnEngineProvider.overrideWithValue(engine),
     serverProfileRepositoryProvider.overrideWith(
       (ref) async => FakeServerProfileRepository(dataSource),
-    ),
-    cameraPermissionServiceProvider.overrideWithValue(
-      const FakeCameraPermissionService(),
     ),
     connectivitySourceProvider.overrideWithValue(connectivity),
   ];
@@ -578,7 +574,7 @@ void main() {
       final orbNode = tester.getSemantics(
         find
             .descendant(
-              of: find.byType(BrickPowerOrb),
+              of: find.byType(BrickPowerDial),
               matching: find.byType(Semantics),
             )
             .first,

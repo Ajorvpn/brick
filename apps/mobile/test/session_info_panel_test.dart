@@ -170,7 +170,7 @@ void main() {
         container.invalidate(savedServersProvider);
         await tester.pumpAndSettle();
 
-        expect(find.text('Location: Smart Auto'), findsOneWidget);
+        expect(find.text('Location: Auto'), findsOneWidget);
 
         // Add a second server in United Kingdom and select its country target
         await repo.addServer(

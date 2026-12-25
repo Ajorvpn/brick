@@ -7,7 +7,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mobile/features/connection/presentation/screens/add_server_screen.dart';
 import 'package:mobile/features/connection/presentation/screens/add_subscription_screen.dart';
 import 'package:mobile/features/connection/presentation/screens/home_screen.dart';
-import 'package:mobile/features/connection/presentation/screens/qr_scan_screen.dart';
 import 'package:mobile/features/logs/presentation/screens/logs_screen.dart';
 import 'package:mobile/features/servers/presentation/screens/servers_screen.dart';
 import 'package:mobile/features/settings/presentation/screens/settings_screen.dart';
@@ -65,12 +64,12 @@ void main() {
         overrides: repositoryOverride(),
       );
 
-      // HomeScreen renders the brand-bar title, the guided empty state and the
-      // orb hints; it does NOT render `home.label` ('Home') anywhere.
-      expect(find.text('Brick VPN'), findsOneWidget);
+      // HomeScreen renders the hero heading and the guided empty state; it
+      // does NOT render `home.label` ('Home') anywhere.
+      expect(find.text('Connect to'), findsOneWidget);
+      expect(find.text('Network'), findsOneWidget);
       expect(find.text('No saved servers yet'), findsOneWidget);
       expect(find.text('Browse Servers'), findsOneWidget);
-      expect(find.text('Select'), findsOneWidget);
       expect(
         find.text(
           'Pick a location from the Servers tab to start a secure '
@@ -150,97 +149,10 @@ void main() {
       expect(find.widgetWithText(AppBar, 'Add Server'), findsOneWidget);
       expect(find.text('Server URI'), findsOneWidget);
       expect(find.text('Save'), findsOneWidget);
-      expect(find.text('Scan QR Code'), findsOneWidget);
       expect(find.text('add_server.title'), findsNothing);
       expect(find.text('add_server.uri_label'), findsNothing);
       expect(find.text('add_server.save'), findsNothing);
-      expect(find.text('add_server.scan_qr'), findsNothing);
     });
-
-    testWidgets('QrScanScreen renders translated strings in granted state', (
-      tester,
-    ) async {
-      await pumpLocalizedApp(
-        tester,
-        localizedMaterialApp(
-          home: QrScanScreen(
-            scannerBuilder: (context, onDetect) => const SizedBox(),
-          ),
-        ),
-        overrides: repositoryOverride(),
-      );
-
-      expect(find.widgetWithText(AppBar, 'Scan QR Code'), findsOneWidget);
-      expect(
-        find.text('Point your camera at a server QR code'),
-        findsOneWidget,
-      );
-      expect(find.text('Cancel'), findsOneWidget);
-      expect(find.text('qr_scan.title'), findsNothing);
-      expect(find.text('qr_scan.instruction'), findsNothing);
-      expect(find.text('qr_scan.cancel'), findsNothing);
-    });
-
-    testWidgets('QrScanScreen renders translated strings in denied state', (
-      tester,
-    ) async {
-      await pumpLocalizedApp(
-        tester,
-        localizedMaterialApp(
-          home: QrScanScreen(
-            scannerBuilder: (context, onDetect) => const SizedBox(),
-          ),
-        ),
-        overrides: repositoryOverride(
-          null,
-          const FakeCameraPermissionService(
-            status: CameraPermissionStatus.denied,
-          ),
-        ),
-      );
-
-      expect(
-        find.text('Camera permission is required to scan QR codes.'),
-        findsOneWidget,
-      );
-      expect(find.text('Grant Permission'), findsOneWidget);
-      expect(find.text('qr_scan.permission_denied'), findsNothing);
-      expect(find.text('qr_scan.request_permission'), findsNothing);
-    });
-
-    testWidgets(
-      'QrScanScreen renders translated strings in permanentlyDenied state',
-      (tester) async {
-        await pumpLocalizedApp(
-          tester,
-          localizedMaterialApp(
-            home: QrScanScreen(
-              scannerBuilder: (context, onDetect) => const SizedBox(),
-            ),
-          ),
-          overrides: repositoryOverride(
-            null,
-            const FakeCameraPermissionService(
-              status: CameraPermissionStatus.permanentlyDenied,
-            ),
-          ),
-        );
-
-        expect(
-          find.text(
-            'Camera permission is permanently denied. Please enable it in '
-            'system settings.',
-          ),
-          findsOneWidget,
-        );
-        expect(find.text('Open Settings'), findsOneWidget);
-        expect(
-          find.text('qr_scan.permission_permanently_denied'),
-          findsNothing,
-        );
-        expect(find.text('qr_scan.open_settings'), findsNothing);
-      },
-    );
 
     testWidgets('AddSubscriptionScreen renders translated strings, not keys', (
       tester,
@@ -279,10 +191,10 @@ void main() {
         startLocale: const Locale('fa'),
       );
 
-      expect(find.text('Brick VPN'), findsOneWidget);
+      expect(find.text('اتصال به'), findsOneWidget);
+      expect(find.text('شبکه'), findsOneWidget);
       expect(find.text('هنوز سروری ذخیره نشده است'), findsOneWidget);
       expect(find.text('مرور سرورها'), findsOneWidget);
-      expect(find.text('انتخاب'), findsOneWidget);
       // `home.label` is translated but HomeScreen never renders it, so the
       // Persian value must be absent — this pins the assertion to the keys the
       // screen actually uses.
@@ -308,7 +220,6 @@ void main() {
       expect(find.widgetWithText(AppBar, 'افزودن سرور'), findsOneWidget);
       expect(find.text('URI سرور'), findsOneWidget);
       expect(find.text('ذخیره'), findsOneWidget);
-      expect(find.text('اسکن کد QR'), findsOneWidget);
       expect(find.text('Add Server'), findsNothing);
       expect(find.text('add_server.title'), findsNothing);
       expect(
@@ -320,25 +231,6 @@ void main() {
         TextDirection.ltr,
         reason: 'A server URI must stay LTR inside an RTL UI',
       );
-
-      // QrScanScreen also renders Persian via .tr().
-      await pumpLocalizedApp(
-        tester,
-        localizedMaterialApp(
-          home: QrScanScreen(
-            scannerBuilder: (context, onDetect) => const SizedBox(),
-          ),
-        ),
-        assetLoader: loader,
-        overrides: repositoryOverride(),
-        startLocale: const Locale('fa'),
-      );
-
-      expect(find.widgetWithText(AppBar, 'اسکن کد QR'), findsOneWidget);
-      expect(find.text('دوربین را به سمت کد QR سرور بگیرید'), findsOneWidget);
-      expect(find.text('لغو'), findsOneWidget);
-      expect(find.text('Scan QR Code'), findsNothing);
-      expect(find.text('qr_scan.title'), findsNothing);
 
       // AddSubscriptionScreen renders Persian and keeps its URL field LTR.
       await pumpLocalizedApp(

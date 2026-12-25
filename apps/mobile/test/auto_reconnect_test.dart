@@ -189,6 +189,69 @@ void main() {
     });
 
     testWidgets(
+      'Initial connection failure does not enter the auto-reconnect loop',
+      (tester) async {
+        final profile = await _seedServer(dataSource);
+
+        await pumpConnectionMaterialApp(
+          tester,
+          const Scaffold(body: SessionInfoPanel()),
+          engine: engine,
+          dataSource: dataSource,
+          connectivitySource: fakeConnectivity,
+          preferencesRepository: fakePrefs,
+        );
+
+        final container = ProviderScope.containerOf(
+          tester.element(find.byType(SessionInfoPanel)),
+        );
+        final metricsSub = container.listen(
+          sessionTrafficMetricsProvider,
+          (previous, next) {},
+        );
+        addTearDown(metricsSub.close);
+
+        await container
+            .read(connectionControllerProvider.notifier)
+            .connect(profile);
+        engine.emit(const Connecting());
+        await tester.pump();
+        engine.emit(
+          const Error(PlatformError('DATA_PLANE_UNREACHABLE: failed')),
+        );
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 100));
+
+        expect(
+          container.read(autoReconnectProvider),
+          equals(const AutoReconnectIdle()),
+        );
+        expect(
+          container.read(autoReconnectProvider.notifier).isUserSessionActive,
+          isFalse,
+        );
+        expect(
+          container.read(connectionStateProvider).value,
+          isA<Error>(),
+        );
+
+        // Past the first backoff window and beyond: no retry is dispatched,
+        // the red Error state stays visible for the user.
+        await tester.pump(const Duration(seconds: 3));
+        expect(engine.startCalls.length, equals(1));
+        expect(engine.prepareCalls, equals(1));
+        expect(
+          container.read(connectionStateProvider).value,
+          isA<Error>(),
+        );
+        expect(
+          container.read(autoReconnectProvider),
+          equals(const AutoReconnectIdle()),
+        );
+      },
+    );
+
+    testWidgets(
       'Invariant 2: Never connected — app boots disconnected, network changes '
       'do NOT trigger connect',
       (tester) async {

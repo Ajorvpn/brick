@@ -1167,8 +1167,7 @@ void main() {
         await tester.tap(find.byKey(const ValueKey<String>('nav_tab_home')));
         await tester.pumpAndSettle();
 
-        expect(find.text('United Kingdom'), findsOneWidget);
-        expect(find.text('Best server in this location'), findsOneWidget);
+        expect(find.text('United Kingdom'), findsWidgets);
 
         // Tap the dashboard orb
         await tester.tap(

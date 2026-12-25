@@ -16,7 +16,6 @@ import 'package:mobile/features/connection/domain/usecases/build_server_profile.
 import 'package:mobile/features/connection/presentation/screens/add_server_screen.dart';
 import 'package:mobile/features/connection/presentation/screens/add_subscription_screen.dart';
 import 'package:mobile/features/connection/presentation/screens/home_screen.dart';
-import 'package:mobile/features/connection/presentation/screens/qr_scan_screen.dart';
 import 'package:mobile/features/servers/data/repositories/file_server_profile_repository.dart';
 import 'package:mobile/features/servers/domain/entities/subscription_metadata.dart';
 import 'package:mobile/main.dart';
@@ -442,74 +441,6 @@ void main() {
       await tester.tap(saveBtn);
       await tester.pumpAndSettle();
       expect(find.byType(AddServerScreen), findsOneWidget);
-      expect(dataSource.records, isEmpty);
-    });
-
-    testWidgets('Test 3: QrScanScreen hostile barcode security', (
-      tester,
-    ) async {
-      final engine = FakeVpnEngine();
-      final dataSource = FakeServerProfileDataSource();
-      addTearDown(engine.dispose);
-
-      Future<void> Function(String rawValue)? onDetectCallback;
-
-      Widget mockScanner(
-        BuildContext context,
-        Future<void> Function(String rawValue) onDetect,
-      ) {
-        onDetectCallback = onDetect;
-        return ElevatedButton(
-          key: const ValueKey<String>('mock_scan_button'),
-          onPressed: () {},
-          child: const Text('Scan'),
-        );
-      }
-
-      await pumpConnectionApp(
-        tester,
-        const MyApp(),
-        engine: engine,
-        dataSource: dataSource,
-        scannerBuilder: mockScanner,
-      );
-
-      // Navigate to QR Scan Screen
-      unawaited(tester.element(find.byType(HomeScreen)).push('/add-server'));
-      await tester.pumpAndSettle();
-      await tester.tap(
-        find.byKey(const ValueKey<String>('add_server_scan_qr_button')),
-      );
-      await tester.pumpAndSettle();
-      expect(find.byType(QrScanScreen), findsOneWidget);
-      expect(onDetectCallback, isNotNull);
-
-      // 1. Hostile QR payload: malformed URI with sensitive token
-      const qrSecret = 'qrSecretToken888';
-      await onDetectCallback!('trojan://$qrSecret@example.com:999999');
-      await tester.pumpAndSettle();
-
-      // Verified: error surfaced safely, secret never echoed, remains on screen
-      expect(find.byType(QrScanScreen), findsOneWidget);
-      expect(find.textContaining(qrSecret), findsNothing);
-      expect(dataSource.records, isEmpty);
-
-      // 2. Hostile QR payload: subscription URL scanned in server QR screen
-      const qrSubToken = 'qrSubscriptionToken555';
-      await onDetectCallback!(
-        'https://sub.example.com/subscribe?token=$qrSubToken',
-      );
-      await tester.pumpAndSettle();
-
-      // Verified: rejected as subscription, secret never echoed, unlocks
-      expect(find.byType(QrScanScreen), findsOneWidget);
-      expect(find.textContaining(qrSubToken), findsNothing);
-      expect(dataSource.records, isEmpty);
-
-      // 3. Hostile QR payload: malformed UTF-8 / non-URI junk
-      await onDetectCallback!(':::malformed/percent%ZZ//junk:::');
-      await tester.pumpAndSettle();
-      expect(find.byType(QrScanScreen), findsOneWidget);
       expect(dataSource.records, isEmpty);
     });
 

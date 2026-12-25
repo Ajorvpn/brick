@@ -17,7 +17,7 @@ import 'package:mobile/features/connection/presentation/providers/connection_sta
 import 'package:mobile/features/connection/presentation/providers/kill_switch_provider.dart';
 import 'package:mobile/features/connection/presentation/widgets/connection_state_badge.dart';
 import 'package:mobile/features/connection/presentation/widgets/session_info_panel.dart';
-import 'package:mobile/features/connection/presentation/widgets/throughput_readout.dart';
+import 'package:mobile/features/connection/presentation/widgets/session_traffic_card.dart';
 import 'package:ui_theme/ui_theme.dart';
 
 import 'localization_test_harness.dart';
@@ -162,8 +162,8 @@ void main() {
   );
 
   testWidgets(
-    'Test 2: ThroughputReadout renders in a BrickGlassCard with tabular '
-    'figures, stats-error fallback and zero overflow at 360dp',
+    'Test 2: SessionTrafficCard renders tabular figures, the stats-error '
+    'fallback and zero overflow at 360dp',
     (tester) async {
       tester.view.devicePixelRatio = 1.0;
       tester.view.physicalSize = const Size(360, 640);
@@ -182,7 +182,13 @@ void main() {
             themeMode: themeMode,
             home: const Padding(
               padding: EdgeInsets.all(BrickSpacing.md),
-              child: Center(child: ThroughputReadout()),
+              child: Center(
+                child: SizedBox(
+                  width: 212,
+                  height: 212,
+                  child: SessionTrafficCard(),
+                ),
+              ),
             ),
           ),
           engine: engine,
@@ -191,14 +197,24 @@ void main() {
         engine.emit(const Connected());
         await tester.pumpAndSettle();
 
-        expect(find.byType(BrickGlassCard), findsOneWidget);
-        expect(
-          find.byKey(const ValueKey<String>('throughput_readout')),
-          findsOneWidget,
-        );
+        expect(find.byType(SessionTrafficCard), findsOneWidget);
+
+        for (final key in const [
+          'session_traffic_down_speed',
+          'session_traffic_up_speed',
+          'session_traffic_down_total',
+          'session_traffic_up_total',
+          'session_traffic_timer',
+        ]) {
+          expect(
+            find.byKey(ValueKey<String>(key)),
+            findsOneWidget,
+            reason: 'Session traffic card must show $key',
+          );
+        }
 
         final speedText = tester.widget<Text>(
-          find.byKey(const ValueKey<String>('throughput_speed_readout')),
+          find.byKey(const ValueKey<String>('session_traffic_down_speed')),
         );
         expect(
           speedText.style?.fontFeatures,
@@ -207,14 +223,14 @@ void main() {
         );
 
         final totalsText = tester.widget<Text>(
-          find.byKey(const ValueKey<String>('throughput_readout')),
+          find.byKey(const ValueKey<String>('session_traffic_down_total')),
         );
         expect(
           totalsText.style?.fontFeatures,
           contains(const FontFeature.tabularFigures()),
           reason: 'Cumulative totals must use tabular figures',
         );
-        expect(totalsText.style?.fontWeight, FontWeight.w500);
+        expect(totalsText.style?.fontWeight, FontWeight.w700);
         expect(tester.takeException(), isNull);
 
         // Stats error surfaces the localized fallback without throwing.
@@ -223,11 +239,7 @@ void main() {
 
         expect(find.text('Traffic data unavailable'), findsOneWidget);
         expect(
-          find.byKey(const ValueKey<String>('throughput_readout')),
-          findsOneWidget,
-        );
-        expect(
-          find.byKey(const ValueKey<String>('throughput_speed_readout')),
+          find.byKey(const ValueKey<String>('session_traffic_down_speed')),
           findsNothing,
         );
         expect(tester.takeException(), isNull);
@@ -378,7 +390,7 @@ void main() {
                   children: [
                     Center(child: ConnectionStateBadge()),
                     SizedBox(height: BrickSpacing.md),
-                    ThroughputReadout(),
+                    SizedBox(height: 212, child: SessionTrafficCard()),
                     SizedBox(height: BrickSpacing.md),
                     SessionInfoPanel(),
                   ],
@@ -392,7 +404,7 @@ void main() {
           await tester.pump(const Duration(milliseconds: 200));
 
           expect(find.byType(ConnectionStateBadge), findsOneWidget);
-          expect(find.byType(ThroughputReadout), findsOneWidget);
+          expect(find.byType(SessionTrafficCard), findsOneWidget);
           expect(find.byType(SessionInfoPanel), findsOneWidget);
           expect(tester.takeException(), isNull);
 

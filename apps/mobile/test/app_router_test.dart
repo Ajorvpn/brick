@@ -24,9 +24,10 @@ void main() {
       );
 
       expect(find.byType(HomeScreen), findsOneWidget);
-      // HomeScreen renders its product title in the compact brand bar instead
-      // of an AppBar, plus the guided empty-state message.
-      expect(find.text('Brick VPN'), findsOneWidget);
+      // HomeScreen renders the preview hero heading instead of an AppBar,
+      // plus the guided empty-state message.
+      expect(find.text('Connect to'), findsOneWidget);
+      expect(find.text('Network'), findsOneWidget);
       expect(find.text('No saved servers yet'), findsOneWidget);
       expect(find.byType(SettingsScreen), findsNothing);
     });
