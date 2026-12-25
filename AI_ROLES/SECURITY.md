@@ -19,7 +19,7 @@
 |---|---|---|
 | Network-level censor / DPI systems | Can inspect, block, or throttle traffic patterns | Protocol obfuscation is delegated to sing-box (TLS, REALITY, etc.) — this app must not undermine it (e.g., via leaking DNS or metadata outside the tunnel) |
 | Malicious/compromised device (device seizure scenario) | Physical or forensic access to the device | Local data must be encrypted at rest; no plaintext server configs, no plaintext logs of sensitive data |
-| Malicious subscription/config provider | Supplies a crafted config/subscription URL/QR code | The app must treat all imported config data as **untrusted input** |
+| Malicious subscription/config provider | Supplies a crafted config or subscription URL | The app must treat all imported config data as **untrusted input** |
 | Supply chain attacker | Compromises a dependency or the `libbox` binary distribution | Dependencies and native binaries must be verified, not blindly trusted |
 | Malicious GitHub Release tampering | Modifies APK/binary between build and download (since distribution is initially outside Google Play) | Release artifacts must be signed and verifiable |
 | Curious/malicious app on the same device | Attempts to read app data or intercept IPC | Platform Channel data must not leak sensitive data to other processes; storage must be sandboxed/encrypted |
@@ -117,10 +117,6 @@ Mandatory rules for this package:
   from sources the user has explicitly configured or that are hardcoded 
   defaults reviewed by the maintainer — never arbitrary URLs embedded in 
   untrusted subscription content without validation.
-- QR code scanning (`expo-camera`-equivalent Flutter package) must treat 
-  scanned content with the same level of distrust as manually pasted 
-  text — no special trust is granted just because it came from a QR 
-  code.
 
 ---
 

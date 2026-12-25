@@ -88,7 +88,7 @@ Cleartext transmission is strictly unsupported.
 For submission in the Play Console URL field (e.g. unlisted YouTube link):
 
 1. **App Launch & Initial State:** Show the main dashboard (`HomeScreen`) displaying "Disconnected" status on the `ConnectionStateBadge`, `SessionInfoPanel`, `ThroughputReadout`, `home_add_server_button` ("Add Server"), `home_add_subscription_button` ("Add Subscription"), and the saved servers list.
-2. **Adding Server Configuration:** Tap the "Add Server" button to navigate to `AddServerScreen` (`/add-server`), paste a VPN configuration URI or scan a QR code (`QrScanScreen`), and save the profile. The saved profile appears in the active server card on `HomeScreen`.
+2. **Adding Server Configuration:** Tap the "Add Server" button to navigate to `AddServerScreen` (`/add-server`), paste a VPN configuration URI, and save the profile. The saved profile appears in the active server card on `HomeScreen`.
 3. **OS Permission Request:** Tap the `Connect` button (`FilledButton` on the active server card). The Android OS `VpnService.prepare` consent dialog appears ("Brick VPN wants to set up a VPN connection that allows it to monitor network traffic").
 4. **Granting Consent & Tunnel Activation:** Tap "OK". The persistent Android status bar key icon appears, `BrickVpnService` posts its ongoing foreground notification ("Brick VPN" / "Tunnel active"), the `ConnectionStateBadge` reflects "Connected", the live 1 Hz session duration timer increments in `SessionInfoPanel`, and upload/download speeds update in `ThroughputReadout`.
 5. **Tunnel Verification:** Open a web browser on the device, navigate to a public IP/DNS leak test page, demonstrating encrypted VPN traffic routing.

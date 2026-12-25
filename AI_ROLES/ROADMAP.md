@@ -69,7 +69,7 @@ policies) at the time they are actually started, per the project's no-guessing r
 | 2 | Config Parser Engine | Pure-Dart, independently testable parsing of vless/vmess/trojan/ss/hysteria2/tuic/subscriptions |
 | 3 | Android VPN Engine | Native-only lifecycle gate → Platform Channel/Pigeon gate. Highest-risk phase. |
 | 4 | State Management + App Skeleton | Riverpod wiring, go_router, bare navigation, no final UI |
-| 5 | Core MVP Features | Add server, connect/disconnect, server list, QR scan |
+| 5 | Core MVP Features | Add server, connect/disconnect, server list |
 | 6 | Traffic Stats & Live Logs | Deliberately separated from Phase 3 per legacy lesson learned |
 | 7 | Stability & Lifecycle Hardening | Auto-reconnect, kill switch, DNS correctness, chaos tests |
 | 8 | Security Hardening | Secure storage, log redaction, update integrity |
@@ -2667,7 +2667,7 @@ connect/disconnect/stats pipeline — the single hardest technical milestone in 
 **Phase Goal:** build the app-wide plumbing every real feature in Phase 5+ will rely on — proper
 navigation shell, app-lifecycle-aware state resync, non-secret local persistence, a consistent
 error-presentation pattern, connectivity awareness, and a minimal theming skeleton — without yet
-building any actual feature (server list, add-server, QR scan). Riverpod DI (P1-T7) and basic
+building any actual feature (server list, add-server). Riverpod DI (P1-T7) and basic
 `go_router` (P1-T8) already exist from Phase 1; this phase extends them into a real app shell now
 that a real `AndroidVpnEngine` (Phase 3) exists behind the `VpnEngine` provider.
 
@@ -2953,7 +2953,7 @@ Phase 5 (Core MVP Features) is ready to begin.
       no crashes, no state-desync glitches, and no analyzer warnings.
 - [x] CI is green on `master` (the repository's actual default branch).
 - [x] `PROJECT_STATE.md` fully rewritten as a coherent current snapshot, explicitly noting Phase 5
-      is next and will build real functionality (add server, server list, QR scan,
+      is next and will build real functionality (add server, server list,
       connect/disconnect using real user-supplied configs) on top of this now-stable skeleton.
 - [x] Closeout report follows the exact `DEFINITION_OF_DONE.md` template.
 
@@ -2968,7 +2968,7 @@ Phase 5 (Core MVP Features) is ready to begin.
 
 ## Phase 5 — Core MVP Features
 
-**Phase Goal:** Replace all Phase 3/4 hardcoded/test data with real, user-supplied server configurations. By the end of this phase, a user can add a server (by pasting a link or scanning a QR code), optionally import a subscription, see their servers in a real list, pick one as active, and actually connect/disconnect through it — the first true end-to-end usable feature slice of Brick VPN.
+**Phase Goal:** Replace all Phase 3/4 hardcoded/test data with real, user-supplied server configurations. By the end of this phase, a user can add a server (by pasting a link), optionally import a subscription, see their servers in a real list, pick one as active, and actually connect/disconnect through it — the first true end-to-end usable feature slice of Brick VPN.
 
 **Granularity Note (reaffirmed):** Per the Granularity Note in the document header, Phase 5 tasks are written at a coarser grain than Phases 0–3. Each task below is still fully templated and independently actionable, but some tasks intentionally bundle related sub-steps that a future re-pass may choose to split further once this phase is actually reached. Do not treat the current task count as final — expand if the assigned coding agent or the human reviewer finds a task too large to complete and review as one atomic unit.
 
@@ -3025,7 +3025,6 @@ Implement the first real "Add Server" entry path: a screen/flow where the user p
   - On parse failure: surface the specific error reason returned by the Phase 2 parser (not a generic "invalid link" message), consistent with Phase 2's error-handling design.
   - Duplicate detection is a nice-to-have, not required, for this task — if trivial to add given the repository's query capabilities, include it; otherwise leave a `// TODO` and do not block completion on it.
 - Excluded:
-  - QR scanning (P5-T3).
   - Subscription URLs (P5-T4) — a subscription URL pasted into this single-server field should be detected and rejected with a clear message pointing the user at the subscription import flow, not silently mis-parsed as a single server.
   - Editing an existing server (P5-T6).
 
@@ -3038,35 +3037,6 @@ Implement the first real "Add Server" entry path: a screen/flow where the user p
 
 **Notes for Agent:**
 This is the first place where Phase 2's parser output meets a real UI and real persistence — treat any mismatch you discover between what the parser produces and what `core_domain`/the repository expects as a signal to stop and reconcile, not to paper over with ad-hoc conversion glue scattered through UI code. All input here is untrusted (pasted by the user, possibly copied from an untrusted source) — treat it per `SECURITY.md` handling expectations already established in Phase 2, even though this task itself is UI-layer.
-
----
-
-### P5-T3 — Add Server: QR Code Scan
-
-**Status:** Completed ✅
-**Depends On:** P5-T2
-
-**Objective:**
-Add a QR-code-scanning entry path that feeds the same parse-and-save pipeline built in P5-T2, including the Android camera permission flow.
-
-**Scope:**
-- Included:
-  - Research and select a current, maintained QR-scanning Flutter package (verify actual maintenance status and current Android/Flutter-version compatibility — do not assume a package that was popular during training-data cutoff is still the right choice).
-  - Camera permission request flow (grant/deny/permanently-denied states all handled distinctly, with clear user-facing messaging for each — reuse or extend whatever permission-handling pattern already exists from P3-T12's VPN-permission `prepare()` work if applicable, for consistency).
-  - Scanning a QR code containing a single server link and routing the decoded string through the exact same parser pipeline used in P5-T2 (no duplicated parsing logic).
-  - Basic scan-screen affordances (camera preview, cancel button) — minimal styling only.
-- Excluded:
-  - Scanning a QR code that encodes a full subscription (if such a format exists/matters, defer to P5-T4's judgment or a future task — do not scope-creep this task).
-  - Batch/multi-QR scanning.
-
-**Acceptance Criteria:**
-- [x] Camera permission is correctly requested, and all three states (granted, denied, permanently denied → redirected to system settings) are handled without crashing.
-- [ ] A real QR code encoding a valid server link, scanned on a physical Android device or emulator with a virtual camera feed, results in a correctly parsed and saved server. *(Unticked: Requires physical Android device / emulator camera for live optical scan; fully proven hermetically via widget tests).*
-- [x] An invalid/unsupported QR code produces the same clear error path as P5-T2's invalid-link case, not a separate inconsistent error UX.
-- [x] Report follows the `DEFINITION_OF_DONE.md` template.
-
-**Notes for Agent:**
-Verify current camera-permission best practice for the Android API levels this project targets (per P0-T8/P3-T3's pinned target/minSdk) — permission handling has shifted across Android versions and across Flutter permission packages; don't assume older guidance still applies without checking.
 
 ---
 
@@ -3232,7 +3202,7 @@ Perform a full closeout pass on Phase 5: verify the entire add-server → select
 
 **Scope:**
 - Included:
-  - Fresh-clone build and manual run-through of the complete Phase 5 user journey: add a server via manual paste, add a server via QR scan, add a subscription, edit/delete/duplicate a server, refresh a subscription, select an active server, connect, verify real traffic, disconnect.
+  - Fresh-clone build and manual run-through of the complete Phase 5 user journey: add a server via manual paste, add a subscription, edit/delete/duplicate a server, refresh a subscription, select an active server, connect, verify real traffic, disconnect.
   - Confirming no Phase 3/4 test scaffolding remains reachable from any production code path (final check, complementing P5-T5's and P5-T8's individual removals).
   - Full `DEFINITION_OF_DONE.md`-template report covering all of Phase 5's tasks collectively.
   - Rewriting `PROJECT_STATE.md` to reflect: Phase 5 complete, real server management and real connect/disconnect now exist, next phase is Phase 6 (Traffic Stats & Live Logs), and any open follow-up items noted during Phase 5 (e.g., the `rejectedInvalidConfig` discrepancy flag from P5-T8, if it occurred).
@@ -3763,15 +3733,15 @@ Be honest and precise in your report about the actual completeness of redaction 
 ### P8-T3 — Input Validation and Untrusted-Data Security Review (Full Pass)
 
 **Status:** Completed ✅
-**Depends On:** P2-T3 through P2-T11, P5-T2, P5-T3, P5-T4
+**Depends On:** P2-T3 through P2-T11, P5-T2, P5-T4
 
 **Objective:**
-Perform a dedicated, project-wide security review of every code path that handles untrusted external input — pasted links, QR-scanned content, subscription-fetched content, and any other externally-sourced data — verifying that the security-conscious handling required since Phase 2 was actually implemented correctly and consistently everywhere it applies, not just in the original parser package.
+Perform a dedicated, project-wide security review of every code path that handles untrusted external input — pasted links, subscription-fetched content, and any other externally-sourced data — verifying that the security-conscious handling required since Phase 2 was actually implemented correctly and consistently everywhere it applies, not just in the original parser package.
 
 **Scope:**
 - Included:
   - Re-audit every Phase 2 protocol parser and the Phase 2 subscription-fetch logic specifically for: proper bounds checking on untrusted string lengths, safe handling of malformed/malicious Base64 or URI-encoded content, resistance to trivial denial-of-service via pathological input (e.g., extremely long strings, deeply nested or repetitive structures if the format allows them), and safe handling of unexpected/unknown fields (ignored, not crashed on).
-  - Re-audit the Phase 5 add-server flows (manual paste, QR scan, subscription import) to confirm the UI layer doesn't bypass or weaken the parser's validation (e.g., no ad-hoc string manipulation before handing input to the parser that could defeat its safety checks).
+  - Re-audit the Phase 5 add-server flows (manual paste, subscription import) to confirm the UI layer doesn't bypass or weaken the parser's validation (e.g., no ad-hoc string manipulation before handing input to the parser that could defeat its safety checks).
   - Verify subscription-fetch network behavior (P2-T9/T10) against basic network-security expectations: TLS certificate validation is not disabled/bypassed anywhere, redirects are handled safely (no unbounded redirect chains), and response size is bounded to prevent memory-exhaustion from a malicious/compromised subscription source.
   - Produce a written security review report (can live under `docs/security/` or referenced from `SECURITY.md`) listing what was checked, what was found, and what (if anything) was fixed as a result.
 - Excluded:
@@ -4008,6 +3978,7 @@ As with every phase closeout, do not mark this `Completed` yourself — propose 
 ### P10-T1 — Release Signing Key Setup and CI Signing Pipeline
 
 **Status:** Completed ✅
+**Local signing setup amendment (2026-12-25):** `Blocked` — `apps/mobile/android/app/build.gradle.kts` now loads `apps/mobile/android/key.properties`, uses a dedicated `release` signingConfig, and fails release builds without valid signing instead of falling back to the debug key; the existing CI environment-variable signing path is kept only on GitHub Actions. Debug APK build and `release_signing_security_test.dart` pass. Release APK build and `apksigner` certificate verification are blocked until the human fills the placeholder credentials in `apps/mobile/android/key.properties`.
 **Depends On:** P0-T8, P8-T4
 
 **Objective:**
@@ -4302,7 +4273,7 @@ Apply the design system from P11-T1 to replace all deliberately-minimal placehol
 - Included:
   - Redesign of the app's core navigation shell (whatever structure — bottom nav, drawer, etc. — was established in P4-T5, now revisited with real design intent rather than "visually minimal" placeholder framing).
   - Redesign of the server list screen (P5-T5), including empty state, subscription-vs-standalone visual distinction, and active-server indication (P5-T7).
-  - Redesign of all add-server flows: manual paste (P5-T2), QR scan (P5-T3), subscription import (P5-T4) — including genuine visual/interaction polish of camera-permission states and error messaging, not just restyled versions of the original minimal implementations.
+  - Redesign of all add-server flows: manual paste (P5-T2), subscription import (P5-T4) — including genuine visual/interaction polish and error messaging, not just restyled versions of the original minimal implementations.
   - Redesign of server edit/delete/duplicate/refresh interactions (P5-T6).
   - Real app launcher icon and splash screen design, replacing the "no splash-screen visual design" placeholder explicitly noted in P4-T7.
   - Basic responsive/adaptive layout consideration for different Android screen sizes (phones of varying sizes at minimum; tablet support is not required but should not be actively broken).
@@ -4801,10 +4772,10 @@ Verify and reconcile feature parity across all three desktop platforms and again
 - Included:
   - Systematic feature-by-feature comparison across Windows, macOS, Linux, and Android: server management, connect/disconnect, traffic stats, live logs (including redaction from Phase 8), kill switch, auto-reconnect, settings/preferences.
   - Reconciliation of any feature-parity gaps found — either implement the missing piece on the lagging platform(s) or explicitly, deliberately document a platform-specific limitation with clear reasoning (e.g., if a specific OS-level capability genuinely doesn't have a clean equivalent).
-  - Cross-platform re-run of the relevant portions of the Phase 9 manual QA protocol (P9-T3), adapted for desktop where mobile-specific steps (e.g., camera QR scanning, if not supported on desktop — decide and document whether QR scanning is in-scope for desktop at all, given most desktops lack a convenient camera-scanning workflow; a "paste from clipboard" or "import from file" alternative may be the appropriate desktop equivalent) don't directly apply.
+  - Cross-platform re-run of the relevant portions of the Phase 9 manual QA protocol (P9-T3), adapted for desktop where mobile-specific steps don't directly apply.
   - Log-redaction parity check (from Phase 8) specifically re-verified on the desktop daemon's log output, since the daemon is an entirely new log-emitting component not covered by Phase 8's original Android-focused redaction work.
 - Excluded:
-  - Any new feature not already present on Android — this task is about parity and consistency, not adding net-new functionality beyond what's needed to adapt mobile-specific interactions (like QR scanning) to a sensible desktop equivalent.
+  - Any new feature not already present on Android — this task is about parity and consistency, not adding net-new functionality.
 
 **Acceptance Criteria:**
 - [ ] Feature-by-feature parity matrix (platform × feature) is produced and committed to the repository, with every gap either closed or explicitly justified as a documented platform limitation.

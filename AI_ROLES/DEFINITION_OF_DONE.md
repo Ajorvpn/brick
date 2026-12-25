@@ -205,7 +205,7 @@ test output, device logs, or documented platform behavior.
 private IP addresses are redacted from reports and logs.
 5. Security Review Checklist
 This section is mandatory for all tasks involving server configurations,
-subscriptions, QR imports, networking, DNS, logging, storage, platform
+subscriptions, networking, DNS, logging, storage, platform
 channels, dependencies, CI/CD, release artifacts, or native code.
 
  No server configuration, credential, URL containing credentials,
@@ -255,7 +255,7 @@ Performance
  Does it perform blocking work on the UI thread or Android main thread?
  Is work bounded for malicious or unusually large configuration input?
 Security and Privacy
- Could a malicious config, subscription, QR payload, deep link, or
+ Could a malicious config, subscription, deep link, or
 native event exploit this code path?
  Could an exception leak sensitive information?
  Could this change create a DNS leak, traffic leak, stale TUN interface,

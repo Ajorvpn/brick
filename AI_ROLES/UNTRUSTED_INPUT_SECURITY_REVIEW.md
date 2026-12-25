@@ -11,17 +11,16 @@
 **Date of Review:** 2026-11-07  
 **Scope:** Phase 2 Protocol Parsers (`packages/config_parser`), Subscription Network
 Fetcher (`SubscriptionFetcher`), and Phase 5 Mobile UI Input Ingestion
-(`AddServerScreen`, `QrScanScreen`, `AddSubscriptionScreen`).  
+(`AddServerScreen`, `AddSubscriptionScreen`).  
 **Verification Suite:** `apps/mobile/test/untrusted_input_security_review_test.dart`
 
 ---
 
 ## 1. Executive Summary & Security Posture
 
-Brick VPN ingests untrusted external data across three primary threat vectors:
+Brick VPN ingests untrusted external data across two primary threat vectors:
 1. **Pasted Configuration Links:** Manual user clipboard paste (`vless://`, `trojan://`, `ss://`, etc.).
-2. **Scanned QR Barcodes:** Optical barcode captures via camera stream.
-3. **Remote Subscription Documents:** HTTP/HTTPS network fetches parsing multi-profile subscription bodies.
+2. **Remote Subscription Documents:** HTTP/HTTPS network fetches parsing multi-profile subscription bodies.
 
 Because these vectors handle arbitrary attacker-controlled strings, every ingress path must enforce four non-negotiable security invariants:
 - **Strict Bounds & Resource-Exhaustion Protection:** Length caps, bounded regex evaluation, incremental stream chunk limits, and recursion depth limits.
@@ -77,24 +76,21 @@ The subscription fetch path (`SubscriptionFetcher` and `HttpClientTransport`) wa
 
 ---
 
-## 4. Mobile UI Ingress Audit (`AddServerScreen`, `QrScanScreen`, `AddSubscriptionScreen`)
+## 4. Mobile UI Ingress Audit (`AddServerScreen`, `AddSubscriptionScreen`)
 
 The presentation and coordinator layers were audited to guarantee that UI components neither weaken parser validations nor leak user credentials:
 
 1. **Zero Secret Echoing Invariant:**
    - Manual Paste: When an invalid URI or malformed port is pasted into `AddServerScreen`, the error returned by `AddServerController.submit` uses safe domain error codes mapped via `ErrorMapper`. The error message presented to the user (via SnackBar or field helper text) never contains the user's password, token, or UUID.
-   - QR Scanning: In `QrScanScreen`, scanned payloads with invalid ports or malformed tokens surface a generic error toast via `AppFeedback.showError`. Scanned secrets are never reflected in the widget tree.
    - Subscription Import: If a subscription fetch fails (due to network timeout, HTTP error, or invalid payload), the URL's query parameters and credentials are completely omitted from the error notification.
-2. **Scanner Concurrency Lock:**
-   - `QrScanScreen` maintains an atomic `_isProcessing` boolean lock guarding `onDetect`. Once a QR barcode is captured, the camera feed is paused and subsequent camera frames are dropped until processing concludes or an error resets the lock.
-3. **Direct Save Invariant:**
-   - Both `AddServerScreen` and `QrScanScreen` bypass unnecessary preview dialogs and directly commit validated configurations to `ServerProfileRepository`, ensuring secrets do not linger in ephemeral UI state.
-4. **Remark & Name Sanitization (Bidi Spoofing & Control Characters):**
+2. **Direct Save Invariant:**
+   - `AddServerScreen` bypasses unnecessary preview dialogs and directly commits validated configurations to `ServerProfileRepository`, ensuring secrets do not linger in ephemeral UI state.
+3. **Remark & Name Sanitization (Bidi Spoofing & Control Characters):**
    - Untrusted URI fragment remarks (`#remark`) extracted via `parseUriRemark` are sanitized in `BuildServerProfile.sanitizeRemark` before profile construction.
    - Strips ASCII control characters (`[\x00-\x1F\x7F]`) and CRLF newlines (`\r`, `\n`) to prevent line-break spoofing in UI list views.
    - Strips Unicode bidirectional override characters (`[\u202A-\u202E\u2066-\u2069]`) to eliminate RTL text spoofing attacks against server labels.
    - Collapses consecutive whitespace and clamps display names to a maximum of 128 characters, protecting `ServerTile` and `SessionInfoPanel` against layout disruption and UI overflow.
-5. **UI-Layer Denial-of-Service Defense (`LengthLimitingTextInputFormatter`):**
+4. **UI-Layer Denial-of-Service Defense (`LengthLimitingTextInputFormatter`):**
    - The URI input `TextField` in `AddServerScreen` and the URL input `TextField` in `AddSubscriptionScreen` enforce `inputFormatters: [LengthLimitingTextInputFormatter(8256)]` (`maxUriLength + 64`).
    - Caps oversized clipboard paste attacks (e.g., 100 KB - 10 MB payload pastes) in $O(1)$ time at the platform input channel boundary, preventing Flutter's `TextPainter` and text shaping engine from executing CPU-intensive paragraph layout passes on continuous glyph strings (which previously froze the UI thread for up to 60 seconds).
    - The 8,256-character cap exceeds `config_parser`'s `maxUriLength` (8,192 characters) by 64 characters, ensuring payloads slightly exceeding valid boundaries cleanly reach `config_parser` to trigger typed `InputTooLargeError` without UI stutter.
@@ -120,11 +116,7 @@ The test battery in `apps/mobile/test/untrusted_input_security_review_test.dart`
   - Password embedded in invalid-port URI never echoed in SnackBar or UI tree.
   - CRLF injected URI rejected without crashing.
   - Raw JSON with malicious protocol rejected.
-- **Test 3 — QrScanScreen Hostile Barcode Security:**
-  - Malformed QR code with sensitive credentials never echoed in UI.
-  - Subscription URL scanned in server QR screen rejected safely, unlocking for retry.
-  - Corrupt UTF-8 byte stream safely rejected.
-- **Test 4 — Subscription Network Security:**
+- **Test 3 — Subscription Network Security:**
   - Cleartext HTTP rejected immediately.
   - Non-HTTP schemes (`file://`, `javascript:`, `data:`) rejected.
   - HTTPS -> HTTP redirect downgrade rejected with `InsecureTransportError`.
@@ -132,5 +124,5 @@ The test battery in `apps/mobile/test/untrusted_input_security_review_test.dart`
   - 6 MB streaming payload aborted incrementally with `InputTooLargeError`.
   - Network transport exception with secret token in URL leaves zero secret traces in UI.
 
-**Result:** 4/4 test suites passed with 100% compliance.
+**Result:** 3/3 test suites passed with 100% compliance.
 

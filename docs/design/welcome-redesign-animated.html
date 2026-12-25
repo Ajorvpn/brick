@@ -1,0 +1,356 @@
+<!doctype html>
+<html lang="fa" dir="rtl" class="lang-fa">
+<head>
+<meta charset="utf-8">
+<title>Brick VPN — Welcome Animated Preview</title>
+<style>
+:root{--bg:#07090f;--text:#f8fafc;--soft:#cbd5e1;--muted:#8b98b0;--orange:#f97316;--light-orange:#fb923c;--pale:#ffb07a;--amber:#f59e0b;--green:#10b981;--line:rgba(255,255,255,.08);--line-soft:rgba(255,255,255,.055);--ui:'Vazirmatn','Inter','Segoe UI',Tahoma,sans-serif}
+html.lang-en{--ui:'Inter','Vazirmatn','Segoe UI',sans-serif}
+*{box-sizing:border-box}html,body{margin:0;padding:0}
+body{min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;background:radial-gradient(1000px 600px at 76% -14%,rgba(249,115,22,.11),transparent 62%),radial-gradient(800px 520px at 4% 106%,rgba(16,185,129,.055),transparent 64%),#07090f;color:var(--text);font-family:var(--ui);padding:24px;-webkit-font-smoothing:antialiased}
+.lang-toggle{position:fixed;top:16px;right:16px;z-index:10;padding:8px 14px;border-radius:999px;border:1px solid var(--line);background:rgba(17,21,33,.72);color:#e2e8f0;cursor:pointer;font-family:'JetBrains Mono',monospace;font-size:11px}
+html[dir="rtl"] .lang-toggle{right:auto;left:16px}
+.phone{width:368px;height:800px;border-radius:44px;padding:8px;background:linear-gradient(160deg,#35353e,#18181e 42%,#25252d);box-shadow:0 32px 68px rgba(0,0,0,.62),0 0 0 1px rgba(255,255,255,.08),inset 0 0 0 1px rgba(255,255,255,.04);flex:0 0 auto}
+.screen{position:relative;width:100%;height:100%;border-radius:36px;overflow:hidden;display:flex;flex-direction:column;transition:background .6s ease,color .6s ease}
+.screen.step1{background:radial-gradient(104% 50% at 67% 0%,rgba(249,115,22,.23),transparent 63%),radial-gradient(88% 46% at 5% 101%,rgba(249,115,22,.07),transparent 68%),linear-gradient(180deg,#211e24 0%,#17171d 44%,#111116 100%)}
+.screen.step2{background:radial-gradient(104% 50% at 67% 0%,rgba(245,158,11,.24),transparent 63%),radial-gradient(88% 46% at 5% 101%,rgba(245,158,11,.08),transparent 68%),linear-gradient(180deg,#24201a 0%,#1a1712 44%,#13110d 100%)}
+.screen.step3{background:radial-gradient(104% 50% at 67% 0%,rgba(16,185,129,.22),transparent 63%),radial-gradient(88% 46% at 5% 101%,rgba(16,185,129,.07),transparent 68%),linear-gradient(180deg,#1a241f 0%,#141b18 44%,#0f1412 100%)}
+.screen::before{content:"";position:absolute;inset:0;pointer-events:none;opacity:.32;background:linear-gradient(115deg,rgba(255,255,255,.04),transparent 24%,transparent 78%,rgba(255,255,255,.015))}
+.screen::after{content:"";position:absolute;inset:0;pointer-events:none;background-image:radial-gradient(rgba(255,255,255,.13) .55px,transparent .55px);background-size:5px 5px;opacity:.055}
+.statusbar{height:30px;padding:8px 22px 0;display:flex;justify-content:space-between;font-size:10.5px;color:#f5f5f7;position:relative;z-index:3}
+.top{height:46px;padding:0 14px;display:flex;align-items:center;justify-content:flex-end;position:relative;z-index:3}
+.skip{min-width:56px;height:48px;padding:0 10px;display:inline-flex;align-items:center;justify-content:center;color:#aab5c7;font-size:11.5px;border-radius:999px}
+.progress{display:flex;align-items:center;gap:5px;padding:0 22px;height:22px;position:relative;z-index:3}
+.seg{height:3px;flex:1;border-radius:999px;background:rgba(255,255,255,.105);transition:background .45s ease}
+.seg.done{background:rgba(249,115,22,.48)}
+.seg.on{background:linear-gradient(90deg,#fb923c,#f97316);box-shadow:0 0 9px rgba(249,115,22,.36)}
+.screen.step2 .seg.done{background:rgba(245,158,11,.48)}
+.screen.step2 .seg.on{background:linear-gradient(90deg,#fcd34d,#f59e0b);box-shadow:0 0 9px rgba(245,158,11,.36)}
+.screen.step3 .seg.done{background:rgba(16,185,129,.48)}
+.screen.step3 .seg.on{background:linear-gradient(90deg,#34d399,#10b981);box-shadow:0 0 9px rgba(16,185,129,.36)}
+.step-no{font-family:'JetBrains Mono',monospace;font-size:7.5px;color:#8b98b0;margin-inline-start:4px}
+.body{flex:1;min-height:0;padding:0 22px;position:relative;z-index:3;overflow:auto}
+.panel{position:absolute;inset:0;padding:0 22px;display:flex;flex-direction:column;justify-content:flex-start;opacity:0;transform:translateY(14px);transition:opacity .45s ease,transform .45s ease;pointer-events:none;overflow:auto}
+.panel.active{opacity:1;transform:translateY(0);pointer-events:auto}
+.kicker{font-family:'JetBrains Mono',monospace;font-size:8px;letter-spacing:.18em;color:#ffb07a;text-transform:uppercase;text-align:center;margin-bottom:8px;transition:color .45s ease;display:flex;align-items:center;justify-content:center;gap:7px}
+.kicker::before,.kicker::after{content:"";width:18px;height:1px;background:linear-gradient(90deg,transparent,rgba(249,115,22,.6))}
+.screen.step2 .kicker{color:#fde68a}
+.screen.step2 .kicker::before,.screen.step2 .kicker::after{background:linear-gradient(90deg,transparent,rgba(245,158,11,.6))}
+.screen.step3 .kicker{color:#6ee7b7}
+.screen.step3 .kicker::before,.screen.step3 .kicker::after{background:linear-gradient(90deg,transparent,rgba(16,185,129,.6))}
+.h1{font-size:28px;line-height:1.17;letter-spacing:-.75px;font-weight:700;margin:0;text-align:center;transition:color .45s ease;color:#f8fafc}
+.h1 em{font-style:normal;color:#fb923c}
+.screen.step2 .h1 em{color:#fde68a}
+.screen.step3 .h1 em{color:#6ee7b7}
+.subcopy{font-size:12.5px;line-height:1.55;color:#aab5c7;text-align:center;margin:9px auto 0;max-width:298px;transition:color .45s ease}
+.trust-row{display:flex;justify-content:center;gap:6px;margin-top:14px;flex-wrap:wrap}
+.trust{display:inline-flex;align-items:center;gap:4px;height:24px;padding:0 8px;border-radius:7px;border:1px solid rgba(255,255,255,.07);background:rgba(255,255,255,.03);font-family:'JetBrains Mono',monospace;font-size:7px;color:#aab5c7;white-space:nowrap}
+.trust svg{width:10px;height:10px;color:#34d399}
+.lang-card{margin-top:18px;border:1px solid var(--line);border-radius:17px;background:linear-gradient(180deg,rgba(24,30,46,.92),rgba(17,21,33,.94));box-shadow:0 12px 26px rgba(0,0,0,.24),inset 0 1px 0 rgba(255,255,255,.045);padding:12px 13px 11px;flex:0 0 auto}
+.lang-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:8px}
+.lang-label{font-family:'JetBrains Mono',monospace;font-size:7.5px;font-weight:600;letter-spacing:.13em;color:#8b98b0;text-transform:uppercase}
+.lang-hint{font-family:'JetBrains Mono',monospace;font-size:6.8px;letter-spacing:.04em;color:#66748b}
+.segmented{display:grid;grid-template-columns:1fr 1fr;gap:5px;padding:3px;border-radius:11px;background:rgba(7,9,15,.52);border:1px solid rgba(255,255,255,.055)}
+.seg-option{height:40px;border:1px solid transparent;border-radius:8px;background:transparent;color:#9aa4b8;display:flex;align-items:center;justify-content:center;gap:6px;font-size:11.5px;font-weight:500}
+.seg-option.active{background:rgba(249,115,22,.13);border-color:rgba(249,115,22,.32);color:#ffd0ad;box-shadow:inset 0 1px 0 rgba(255,255,255,.055)}
+.check{width:13px;height:13px;border-radius:50%;display:grid;place-items:center;background:var(--orange);color:#07090f;flex:0 0 auto}
+.check svg{width:8px;height:8px}
+.hero{padding:12px 0 4px;display:flex;flex-direction:column;align-items:center;position:relative;flex:0 0 auto}
+.center-stack{margin:auto 0;width:100%;padding:8px 0}
+.sec-row{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:17px;margin-bottom:7px}
+.sec-label{font-family:'JetBrains Mono',monospace;font-size:7.5px;font-weight:600;letter-spacing:.13em;color:#8b98b0;text-transform:uppercase}
+.theme-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.theme{position:relative;padding:5px;border-radius:16px;border:1px solid rgba(255,255,255,.09);background:linear-gradient(180deg,rgba(24,30,46,.78),rgba(17,21,33,.8));text-align:left;color:inherit;min-width:0;cursor:pointer;transition:border-color .3s ease,background .3s ease,box-shadow .3s ease}
+.theme.active{border-color:rgba(249,115,22,.72);background:linear-gradient(180deg,rgba(249,115,22,.13),rgba(17,21,33,.9));box-shadow:0 0 0 3px rgba(249,115,22,.06),0 8px 18px rgba(0,0,0,.2)}
+.screen.step2 .theme.active{border-color:rgba(245,158,11,.72);background:linear-gradient(180deg,rgba(245,158,11,.13),rgba(17,21,33,.9));box-shadow:0 0 0 3px rgba(245,158,11,.06),0 8px 18px rgba(0,0,0,.2)}
+.theme-check{position:absolute;top:-6px;right:-4px;width:19px;height:19px;border-radius:50%;display:grid;place-items:center;background:linear-gradient(180deg,#fb923c,#f97316);color:#07090f;border:2px solid #17171d;box-shadow:0 3px 8px rgba(0,0,0,.35);z-index:2}
+.screen.step2 .theme-check{background:linear-gradient(180deg,#fcd34d,#f59e0b)}
+.theme-preview{height:90px;border-radius:11px;overflow:hidden;position:relative;display:flex;align-items:center;justify-content:center;border:1px solid rgba(255,255,255,.06);margin-bottom:6px;background:radial-gradient(90% 80% at 50% 15%,rgba(249,115,22,.18),transparent 62%),#0b0d14}
+.screen.step2 .theme-preview{background:radial-gradient(90% 80% at 50% 15%,rgba(245,158,11,.18),transparent 62%),#0b0d14}
+.mini-set{display:flex;align-items:center;gap:4px;position:relative;z-index:1}
+.mini{width:36px;height:78px;border-radius:7px;border:1px solid rgba(255,255,255,.13);position:relative;overflow:hidden;background:linear-gradient(180deg,#23212a,#12141b);box-shadow:0 6px 12px rgba(0,0,0,.28)}
+.mini.light{background:linear-gradient(180deg,#fbfcfd,#edf1f5);border-color:rgba(15,23,42,.1);box-shadow:0 6px 12px rgba(15,23,42,.1)}
+.mini.single{width:62px;height:88px;border-radius:8px}
+.mini-orb{position:absolute;top:19px;left:50%;transform:translateX(-50%);width:22px;height:22px;border-radius:50%;border:1px solid rgba(249,115,22,.4);background:radial-gradient(circle at 40% 30%,rgba(251,146,60,.92),rgba(249,115,22,.3) 58%,rgba(249,115,22,.06));box-shadow:0 0 14px rgba(249,115,22,.2)}
+.mini.single .mini-orb{width:32px;height:32px;top:26px}
+.mini.light .mini-orb{border-color:rgba(194,65,12,.3);background:radial-gradient(circle at 40% 30%,#ea580c,#c2410c 62%,rgba(194,65,12,.25));box-shadow:0 0 14px rgba(194,65,12,.12)}
+.mini-line{position:absolute;left:8px;right:8px;height:2px;border-radius:2px;background:rgba(255,255,255,.12)}
+.mini.single .mini-line{left:12px;right:12px}
+.mini.light .mini-line{background:rgba(15,23,42,.1)}
+.mini-line.one{top:48px}
+.mini-line.two{top:54px;right:18px}
+.mini.single .mini-line.one{top:67px}
+.mini.single .mini-line.two{top:73px;right:27px}
+.theme-meta{padding:7px 2px 2px;min-width:0}
+.theme-name{font-size:11px;line-height:1.2;font-weight:700;color:#f8fafc;letter-spacing:-.05px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.theme-sub{font-size:8px;line-height:1.25;font-weight:500;color:#8b98b0;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.theme.active .theme-name{color:#ffd0ad}
+.screen.step2 .theme.active .theme-name{color:#fde68a}
+.choice-card{border:1px solid var(--line);border-radius:18px;background:linear-gradient(180deg,rgba(24,30,46,.9),rgba(17,21,33,.94));box-shadow:0 11px 24px rgba(0,0,0,.22),inset 0 1px 0 rgba(255,255,255,.045);padding:12px;flex:0 0 auto;margin-top:9px;transition:border-color .3s ease,box-shadow .3s ease,background .3s ease;cursor:pointer}
+.choice-card.active.step2{border-color:rgba(245,158,11,.72);box-shadow:0 0 0 3px rgba(245,158,11,.06),0 8px 18px rgba(0,0,0,.2);background:linear-gradient(180deg,rgba(245,158,11,.10),rgba(17,21,33,.94))}
+.choice-card.active.step3{border-color:rgba(16,185,129,.72);box-shadow:0 0 0 3px rgba(16,185,129,.06),0 8px 18px rgba(0,0,0,.2);background:linear-gradient(180deg,rgba(16,185,129,.10),rgba(17,21,33,.94))}
+.choice-top{display:flex;align-items:flex-start;gap:9px}
+.choice-icon{width:35px;height:35px;border-radius:10px;display:grid;place-items:center;flex:0 0 auto;margin-top:1px}
+.choice-icon svg{width:18px;height:18px}
+.choice-icon.privacy{color:#34d399;background:rgba(16,185,129,.09);border:1px solid rgba(16,185,129,.17)}
+.choice-icon.battery{color:#fbbf24;background:rgba(245,158,11,.08);border:1px solid rgba(245,158,11,.16)}
+.choice-icon.vpn{color:#fb923c;background:rgba(249,115,22,.09);border:1px solid rgba(249,115,22,.17)}
+.choice-copy{min-width:0;flex:1}
+.choice-title-row{display:flex;align-items:center;gap:5px;flex-wrap:wrap}
+.choice-title{font-size:12.5px;line-height:1.25;font-weight:700;color:#f8fafc;letter-spacing:-.05px}
+.optional{font-family:'JetBrains Mono',monospace;font-size:6px;line-height:1;letter-spacing:.06em;color:#8b98b0;border:1px solid rgba(255,255,255,.09);background:rgba(255,255,255,.035);border-radius:4px;padding:3px 4px;white-space:nowrap}
+.choice-sub{margin:4px 0 0;font-size:9.2px;line-height:1.42;color:#9aa4b8}
+.switch{width:40px;height:23px;border-radius:999px;flex:0 0 auto;position:relative;background:rgba(29,36,53,.9);border:1px solid rgba(255,255,255,.085);box-shadow:inset 0 1px 2px rgba(0,0,0,.25);margin-top:1px;transition:background .3s ease,border-color .3s ease}
+.switch::after{content:"";position:absolute;top:2.3px;left:2.3px;width:16px;height:16px;border-radius:50%;background:#7d8ba1;box-shadow:0 1px 3px rgba(0,0,0,.3);transition:left .3s ease,right .3s ease,background .3s ease}
+.switch.on{background:linear-gradient(180deg,#fb923c,#f97316);border-color:rgba(249,115,22,.5)}
+.screen.step2 .switch.on{background:linear-gradient(180deg,#fcd34d,#f59e0b);border-color:rgba(245,158,11,.5)}
+.screen.step3 .switch.on{background:linear-gradient(180deg,#34d399,#10b981);border-color:rgba(16,185,129,.5)}
+.switch.on::after{left:auto;right:2.3px;background:#1a0e06}
+.opt-state{display:flex;align-items:center;justify-content:space-between;margin-top:8px;padding-top:8px;border-top:1px solid rgba(255,255,255,.055)}
+.link{display:inline-flex;align-items:center;gap:4px;font-size:8.7px;font-weight:500;color:#9aa4b8}
+.state-mono{font-family:'JetBrains Mono',monospace;font-size:6.8px;letter-spacing:.065em;color:#66748b}
+.battery-foot{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:9px;padding-top:9px;border-top:1px solid rgba(255,255,255,.055)}
+.foot-hint{font-family:'JetBrains Mono',monospace;font-size:6.7px;letter-spacing:.02em;color:#66748b}
+.outline-btn{height:40px;min-width:92px;padding:0 10px;border:1px solid rgba(255,255,255,.13);border-radius:8px;background:rgba(255,255,255,.035);color:#dbe3ee;font-size:9.5px;font-weight:600;display:inline-flex;align-items:center;justify-content:center;gap:5px}
+.outline-btn svg{width:11px;height:11px;opacity:.8}
+.permission-note{display:flex;align-items:flex-start;gap:8px;margin-top:9px;padding:9px 10px;border-radius:12px;border:1px solid rgba(249,115,22,.12);background:rgba(249,115,22,.045)}
+.permission-note svg{width:15px;height:15px;color:#fb923c;flex:0 0 auto;margin-top:1px}
+.permission-note p{margin:0;font-size:8.8px;line-height:1.45;color:#9aa4b8}
+.permission-note b{color:#cbd5e1;font-weight:600}
+.action{padding:10px 22px 17px;position:relative;z-index:4}
+.primary{width:100%;height:50px;border:0;border-radius:13px;display:flex;align-items:center;justify-content:center;gap:8px;font-size:14px;font-weight:700;transition:background .45s ease,box-shadow .45s ease,color .45s ease,transform .18s ease}
+.primary.orange{background:linear-gradient(180deg,#fb923c,#f97316);color:#07090f;box-shadow:0 9px 22px rgba(249,115,22,.2),inset 0 1px 0 rgba(255,255,255,.27)}
+.primary.yellow{background:linear-gradient(180deg,#fcd34d,#f59e0b);color:#1a1200;box-shadow:0 9px 22px rgba(245,158,11,.22),inset 0 1px 0 rgba(255,255,255,.3)}
+.primary.green{background:linear-gradient(180deg,#34d399,#10b981);color:#041a12;box-shadow:0 9px 22px rgba(16,185,129,.22),inset 0 1px 0 rgba(255,255,255,.3)}
+.primary svg{width:16px;height:16px}
+.action-note{margin-top:8px;text-align:center;font-family:'JetBrains Mono',monospace;font-size:7.5px;letter-spacing:.055em;color:#6f7b90}
+.controls{display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:center}
+.controls button{padding:8px 14px;border-radius:8px;border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.05);color:#e2e8f0;cursor:pointer;font-size:12px}
+.controls .status{font-family:'JetBrains Mono',monospace;font-size:11px;color:#8b98b0;min-width:180px;text-align:center}
+</style>
+</head>
+<body>
+<button class="lang-toggle" id="langToggle" type="button">EN</button>
+<div class="phone">
+  <div class="screen step1" id="screen">
+    <div class="statusbar"><span>9:41</span><span>84%</span></div>
+    <div class="top"><span class="skip" data-i18n="skip">Skip</span></div>
+    <div class="progress">
+      <span class="seg on" id="s1"></span><span class="seg" id="s2"></span><span class="seg" id="s3"></span>
+      <span class="step-no" id="stepno">01 / 03</span>
+    </div>
+    <div class="body">
+      <div class="panel active" id="p1">
+        <div class="hero">
+          <div class="kicker" data-i18n="kicker1">Open-source privacy</div>
+          <h1 class="h1" id="h1_1">Privacy built<br><em>brick</em> by <em>brick</em>.</h1>
+          <p class="subcopy" data-i18n="sub1">Free servers to explore. Your profiles stay encrypted on this phone.</p>
+          <div class="trust-row">
+            <span class="trust"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 4.5 4.5L19 7"/></svg><span data-i18n="t1">OPEN SOURCE</span></span>
+            <span class="trust"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 5 6v5c0 4.5 3 8.3 7 10 4-1.7 7-5.5 7-10V6l-7-3Z"/></svg><span data-i18n="t2">PRIVACY</span></span>
+            <span class="trust"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="6" rx="2"/><rect x="3" y="14" width="18" height="6" rx="2"/><circle cx="7" cy="7" r="1"/><circle cx="7" cy="17" r="1"/></svg><span data-i18n="t3">FREE SERVERS</span></span>
+          </div>
+        </div>
+        <div class="lang-card">
+          <div class="lang-head"><span class="lang-label" data-i18n="langLabel">Language</span><span class="lang-hint" data-i18n="langHint">APPLIES INSTANTLY</span></div>
+          <div class="segmented" role="group" aria-label="Language">
+            <button class="seg-option active"><span data-i18n="optEn">English</span> <span class="check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 4.5 4.5L19 7"/></svg></span></button>
+            <button class="seg-option"><span data-i18n="optFa">فارسی</span></button>
+          </div>
+        </div>
+      </div>
+      <div class="panel" id="p2">
+        <div class="center-stack">
+          <div>
+            <div class="kicker" data-i18n="kicker2">Appearance &amp; privacy</div>
+            <h1 class="h1" style="text-align:start" data-i18n="h2">Make it feel right.</h1>
+            <p class="subcopy" style="text-align:start;margin-top:8px;max-width:302px" data-i18n="sub2">Pick a look. System follows your device. Brick updates instantly and remembers it on this phone.</p>
+          </div>
+          <div class="sec-row"><span class="sec-label" data-i18n="themeLabel">Theme</span></div>
+          <div class="theme-grid">
+            <button class="theme active">
+              <span class="theme-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 4.5 4.5L19 7"/></svg></span>
+              <div class="theme-preview">
+                <div class="mini-set">
+                  <div class="mini dark"><span class="mini-orb"></span><span class="mini-line one"></span><span class="mini-line two"></span></div>
+                  <div class="mini light"><span class="mini-orb"></span><span class="mini-line one"></span><span class="mini-line two"></span></div>
+                </div>
+              </div>
+              <div class="theme-meta"><div class="theme-name" data-i18n="sys">System</div><div class="theme-sub" data-i18n="sysSub">Follows device</div></div>
+            </button>
+            <button class="theme">
+              <div class="theme-preview"><div class="mini-set"><div class="mini single dark"><span class="mini-orb"></span><span class="mini-line one"></span><span class="mini-line two"></span></div></div></div>
+              <div class="theme-meta"><div class="theme-name" data-i18n="dark">Dark</div><div class="theme-sub" data-i18n="darkSub">Obsidian</div></div>
+            </button>
+            <button class="theme">
+              <div class="theme-preview"><div class="mini-set"><div class="mini single light"><span class="mini-orb"></span><span class="mini-line one"></span><span class="mini-line two"></span></div></div></div>
+              <div class="theme-meta"><div class="theme-name" data-i18n="light">Light</div><div class="theme-sub" data-i18n="lightSub">Ceramic</div></div>
+            </button>
+          </div>
+          <div class="sec-row" style="margin-top:6px"><span class="sec-label" data-i18n="privacyLabel">Privacy</span></div>
+          <div class="choice-card active step2" id="cc-health">
+            <div class="choice-top">
+              <span class="choice-icon privacy"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 5 6v5c0 4.5 3 8.3 7 10 4-1.7 7-5.5 7-10V6l-7-3Z"/><path d="m8.8 12 2.2 2.2 4.2-4.5"/></svg></span>
+              <div class="choice-copy">
+                <div class="choice-title-row"><span class="choice-title" data-i18n="healthTitle">Anonymous server health</span><span class="optional" data-i18n="optional">OPTIONAL</span></div>
+                <p class="choice-sub" data-i18n="healthSub">Share coarse server reachability and latency. Never browsing, IP, or device IDs.</p>
+              </div>
+              <span class="switch on" role="switch" aria-checked="true" aria-label="Anonymous server health"></span>
+            </div>
+            <div class="opt-state">
+              <span class="link" data-i18n="policyLink">Privacy policy</span>
+              <span class="state-mono" data-i18n="stateMono">OFF BY DEFAULT · NO DATA SENT</span>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="panel" id="p3">
+        <div style="margin-top:24px">
+          <div class="kicker" data-i18n="kicker3">Privacy &amp; readiness</div>
+          <h1 class="h1" style="text-align:start" data-i18n="h3">Privacy, on your terms.</h1>
+          <p class="subcopy" style="text-align:start;margin-top:8px;max-width:305px" data-i18n="sub3">Two optional choices. Brick works without either — and nothing is preselected.</p>
+        </div>
+        <div class="choice-card active step3" id="cc-vpn">
+          <div class="choice-top">
+            <span class="choice-icon vpn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="10" width="16" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/><path d="M12 14v2"/></svg></span>
+            <div class="choice-copy">
+              <div class="choice-title-row"><span class="choice-title" data-i18n="vpnTitle">VPN connection permission</span><span class="optional" data-i18n="oneTime">ONE-TIME</span></div>
+              <p class="choice-sub" data-i18n="vpnSub">Android asks the first time you tap Connect. Grant it to create the VPN tunnel; you can cancel.</p>
+            </div>
+          </div>
+          <div class="battery-foot">
+            <span class="foot-hint" data-i18n="vpnFoot">ASKED ON FIRST CONNECT · SAFE TO SKIP</span>
+            <button class="outline-btn" data-i18n="allowVpn">Allow VPN</button>
+          </div>
+        </div>
+        <div class="choice-card" id="cc-battery">
+          <div class="choice-top">
+            <span class="choice-icon battery"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="7" width="14" height="10" rx="2.4"/><path d="M21 10v4"/><path d="M7 12h5"/></svg></span>
+            <div class="choice-copy">
+              <div class="choice-title-row"><span class="choice-title" data-i18n="battTitle">Keep Brick connected</span><span class="optional" data-i18n="optional">OPTIONAL</span></div>
+              <p class="choice-sub" data-i18n="battSub">Android may pause background connections. Allow unrestricted battery use for reliable reconnects.</p>
+            </div>
+          </div>
+          <div class="battery-foot">
+            <span class="foot-hint" data-i18n="battFoot">OPENS ANDROID SETTINGS · TAP ONLY</span>
+            <button class="outline-btn" data-i18n="openSettings">Open settings</button>
+          </div>
+        </div>
+        <div class="permission-note">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="10" width="16" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/><path d="M12 14v2"/></svg>
+          <p><b data-i18n="permBold">VPN permission comes later.</b> <span data-i18n="permBody">Android asks when you tap Connect for the first time. You can cancel then.</span></p>
+        </div>
+      </div>
+    </div>
+    <div class="action">
+      <button class="primary orange" id="cta">Continue</button>
+      <div class="action-note" id="note">SKIP STARTS WITH SMART DEFAULTS · CHANGE ANYTIME</div>
+    </div>
+  </div>
+</div>
+<div class="controls">
+  <button id="play">Play</button>
+  <button id="pause">Pause</button>
+  <button id="restart">Restart</button>
+  <button id="step1btn">Step 1</button>
+  <button id="step2btn">Step 2</button>
+  <button id="step3btn">Step 3</button>
+  <span class="status" id="status">Paused on step 1</span>
+</div>
+<script>
+const I18N = {
+  en: {
+    skip:'Skip', kicker1:'Open-source privacy', h1:'Privacy built<br><em>brick</em> by <em>brick</em>.', sub1:'Free servers to explore. Your profiles stay encrypted on this phone.',
+    t1:'OPEN SOURCE', t2:'PRIVACY', t3:'FREE SERVERS', langLabel:'Language', langHint:'APPLIES INSTANTLY', optEn:'English', optFa:'Persian',
+    kicker2:'Appearance & privacy', h2:'Make it feel right.', sub2:'Pick a look. System follows your device. Brick updates instantly and remembers it on this phone.',
+    themeLabel:'Theme', privacyLabel:'Privacy', sys:'System', sysSub:'Follows device', dark:'Dark', darkSub:'Obsidian', light:'Light', lightSub:'Ceramic',
+    healthTitle:'Anonymous server health', optional:'OPTIONAL', healthSub:'Share coarse server reachability and latency. Never browsing, IP, or device IDs.',
+    policyLink:'Privacy policy', stateMono:'OFF BY DEFAULT · NO DATA SENT',
+    kicker3:'Privacy & readiness', h3:'Privacy, on your terms.', sub3:'Two optional choices. Brick works without either — and nothing is preselected.',
+    vpnTitle:'VPN connection permission', oneTime:'ONE-TIME', vpnSub:'Android asks the first time you tap Connect. Grant it to create the VPN tunnel; you can cancel.',
+    vpnFoot:'ASKED ON FIRST CONNECT · SAFE TO SKIP', allowVpn:'Allow VPN',
+    battTitle:'Keep Brick connected', battSub:'Android may pause background connections. Allow unrestricted battery use for reliable reconnects.',
+    battFoot:'OPENS ANDROID SETTINGS · TAP ONLY', openSettings:'Open settings',
+    permBold:'VPN permission comes later.', permBody:'Android asks when you tap Connect for the first time. You can cancel then.',
+    note0:'SKIP STARTS WITH SMART DEFAULTS · CHANGE ANYTIME', note1:'YOUR LOOK IS SAVED LOCALLY', note2:'NO PRESELECTED CONSENT · CHANGE ANYTIME',
+    play:'Play', pause:'Pause', restart:'Restart', status:'Paused on step 1'
+  },
+  fa: {
+    skip:'رد کردن', kicker1:'حریم خصوصی متن‌باز', h1:'حریم خصوصی<br><em>brick</em> به <em>brick</em> ساخته شده.', sub1:'سرورهای رایگان برای کاوش. پروفایل‌های شما روی این گوشی رمزنگاری می‌مانند.',
+    t1:'متن‌باز', t2:'حریم خصوصی', t3:'سرورهای رایگان', langLabel:'زبان', langHint:'فوراً اعمال می‌شود', optEn:'English', optFa:'فارسی',
+    kicker2:'ظاهر و حریم خصوصی', h2:'همان‌طور که باید احساس شود.', sub2:'ظاهر را انتخاب کنید. سیستم از دستگاه شما پیروی می‌کند. Brick بلافاصله به‌روزرسانی می‌شود و آن را روی این گوشی به خاطر می‌سپارد.',
+    themeLabel:'پوسته', privacyLabel:'حریم خصوصی', sys:'سیستم', sysSub:'پیروی از دستگاه', dark:'تیره', darkSub:'Obsidian', light:'روشن', lightSub:'Ceramic',
+    healthTitle:'سلامت ناشناس سرور', optional:'اختیاری', healthSub:'اشتراک‌گذاری دسترس‌پذیری و تأخیر تقریبی سرور. هرگز مرور، IP یا شناسهٔ دستگاه.',
+    policyLink:'سیاست حریم خصوصی', stateMono:'به‌طور پیش‌فرض خاموش · هیچ داده‌ای ارسال نمی‌شود',
+    kicker3:'حریم خصوصی و آمادگی', h3:'حریم خصوصی، به شرط شما.', sub3:'دو انتخاب اختیاری. Brick بدون هیچ‌کدام کار می‌کند — و هیچ‌چیز پیش‌انتخاب نشده است.',
+    vpnTitle:'مجوز اتصال VPN', oneTime:'یک‌بار', vpnSub:'اندروید نخستین بار که اتصال را لمس می‌کنید اجازه می‌خواهد. برای ساخت تونل VPN آن را بدهید؛ می‌توانید لغو کنید.',
+    vpnFoot:'در نخستین اتصال پرسیده می‌شود · رد کردن امن است', allowVpn:'مجاز دادن VPN',
+    battTitle:'Brick متصل بماند', battSub:'اندروید ممکن است اتصالات پس‌زمینه را متوقف کند. برای اتصال مجدد پایدار، استفادهٔ نامحدود از باتری را بدهید.',
+    battFoot:'تنظیمات اندروید را باز می‌کند · فقط با لمس', openSettings:'باز کردن تنظیمات',
+    permBold:'مجوز VPN بعداً می‌آید.', permBody:'اندروید هنگامی که برای نخستین بار اتصال را لمس می‌کنید اجازه می‌خواهد. می‌توانید آن را لغو کنید.',
+    note0:'رد کردن با پیش‌فرض‌های امن آغاز می‌شود · هر زمان قابل تغییر', note1:'ظاهر شما به‌صورت محلی ذخیره می‌شود', note2:'بدون رضایت پیش‌انتخاب‌شده · هر زمان قابل تغییر',
+    play:'پخش', pause:'توقف', restart:'شروع دوباره', status:'متوقف روی گام ۱'
+  }
+};
+let lang = 'fa';
+function applyLang(l){
+  lang = l;
+  const isFa = l === 'fa';
+  document.documentElement.lang = isFa ? 'fa' : 'en';
+  document.documentElement.dir = isFa ? 'rtl' : 'ltr';
+  document.documentElement.classList.toggle('lang-fa', isFa);
+  document.documentElement.classList.toggle('lang-en', !isFa);
+  const d = I18N[l];
+  document.querySelectorAll('[data-i18n]').forEach(el=>{
+    const k = el.getAttribute('data-i18n');
+    if(d[k] !== undefined){ if(el.tagName==='H1') el.innerHTML = d[k]; else el.textContent = d[k]; }
+  });
+  document.getElementById('langToggle').textContent = isFa ? 'EN' : 'FA';
+  document.getElementById('cta').textContent = (i===0? 'Continue' : i===1? 'Continue' : 'Start using Brick');
+  // keep cta label localized roughly
+  document.getElementById('note').textContent = d['note'+i];
+  document.getElementById('play').textContent = d.play;
+  document.getElementById('pause').textContent = d.pause;
+  document.getElementById('restart').textContent = d.restart;
+}
+const screen=document.getElementById('screen');
+const panels=[document.getElementById('p1'),document.getElementById('p2'),document.getElementById('p3')];
+const segs=[document.getElementById('s1'),document.getElementById('s2'),document.getElementById('s3')];
+const stepno=document.getElementById('stepno');
+const cta=document.getElementById('cta');
+const note=document.getElementById('note');
+const status=document.getElementById('status');
+const colors=['orange','yellow','green'];
+const labels=['Continue','Continue','Start using Brick'];
+const notes=['note0','note1','note2'];
+let i=0,timer=null;
+function show(n){
+  i=n;
+  screen.classList.remove('step1','step2','step3');
+  screen.classList.add('step'+(n+1));
+  panels.forEach((p,idx)=>p.classList.toggle('active',idx===n));
+  segs.forEach((s,idx)=>{s.classList.remove('done','on'); if(idx<n)s.classList.add('done'); if(idx===n)s.classList.add('on');});
+  stepno.textContent = (lang==='fa'?'۰':'0')+(n+1)+' / '+(lang==='fa'?'۰۳':'03');
+  cta.className='primary '+colors[n];
+  cta.textContent= (lang==='fa' ? (n===2?'شروع کنید':'ادامه') : labels[n]);
+  const d=I18N[lang];
+  note.textContent=d[notes[n]];
+  status.textContent = (lang==='fa' ? ('گام '+(n+1)+' از ۳') : ('Step '+(n+1)+' of 3'));
+}
+function next(){ if(i<2){ show(i+1);} else { stop(); status.textContent = (lang==='fa'?'پایان':'Finished'); } }
+function play(){ stop(); timer=setInterval(()=>{ if(i<2) show(i+1); else stop(); },2600); status.textContent = (lang==='fa'?'در حال پخش':'Playing welcome flow'); }
+function stop(){ if(timer){clearInterval(timer);timer=null;} if(i<2) status.textContent = (lang==='fa'?('متوقف روی گام '+(i+1)):('Paused on step '+(i+1))); else status.textContent = (lang==='fa'?'پایان':'Finished'); }
+function restart(){ stop(); show(0); status.textContent = (lang==='fa'?'متوقف روی گام ۱':'Paused on step 1'); }
+document.getElementById('play').onclick=play;
+document.getElementById('pause').onclick=stop;
+document.getElementById('restart').onclick=restart;
+document.getElementById('step1btn').onclick=()=>{stop();show(0);};
+document.getElementById('step2btn').onclick=()=>{stop();show(1);};
+document.getElementById('step3btn').onclick=()=>{stop();show(2);};
+document.getElementById('langToggle').onclick=()=>applyLang(lang==='fa'?'en':'fa');
+cta.onclick=()=>{ if(i<2) show(i+1); };
+applyLang('fa');
+show(0);
+</script>
+</body>
+</html>

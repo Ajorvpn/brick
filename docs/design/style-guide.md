@@ -84,8 +84,10 @@ To ensure 100% compliance with GPL-3.0-or-later distribution requirements and us
 
 | Font Family | Usage | License | GPL-3.0 Compatibility | Fallback Order |
 |---|---|---|---|---|
-| **Inter** | Primary UI (Headings, Body, Labels, Controls) | SIL Open Font License 1.1 | **Compatible** (OFL-1.1) | `'Roboto', 'sans-serif'` |
+| **Vazirmatn** | Primary UI (Headings, Body, Labels, Controls) — Persian RTL and Latin | SIL Open Font License 1.1 | **Compatible** (OFL-1.1) | `'Inter', 'Roboto', 'sans-serif'` |
+| **Inter** | Latin fallback and optical reference | SIL Open Font License 1.1 | **Compatible** (OFL-1.1) | `'Roboto', 'sans-serif'` |
 | **JetBrains Mono** | Monospace Telemetry, Speedometers, Ping & Diagnostic Logs | SIL Open Font License 1.1 | **Compatible** (OFL-1.1) | `'RobotoMono', 'monospace'` |
+| **Material Symbols Rounded** | UI icons (outlined + filled) via `BrickIcons` | Apache License 2.0 | **Compatible** (Apache-2.0) | Bundled subset font |
 | **Roboto / Roboto Mono** | System Fallbacks on Android | Apache License 2.0 | **Compatible** (Apache-2.0) | Standard system sans/mono |
 | **Material Symbols / Icons** | System & UI Iconography | Apache License 2.0 | **Compatible** (Apache-2.0) | Bundled Flutter font |
 
@@ -149,7 +151,7 @@ Every interactive button, switch, icon button, and list tile must have a minimum
 ## 5. Iconography & Temporary Geometric Brick Emblem
 
 ### 5.1 Iconography
-Material Symbols (Outlined style, 24 dp standard bounding box, Apache-2.0) are utilized across all tabs and screens.
+Material Symbols Rounded (24 dp standard bounding box, Apache-2.0, bundled as a subset font in `apps/mobile/assets/fonts/MaterialSymbolsRounded*.ttf`) are used across all tabs and screens through `BrickIcons`. The outlined face is used at rest; the filled face marks selected states.
 
 ### 5.2 Temporary Geometric Brick Emblem (`BrickEmblemPlaceholder`)
 Per human architectural decision (2026-11-18), custom high-fidelity brand illustrations and mascot graphics are deferred to a later dedicated pass. Phase 11 uses a clean, vector programmatic mark:

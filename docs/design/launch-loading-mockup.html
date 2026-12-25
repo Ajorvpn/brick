@@ -1,0 +1,518 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Brick VPN — طرح شیشه‌ای صفحهٔ لودینگ</title>
+<style>
+  :root{
+    --bg:#0b0e13; --panel:#141821; --line:rgba(255,255,255,.085);
+    --text:#f5f6f8; --muted:#9498a6; --soft:#c6c9d2;
+    --orange:#f97316; --amber:#f59e0b; --cyan:#7dd3fc; --green:#10b981;
+    --mono:"JetBrains Mono","Roboto Mono",ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+    --ui:"Vazirmatn","Inter","Segoe UI",Tahoma,sans-serif;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{
+    background:
+      radial-gradient(1000px 560px at 78% -8%, rgba(249,115,22,.10), transparent 60%),
+      radial-gradient(820px 560px at 4% 108%, rgba(125,211,252,.06), transparent 58%),
+      #0e1015;
+    color:var(--text);font-family:var(--ui);min-height:100vh;-webkit-font-smoothing:antialiased;
+  }
+  .wrap{max-width:1220px;margin:0 auto;padding:34px 28px 48px}
+  .page-head{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:18px;margin-bottom:28px}
+  .eyebrow{font-family:var(--mono);font-size:11px;letter-spacing:.18em;color:var(--orange);text-transform:uppercase;margin-bottom:10px}
+  h1{font-size:27px;line-height:1.4;margin:0 0 8px;font-weight:800;letter-spacing:-.3px}
+  .lede{color:var(--muted);font-size:14px;line-height:1.9;max-width:690px;margin:0}
+  .controls{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+  .btn{
+    appearance:none;border:1px solid var(--line);background:rgba(255,255,255,.04);color:var(--text);
+    font-family:var(--ui);font-size:12.5px;font-weight:600;padding:10px 16px;border-radius:999px;cursor:pointer;
+    display:inline-flex;align-items:center;gap:8px;transition:all .2s;
+  }
+  .btn:hover{border-color:rgba(255,255,255,.24);background:rgba(255,255,255,.07)}
+  .btn svg{width:14px;height:14px}
+  .loop{display:inline-flex;align-items:center;gap:8px;color:var(--muted);font-size:12.5px;cursor:pointer;user-select:none}
+  .loop input{accent-color:var(--orange);width:15px;height:15px}
+
+  .layout{display:grid;grid-template-columns:minmax(0,1fr) 430px;gap:44px;align-items:start}
+  .notes{display:flex;flex-direction:column;gap:14px}
+  .note{background:linear-gradient(180deg,rgba(255,255,255,.04),rgba(255,255,255,.015));border:1px solid var(--line);border-radius:20px;padding:18px 20px}
+  .note h2{font-size:14.5px;margin:0 0 8px;font-weight:700;display:flex;align-items:center;gap:9px}
+  .note p{font-size:13px;line-height:1.95;color:var(--soft);margin:0}
+  .note p + p{margin-top:6px}
+  .note small{font-size:12px;color:var(--muted);line-height:1.8;display:block;margin-top:8px}
+  .num{width:22px;height:22px;border-radius:8px;display:inline-grid;place-items:center;flex:0 0 auto;background:rgba(249,115,22,.14);color:#ffb07a;font-family:var(--mono);font-size:11px;font-weight:700}
+  .steps{display:grid;grid-template-columns:1fr;gap:9px;margin-top:12px}
+  .step{border:1px solid var(--line);border-radius:14px;padding:11px 12px;background:rgba(0,0,0,.16);display:flex;gap:10px;align-items:flex-start}
+  .step .t{font-family:var(--mono);font-size:10px;color:#ffb07a;background:rgba(249,115,22,.12);border-radius:7px;padding:3px 7px;flex:0 0 auto;margin-top:1px}
+  .step b{display:block;font-size:12.5px;margin-bottom:3px;font-weight:700}
+  .step span{display:block;font-size:11.5px;line-height:1.7;color:var(--muted)}
+  .preview-strip{display:flex;align-items:center;gap:14px;margin-top:12px;border:1px solid var(--line);border-radius:16px;padding:12px;background:rgba(0,0,0,.18)}
+  .preview-strip img{width:96px;height:96px;object-fit:contain;filter:drop-shadow(0 8px 18px rgba(0,0,0,.45)) drop-shadow(0 0 22px rgba(249,115,22,.22))}
+  .preview-strip span{font-size:11.5px;line-height:1.75;color:var(--muted)}
+  .foot{margin-top:18px;color:#7c7c88;font-size:11.5px;line-height:1.9}
+  .foot code{font-family:var(--mono);direction:ltr;display:inline-block;color:#b9b9c5;background:rgba(255,255,255,.05);padding:1px 6px;border-radius:6px}
+
+  /* phone */
+  .stage{display:flex;flex-direction:column;align-items:center;gap:16px;position:sticky;top:22px}
+  .phone{
+    width:390px;height:844px;border-radius:46px;padding:9px;
+    background:linear-gradient(160deg,#34343d,#17171c 40%,#23232a);
+    box-shadow:0 40px 90px rgba(0,0,0,.65),0 0 0 1px rgba(255,255,255,.08),inset 0 0 0 1px rgba(255,255,255,.04);
+    flex:0 0 auto;
+  }
+  .screen{
+    position:relative;width:100%;height:100%;border-radius:38px;overflow:hidden;background:#0b0e13;
+    direction:ltr;color:#f5f6f8;font-family:"Inter","Vazirmatn","Segoe UI",Roboto,sans-serif;
+  }
+
+  /* ---------- shared brand scene (used by native + Flutter layers) ---------- */
+  .scene-bg{
+    position:absolute;inset:0;
+    background:
+      radial-gradient(72% 42% at 50% 36%, rgba(249,115,22,.20), transparent 70%),
+      radial-gradient(46% 30% at 28% 26%, rgba(125,211,252,.07), transparent 72%),
+      radial-gradient(90% 48% at 50% 108%, rgba(245,158,11,.06), transparent 70%),
+      linear-gradient(180deg,#10141b 0%,#0b0e13 52%,#090b0f 100%);
+  }
+  .scene-bg::after{
+    content:"";position:absolute;inset:0;
+    background:radial-gradient(120% 90% at 50% 45%, transparent 46%, rgba(0,0,0,.42) 100%);
+  }
+
+  /* ---------- layer A: native Android launch window (before Flutter) ---------- */
+  .boot-native{
+    position:absolute;inset:0;z-index:30;opacity:0;pointer-events:none;transition:opacity .18s ease;
+  }
+  .boot-native.on{opacity:1;pointer-events:auto}
+  .native-hero{
+    position:absolute;left:50%;top:236px;width:286px;height:286px;transform:translateX(-50%);
+  }
+
+  /* The supplied glass-brick icon, cropped and made transparent so it sits
+     directly on the scene (no dark square tile around it). */
+  .glass-brick{
+    width:100%;height:100%;display:block;object-fit:contain;position:relative;z-index:2;
+    filter:
+      drop-shadow(0 24px 34px rgba(0,0,0,.55))
+      drop-shadow(0 0 34px rgba(249,115,22,.20))
+      drop-shadow(0 -4px 22px rgba(125,211,252,.10));
+  }
+
+  /* ---------- layer B: Flutter glass splash ---------- */
+  .boot-splash{
+    position:absolute;inset:0;z-index:25;opacity:0;pointer-events:none;
+    transition:opacity .28s ease;
+  }
+  .boot-splash.on{opacity:1;pointer-events:auto}
+  .boot-splash.leaving .brand{transform:scale(1.045);opacity:0}
+  .boot-splash.leaving .halo{opacity:0;transform:scale(1.12)}
+  .boot-splash .halo{
+    position:absolute;left:50%;top:380px;width:380px;height:380px;border-radius:50%;
+    transform:translate(-50%,-50%);
+    background:radial-gradient(circle, rgba(249,115,22,.24) 0%, rgba(245,158,11,.09) 40%, transparent 68%);
+    filter:blur(6px);
+    animation:breathe 3.2s ease-in-out infinite;
+  }
+  @keyframes breathe{0%,100%{transform:translate(-50%,-50%) scale(1);opacity:.9}50%{transform:translate(-50%,-50%) scale(1.07);opacity:1}}
+  .orbit{
+    position:absolute;left:50%;top:380px;border-radius:50%;transform:translate(-50%,-50%);
+    border:1px solid rgba(255,255,255,.06);pointer-events:none;
+  }
+  .orbit.o1{width:300px;height:300px}
+  .orbit.o2{width:368px;height:368px;border-color:rgba(255,255,255,.035)}
+  .orbit.o1::before{
+    content:"";position:absolute;top:50%;left:-3px;width:6px;height:6px;border-radius:50%;
+    background:#fbbf24;box-shadow:0 0 14px rgba(251,191,36,.9);
+  }
+  .orbit.o2::after{
+    content:"";position:absolute;left:50%;bottom:-2px;width:4px;height:4px;border-radius:50%;
+    background:var(--cyan);box-shadow:0 0 12px rgba(125,211,252,.85);
+  }
+  .splash-hero{
+    position:absolute;left:50%;top:236px;width:286px;height:286px;transform:translateX(-50%);
+  }
+  .reflection{
+    position:absolute;left:50%;top:510px;width:190px;height:28px;transform:translateX(-50%);
+    background:radial-gradient(ellipse at center, rgba(249,115,22,.34), transparent 70%);
+    filter:blur(12px);opacity:.7;
+  }
+
+  .brand{
+    position:absolute;left:0;right:0;top:556px;display:flex;flex-direction:column;align-items:center;
+    transform:scale(1);opacity:1;transition:transform .28s ease,opacity .28s ease;
+  }
+  .brand-name{
+    direction:ltr;font-size:23px;line-height:1.15;font-weight:700;letter-spacing:.2px;color:#f7f8fa;
+    text-shadow:0 2px 18px rgba(0,0,0,.55);
+  }
+  .brand-tag{
+    margin-top:10px;font-family:var(--mono);font-size:8.5px;font-weight:600;letter-spacing:2.4px;
+    text-transform:uppercase;color:#8a8f9d;
+  }
+  .glass-loader{
+    position:relative;margin-top:28px;width:158px;height:8px;border-radius:99px;
+    background:linear-gradient(180deg, rgba(255,255,255,.035), rgba(255,255,255,.075));
+    border:1px solid rgba(255,255,255,.09);
+    box-shadow:inset 0 1px 2px rgba(0,0,0,.45), 0 6px 18px rgba(0,0,0,.25);
+    overflow:hidden;
+  }
+  .glass-loader i{
+    position:absolute;top:1px;bottom:1px;left:0;width:40%;border-radius:99px;
+    background:linear-gradient(90deg, rgba(125,211,252,.55), #fbbf24 46%, #f97316);
+    box-shadow:0 0 14px rgba(249,115,22,.55), inset 0 1px 0 rgba(255,255,255,.45);
+    animation:slide 1.25s cubic-bezier(.55,.1,.45,.9) infinite;
+  }
+  @keyframes slide{0%{left:-42%}100%{left:102%}}
+  .glass-loader.done i{
+    animation:none;left:1px;width:calc(100% - 2px);
+    background:linear-gradient(90deg,#34d399,#10b981);
+    box-shadow:0 0 14px rgba(16,185,129,.55), inset 0 1px 0 rgba(255,255,255,.45);
+    transition:all .22s ease;
+  }
+  .boot-stage{
+    margin-top:16px;height:16px;font-size:11.5px;font-weight:500;color:#aeb2bf;letter-spacing:.15px;
+    transition:opacity .2s ease;
+  }
+  .boot-phase{
+    position:absolute;top:70px;left:0;right:0;text-align:center;
+    font-family:var(--mono);font-size:8.5px;letter-spacing:1.9px;color:#636875;text-transform:uppercase;
+  }
+  .boot-status{
+    position:absolute;bottom:88px;left:0;right:0;text-align:center;
+    font-family:var(--mono);font-size:8px;letter-spacing:.5px;color:#5a5f6c;
+  }
+  .boot-version{
+    position:absolute;bottom:62px;left:0;right:0;text-align:center;
+    font-family:var(--mono);font-size:8px;letter-spacing:1.1px;color:#4d5260;
+  }
+
+  /* ---------- layer C: home (under splash) ---------- */
+  .home{
+    position:absolute;inset:0;z-index:5;opacity:0;transform:scale(1.015);
+    transition:opacity .3s ease,transform .3s ease;
+    background:
+      radial-gradient(62% 40% at 50% 31%, rgba(245,158,11,.16), transparent 72%),
+      linear-gradient(180deg,#212128 0%,#1b1b21 46%,#18181d 100%);
+  }
+  .home.on{opacity:1;transform:none}
+  .statusbar{height:36px;padding:12px 24px 0;display:flex;align-items:center;justify-content:space-between;font-size:11.5px;font-weight:600;color:#f5f5f7}
+  .sb-right{display:flex;align-items:center;gap:6px}
+  .sb-right svg{height:12px;width:auto;opacity:.9}
+  .battery{display:inline-flex;align-items:center;gap:4px;font-family:var(--mono);font-size:10.5px;font-weight:600}
+  .battery i{width:19px;height:10px;border:1.2px solid rgba(255,255,255,.75);border-radius:2.5px;position:relative;display:inline-block}
+  .battery i::before{content:"";position:absolute;inset:1.5px;right:45%;background:#f5f5f7;border-radius:1px}
+  .battery i::after{content:"";position:absolute;right:-3.5px;top:2.5px;width:2px;height:4px;background:rgba(255,255,255,.75);border-radius:0 1px 1px 0}
+  .heading{padding:6px 20px 0}
+  .heading h1{font-size:41px;line-height:1.03;letter-spacing:-1px;font-weight:700;margin:0}
+  .loc{margin-top:5px;font-size:34px;line-height:42px;letter-spacing:-.5px;font-weight:500;color:#b4b4be}
+  .dial-wrap{height:248px;display:flex;justify-content:center;align-items:center}
+  .dial{position:relative;width:248px;height:248px;display:grid;place-items:center}
+  .ring{position:absolute;border-radius:50%;border:1px solid rgba(255,255,255,.08)}
+  .ring.r1{width:240px;height:240px}.ring.r2{width:198px;height:198px}.ring.r3{width:154px;height:154px}
+  .dial-halo{position:absolute;width:180px;height:180px;border-radius:50%;background:radial-gradient(circle,rgba(249,115,22,.20),transparent 68%);filter:blur(10px)}
+  .orb{
+    position:relative;width:88px;height:88px;border-radius:50%;display:grid;place-items:center;
+    background:radial-gradient(120% 90% at 50% 0%,rgba(255,255,255,.10),transparent 55%),linear-gradient(180deg,rgba(249,115,22,.26),rgba(249,115,22,.14)),#282830;
+    border:1.5px solid rgba(249,115,22,.42);box-shadow:0 0 34px rgba(249,115,22,.32),0 8px 18px rgba(0,0,0,.35);
+  }
+  .orb svg{width:42px;height:42px;color:#f5f5f7}
+  .status-row{padding:0 24px;display:flex;align-items:flex-end;justify-content:space-between}
+  .status-line{display:flex;align-items:center;gap:8px;font-size:14px;font-weight:500;color:#c4c4cc;height:20px}
+  .dot{width:8px;height:8px;border-radius:50%;background:#f59e0b}
+  .time-word{font-size:21px;font-weight:500;line-height:1.2;margin-top:2px}
+  .timer{font-family:var(--mono);font-weight:700;font-size:38px;letter-spacing:-1px;line-height:1.05}
+  .slot{margin:18px 20px 0;height:212px;border-radius:28px;position:relative}
+  .auto-card{
+    position:absolute;inset:0 0 0 89px;border-radius:28px;padding:16px;
+    background:linear-gradient(135deg,#ffb07a,#ff8f56 48%,#f0763d);color:#1a0e06;
+    display:flex;flex-direction:column;justify-content:space-between;
+    box-shadow:0 18px 36px rgba(249,115,22,.18);
+  }
+  .auto-card .top{display:flex;align-items:center;gap:10px}
+  .auto-card .ic{width:38px;height:38px;border-radius:50%;background:rgba(26,14,6,.10);display:grid;place-items:center}
+  .auto-card .ic svg{width:20px;height:20px;color:#1a0e06}
+  .auto-card b{font-size:20px;letter-spacing:-.3px}
+  .auto-card small{display:block;font-size:10.5px;color:rgba(26,14,6,.62);margin-bottom:3px}
+  .auto-card .big{font-size:26px;font-weight:700;letter-spacing:-.5px}
+  .dock{
+    position:absolute;left:20px;right:20px;bottom:42px;height:62px;z-index:6;
+    border-radius:25px;background:#27272f;border:1px solid rgba(255,255,255,.06);
+    box-shadow:0 16px 30px rgba(0,0,0,.35);display:flex;align-items:center;gap:8px;padding:7px;
+  }
+  .dock-item{height:48px;border-radius:20px;display:flex;align-items:center;justify-content:center;gap:8px;color:#9a9aa3;font-size:12.5px;font-weight:600;flex:1}
+  .dock-item svg{width:18px;height:18px}
+  .dock-item.active{background:#f4f4f4;color:#101014;flex:1.25}
+  .dock-item.icon-only{flex:0 0 48px;background:#32323c;border-radius:24px}
+  .homebar{position:absolute;left:0;right:0;bottom:12px;display:flex;justify-content:center;gap:44px;z-index:7;opacity:.8}
+  .homebar span{width:14px;height:14px;border:1.6px solid #c9c9d2;border-radius:3px}
+  .homebar span.circle{border-radius:50%}
+  .homebar span.chev{width:9px;height:9px;border:0;border-left:1.6px solid #c9c9d2;border-bottom:1.6px solid #c9c9d2;transform:rotate(45deg);margin-top:3px}
+
+  .stage-cap{max-width:390px;text-align:center;font-size:11.5px;line-height:1.85;color:#83838f}
+  .stage-cap b{color:#b9b9c5;font-weight:600}
+  @media (max-width:1000px){
+    .layout{grid-template-columns:1fr;gap:28px}
+    .stage{position:static;order:-1}
+    .stage-cap{display:none}
+  }
+  @media (max-width:460px){
+    .wrap{padding:20px 14px 32px}
+    .phone{transform:scale(.86);transform-origin:top center;margin-bottom:-110px}
+  }
+  @media (prefers-reduced-motion:reduce){
+    .boot-splash .halo,.glass-loader i{animation:none!important}
+    .glass-loader i{left:1px;width:64%}
+    .home,.boot-splash,.brand,.boot-splash .halo{transition-duration:.01ms!important}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="page-head">
+    <div>
+      <div class="eyebrow">Brick VPN · Design concept · Glass Launch</div>
+      <h1>صفحهٔ لودینگ شیشه‌ای با آیکون شیشهٔ آجری</h1>
+      <p class="lede">همان آیکون شیشه‌ای برند در قاب شیشه‌ای خودش، با هالهٔ نارنجی گرم و بازتاب آبی سرد. از لحظهٔ لمس آیکون تا آماده شدن اپ، یک صحنهٔ پیوسته دیده می‌شود و بعد با محو نرم به صفحهٔ اصلی می‌رود.</p>
+    </div>
+    <div class="controls">
+      <button id="replay" class="btn" type="button">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/></svg>
+        پخش دوباره
+      </button>
+      <label class="loop"><input id="loopToggle" type="checkbox" checked> تکرار</label>
+    </div>
+  </header>
+
+  <main class="layout">
+    <section class="notes">
+      <article class="note">
+        <h2><span class="num">۱</span> ایده: خود آیکون شیشه‌ای، بزرگ و بدون قاب</h2>
+        <div class="preview-strip">
+          <img src="assets/loading-glass-brick.png" alt="آیکون شیشه‌ای Brick VPN">
+          <span>آیکون شیشه‌ای شما از پس‌زمینهٔ تیره جدا و بزرگ در مرکز صحنه قرار می‌گیرد؛ بدون قاب مربعی دور آن. هالهٔ نارنجی پشت شیشه و بازتاب آبی لبه‌ها را برجسته می‌کند تا همان حس شیشه‌ای خود آیکون دیده شود.</span>
+        </div>
+      </article>
+
+      <article class="note">
+        <h2><span class="num">۲</span> سه لایهٔ هم‌راستا (بدون پرش)</h2>
+        <div class="steps">
+          <div class="step"><span class="t">A</span><div><b>پنجرهٔ اندروید</b><span>پس‌زمینهٔ <span style="direction:ltr;display:inline-block">#0b0e13</span> با همان آیکون شیشه‌ای در همان اندازه و مکان مرکز. چون جای آیکون در هر دو لایه یکی است، وقتی فلاتر وارد می‌شود آیکون جابه‌جا نمی‌شود.</span></div></div>
+          <div class="step"><span class="t">B</span><div><b>صفحهٔ لودینگ فلاتر</b><span>تصویر شیشه‌ای بزرگ در مرکز می‌آید، هاله نفس می‌کشد، دو حلقهٔ نازک با دو نقطهٔ نورانی (نارنجی و آبی) دور آن می‌چرخند و نوار باریک شیشه‌ای با نور نارنجی پر می‌شود.</span></div></div>
+          <div class="step"><span class="t">C</span><div><b>رفتن به صفحهٔ اصلی</b><span>وقتی راه‌اندازی واقعاً تمام شد، نوار سبز می‌شود و کل صحنه در ۲۸۰ میلی‌ثانیه محو می‌شود؛ صفحهٔ اصلی از زیر با بزرگ‌نمایی ۱٫۵٪ ظاهر می‌شود.</span></div></div>
+        </div>
+      </article>
+
+      <article class="note">
+        <h2><span class="num">۳</span> پرفورمنس و امنیت</h2>
+        <p>زمان لودینگ ساختگی نیست؛ صفحه فقط تا پایان کارهای واقعی startup می‌ماند. انیمیشن‌ها کم‌هزینه‌اند: یک هاله، دو حلقهٔ ثابت و یک نوار لغزنده. تصویر آیکون یک‌بار decode می‌شود و در کش می‌ماند. در حالت «کاهش انیمیشن» سیستم، هاله و حرکت نوار متوقف می‌شوند.</p>
+        <p>در این صفحه هیچ دادهٔ کاربر یا سرور دیده نمی‌شود، هیچ درخواست شبکه‌ای زده نمی‌شود و هیچ permission یا dependency جدیدی لازم نیست.</p>
+      </article>
+
+      <article class="note">
+        <h2><span class="num">۴</span> برای پیاده‌سازی (بعد از تأیید)</h2>
+        <p><b>۱:</b> تصویر برش‌خورده و شفاف در <span style="direction:ltr;display:inline-block">assets/images/loading_glass_brick.png</span> کنار دیگر assetها قرار می‌گیرد. فایل اصلی هم دست‌نخورده در <span style="direction:ltr;display:inline-block">docs/design/assets/loading-glass-brick.webp</span> می‌ماند.</p>
+        <p><b>۲:</b> فلاتر: صفحهٔ لودینگ به‌جای پرش فعلی، قبل از اولین فریم اپ نشان داده می‌شود و <span style="direction:ltr;display:inline-block">AppBootstrap.init()</span> که از قبل موازی اجرا می‌شود پشت آن تمام می‌شود. یک AnimationController سبک برای هاله/نوار.</p>
+        <p><b>۳:</b> اندروید: <span style="direction:ltr;display:inline-block">launch_background.xml</span>، <span style="direction:ltr;display:inline-block">styles.xml</span> (روشن/تاریک) و SplashScreen اندروید ۱۲+ هم‌رنگ همین صحنه می‌شوند تا از لحظهٔ اول همین آیکون شیشه‌ای دیده شود.</p>
+      </article>
+
+      <p class="foot">این فایل فقط ماکاپ طراحی است و هیچ کدی از اپ تغییر نکرده. مسیر فایل: <code>docs/design/launch-loading-mockup.html</code></p>
+    </section>
+
+    <section class="stage">
+      <div class="phone">
+        <div class="screen" id="screen">
+
+          <!-- Layer C: home (final destination) -->
+          <div class="home" id="home">
+            <div class="statusbar">
+              <span>11:26</span>
+              <span class="sb-right">
+                <svg viewBox="0 0 22 14" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><path d="M2 11l9-9 9 9"/><path d="M5 14l6-6 6 6" opacity=".55"/></svg>
+                <svg viewBox="0 0 18 14" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><path d="M1.5 5.5a11 11 0 0 1 15 0"/><path d="M4.5 8.5a6.6 6.6 0 0 1 9 0"/><circle cx="9" cy="11.6" r="1" fill="currentColor" stroke="none"/></svg>
+                <span class="battery">35% <i></i></span>
+              </span>
+            </div>
+            <div class="heading">
+              <h1>Connect to<br>Network</h1>
+              <div class="loc">Auto</div>
+            </div>
+            <div class="dial-wrap">
+              <div class="dial">
+                <span class="ring r1"></span><span class="ring r2"></span><span class="ring r3"></span>
+                <span class="dial-halo"></span>
+                <span class="orb">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"><path d="M12 3.5v8"/><path d="M6.4 6.8a8 8 0 1 0 11.2 0"/></svg>
+                </span>
+              </div>
+            </div>
+            <div class="status-row">
+              <div>
+                <div class="status-line"><span class="dot"></span><span>Disconnected</span></div>
+                <div class="time-word">Time</div>
+              </div>
+              <div class="timer">00:00:00</div>
+            </div>
+            <div class="slot">
+              <div class="auto-card">
+                <div class="top">
+                  <span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2.5L4.5 13H11l-1 8.5L18.5 11H12l1-8.5z"/></svg></span>
+                  <div><small>Smart Auto</small><b>Fastest route</b></div>
+                </div>
+                <div>
+                  <small>Location</small>
+                  <div class="big">Auto</div>
+                </div>
+              </div>
+            </div>
+            <div class="dock">
+              <div class="dock-item active">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10.5L12 4l8 6.5V20h-5v-5.5h-6V20H4z"/></svg>
+                Home
+              </div>
+              <div class="dock-item">Servers</div>
+              <div class="dock-item icon-only">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v2.4M12 18.8v2.4M21.2 12h-2.4M5.2 12H2.8M18.5 5.5l-1.7 1.7M7.2 16.8l-1.7 1.7M18.5 18.5l-1.7-1.7M7.2 7.2L5.5 5.5" stroke-linecap="round"/></svg>
+              </div>
+            </div>
+            <div class="homebar"><span></span><span class="circle"></span><span class="chev"></span></div>
+          </div>
+
+          <!-- Layer A: native Android launch window -->
+          <div class="boot-native" id="bootNative">
+            <div class="scene-bg"></div>
+            <div class="native-hero">
+              <img class="glass-brick" src="assets/loading-glass-brick.png" alt="">
+            </div>
+          </div>
+
+          <!-- Layer B: Flutter glass splash overlay -->
+          <div class="boot-splash" id="bootSplash">
+            <div class="scene-bg"></div>
+            <div class="halo"></div>
+            <span class="orbit o1"></span>
+            <span class="orbit o2"></span>
+            <div class="boot-phase" id="bootPhase">Native launch</div>
+            <div class="splash-hero">
+              <img class="glass-brick" src="assets/loading-glass-brick.png" alt="Brick VPN">
+            </div>
+            <div class="reflection"></div>
+            <div class="brand">
+              <div class="brand-name">Brick VPN</div>
+              <div class="brand-tag">Secure · Private · Fast</div>
+              <div class="glass-loader" id="loader"><i></i></div>
+              <div class="boot-stage" id="bootStage">Starting secure engine</div>
+            </div>
+            <div class="boot-status" id="bootStatus">Localization · Preferences · Engine status</div>
+            <div class="boot-version">v0.4.0</div>
+          </div>
+
+        </div>
+      </div>
+      <p class="stage-cap"><b>ماکاپ تعاملی:</b> سه لایه را پشت سر هم نشان می‌دهد: پنجرهٔ اندروید، صفحهٔ لودینگ شیشه‌ای، بعد صفحهٔ اصلی.</p>
+    </section>
+  </main>
+</div>
+
+<script>
+(function(){
+  const bootNative = document.getElementById('bootNative');
+  const bootSplash = document.getElementById('bootSplash');
+  const bootStage = document.getElementById('bootStage');
+  const bootPhase = document.getElementById('bootPhase');
+  const bootStatus = document.getElementById('bootStatus');
+  const loader = document.getElementById('loader');
+  const home = document.getElementById('home');
+  const replay = document.getElementById('replay');
+  const loopToggle = document.getElementById('loopToggle');
+
+  let generation = 0;
+  let timers = [];
+
+  function clearAll(){
+    generation++;
+    timers.forEach(clearTimeout);
+    timers = [];
+  }
+  function after(ms, fn){
+    const g = generation;
+    timers.push(setTimeout(() => { if (g === generation) fn(); }, ms));
+  }
+
+  function reset(){
+    clearAll();
+    bootNative.classList.add('on');
+    bootSplash.classList.remove('on','leaving');
+    home.classList.remove('on');
+    loader.classList.remove('done');
+    bootPhase.textContent = 'Native launch';
+    bootStage.textContent = 'Starting secure engine';
+    bootStatus.textContent = 'Localization · Preferences · Engine status';
+  }
+
+  function run(){
+    reset();
+
+    // 0 ms: Android launch window with the same glass frame.
+    after(520, () => {
+      bootNative.classList.remove('on');
+      bootSplash.classList.add('on');
+      bootPhase.textContent = 'Flutter · Bootstrap';
+      bootStage.textContent = 'Starting secure engine';
+    });
+
+    after(1020, () => {
+      bootStage.textContent = 'Loading your servers';
+      bootStatus.textContent = 'Decrypting saved servers · Preparing route list';
+    });
+
+    after(1460, () => {
+      loader.classList.add('done');
+      bootStage.textContent = 'Ready';
+      bootStatus.textContent = 'Engine ready · Servers ready';
+      home.classList.add('on');
+      bootSplash.classList.add('leaving');
+    });
+
+    after(1760, () => {
+      bootSplash.classList.remove('on');
+    });
+
+    after(1760 + 4200, () => {
+      if (loopToggle.checked) run();
+    });
+  }
+
+  replay.addEventListener('click', run);
+  loopToggle.addEventListener('change', () => { if (loopToggle.checked) run(); });
+
+  const params = new URLSearchParams(location.search);
+  const state = params.get('state');
+  if (state === 'splash') {
+    clearAll();
+    bootNative.classList.remove('on');
+    bootSplash.classList.add('on');
+    bootPhase.textContent = 'Flutter · Bootstrap';
+    bootStage.textContent = 'Loading your servers';
+    bootStatus.textContent = 'Decrypting saved servers · Preparing route list';
+    // Freeze the moving bar mid-track for a clean static screenshot.
+    const bar = loader.querySelector('i');
+    bar.style.animation = 'none';
+    bar.style.left = '34%';
+    bar.style.width = '40%';
+  } else if (state === 'native') {
+    clearAll();
+    bootNative.classList.add('on');
+  } else if (state === 'home') {
+    clearAll();
+    home.classList.add('on');
+  } else {
+    run();
+  }
+})();
+</script>
+</body>
+</html>

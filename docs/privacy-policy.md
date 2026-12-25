@@ -68,7 +68,7 @@ Brick VPN can help improve directory quality by reporting whether servers in the
 
 ## 4. Android OS Permissions Explained
 
-Brick VPN declares only the minimum set of permissions necessary to establish and maintain an encrypted VPN tunnel and scan configuration QR codes:
+Brick VPN declares only the minimum set of permissions necessary to establish and maintain an encrypted VPN tunnel:
 
 | Android Permission | Declaration Type | Technical Justification & Usage |
 | :--- | :--- | :--- |
@@ -79,7 +79,6 @@ Brick VPN declares only the minimum set of permissions necessary to establish an
 | `android.permission.FOREGROUND_SERVICE_SPECIAL_USE` | Play Policy Specific Use | Required by Android 14+ (API 34) for specialized long-running VPN network routing engines running outside standard predefined categories. |
 | `android.permission.POST_NOTIFICATIONS` | Runtime Permission | Required by Android 13+ (API 33) to post the persistent foreground status notification (`"Brick VPN"` / `"Tunnel active"`) informing the user of the ongoing VPN session. |
 | `android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` | Special Permission | Optional permission allowing the user to exempt Brick VPN from aggressive OEM battery killer daemons, preventing unexpected tunnel drops during deep sleep. |
-| `android.permission.CAMERA` | Dangerous / Runtime Permission | Used exclusively on `QrScanScreen` via Google ML Kit / CameraX to optically scan server configuration QR codes. Camera frames are processed strictly in-memory on the device and are never recorded, saved to disk, or transmitted over the network. |
 
 ---
 

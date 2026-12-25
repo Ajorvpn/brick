@@ -72,7 +72,7 @@ For detailed release notes, changelog, and known limitations, refer to:
 
 4. **Launch and Grant VPN Permission:**
    - Launch **Brick VPN**.
-   - Add a server profile via URI paste, optical QR scanning, or HTTPS subscription.
+   - Add a server profile via URI paste or HTTPS subscription.
    - Tap **Connect** and approve the one-time system Android OS VPN connection dialog (`VpnService.prepare`).
 
 ---

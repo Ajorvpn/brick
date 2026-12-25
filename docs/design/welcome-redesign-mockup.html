@@ -1,0 +1,482 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>Brick VPN — Welcome / Onboarding Redesign</title>
+<style>
+@font-face{font-family:'Inter';src:url('file:///home/bellard/Documents/Code/brick-vpn/apps/mobile/assets/fonts/InterVariable.ttf') format('truetype');font-weight:100 900}
+@font-face{font-family:'Vazirmatn';src:url('file:///home/bellard/Documents/Code/brick-vpn/apps/mobile/assets/fonts/VazirmatnVariable.ttf') format('truetype');font-weight:100 900}
+@font-face{font-family:'JetBrains Mono';src:url('file:///home/bellard/Documents/Code/brick-vpn/apps/mobile/assets/fonts/JetBrainsMono-Regular.ttf') format('truetype');font-weight:400}
+@font-face{font-family:'JetBrains Mono';src:url('file:///home/bellard/Documents/Code/brick-vpn/apps/mobile/assets/fonts/JetBrainsMono-Medium.ttf') format('truetype');font-weight:500}
+@font-face{font-family:'JetBrains Mono';src:url('file:///home/bellard/Documents/Code/brick-vpn/apps/mobile/assets/fonts/JetBrainsMono-Bold.ttf') format('truetype');font-weight:700}
+:root{
+  --bg:#07090f;--surface:#111521;--elevated:#181e2e;--text:#f8fafc;--soft:#cbd5e1;--muted:#8b98b0;
+  --line:rgba(255,255,255,.08);--line-soft:rgba(255,255,255,.055);
+  --orange:#f97316;--light-orange:#fb923c;--pale:#ffb07a;--amber:#f59e0b;--green:#10b981;
+  --mono:'JetBrains Mono',ui-monospace,monospace;--ui:'Inter','Vazirmatn','Segoe UI',sans-serif;--fa:'Vazirmatn','Inter','Segoe UI',Tahoma,sans-serif;
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{width:1480px;height:1120px;overflow:hidden;color:var(--text);font-family:var(--fa);
+  background:radial-gradient(1000px 600px at 76% -14%,rgba(249,115,22,.11),transparent 62%),radial-gradient(800px 520px at 4% 106%,rgba(16,185,129,.055),transparent 64%),var(--bg);
+  -webkit-font-smoothing:antialiased}
+.page{height:100%;padding:24px 40px 22px;display:flex;flex-direction:column}
+.page-head{display:flex;align-items:flex-end;justify-content:space-between;gap:26px;padding:0 4px}
+.eyebrow{font-family:var(--mono);font-size:10px;letter-spacing:.18em;color:var(--pale);text-transform:uppercase;margin-bottom:6px;direction:ltr;text-align:right}
+h1.page-title{margin:0;font-size:25px;line-height:1.35;font-weight:800;letter-spacing:-.2px}
+h1.page-title span{color:var(--pale);font-weight:700}
+.lede{margin:5px 0 0;color:var(--muted);font-size:12.5px;line-height:1.8;max-width:850px}
+.legend{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;max-width:510px}
+.legend .chip{font-family:var(--mono);direction:ltr;font-size:9px;letter-spacing:.04em;color:#cbd5e1;border:1px solid var(--line);background:rgba(17,21,33,.72);border-radius:999px;padding:7px 10px;display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.legend i{width:6px;height:6px;border-radius:50%;display:inline-block}
+.stage{flex:1;display:flex;align-items:flex-start;justify-content:center;gap:28px;margin-top:14px;direction:ltr}
+.phone-col{display:flex;flex-direction:column;align-items:center;gap:8px;flex:0 0 auto}
+.phone-label{font-family:var(--fa);font-size:11.5px;color:#cbd5e1;font-weight:600;display:flex;align-items:center;gap:7px;direction:rtl}
+.phone-label b{font-family:var(--mono);direction:ltr;font-size:9px;color:var(--pale);background:rgba(249,115,22,.12);border:1px solid rgba(249,115,22,.22);padding:3px 7px;border-radius:7px;letter-spacing:.04em}
+.phone{width:368px;height:800px;border-radius:44px;padding:8px;flex:0 0 auto;background:linear-gradient(160deg,#35353e,#18181e 42%,#25252d);box-shadow:0 32px 68px rgba(0,0,0,.62),0 0 0 1px rgba(255,255,255,.08),inset 0 0 0 1px rgba(255,255,255,.04)}
+.screen{position:relative;width:100%;height:100%;border-radius:36px;overflow:hidden;display:flex;flex-direction:column;direction:ltr;font-family:var(--ui);color:var(--text);
+  background:radial-gradient(104% 50% at 67% 0%,rgba(249,115,22,.23),transparent 63%),radial-gradient(88% 46% at 5% 101%,rgba(249,115,22,.07),transparent 68%),linear-gradient(180deg,#211e24 0%,#17171d 44%,#111116 100%);
+}
+.screen::before{content:"";position:absolute;inset:0;pointer-events:none;opacity:.32;background:linear-gradient(115deg,rgba(255,255,255,.04),transparent 24%,transparent 78%,rgba(255,255,255,.015))}
+.screen::after{content:"";position:absolute;inset:0;pointer-events:none;background-image:radial-gradient(rgba(255,255,255,.13) .55px,transparent .55px);background-size:5px 5px;opacity:.055}
+.screen.warm{background:radial-gradient(104% 50% at 67% 0%,rgba(245,158,11,.24),transparent 63%),radial-gradient(88% 46% at 5% 101%,rgba(245,158,11,.08),transparent 68%),linear-gradient(180deg,#24201a 0%,#1a1712 44%,#13110d 100%)}
+.screen.cool{background:radial-gradient(104% 50% at 67% 0%,rgba(16,185,129,.22),transparent 63%),radial-gradient(88% 46% at 5% 101%,rgba(16,185,129,.07),transparent 68%),linear-gradient(180deg,#1a241f 0%,#141b18 44%,#0f1412 100%)}
+.screen.warm .ring.a{border-color:rgba(245,158,11,.18)}
+.screen.warm .ring.b{border-color:rgba(245,158,11,.14)}
+.screen.warm .orbit-dot.a,.screen.warm .orbit-dot.b{background:#fbbf24;box-shadow:0 0 9px rgba(245,158,11,.8)}
+.screen.warm .halo{background:radial-gradient(circle at 42% 32%,rgba(245,158,11,.34),rgba(245,158,11,.13) 45%,rgba(17,21,33,.78) 75%);border-color:rgba(245,158,11,.3);box-shadow:0 0 52px rgba(245,158,11,.17),inset 0 1px 0 rgba(255,255,255,.1),inset 0 -18px 34px rgba(0,0,0,.22)}
+.screen.warm .emblem-hero{color:#fbbf24;filter:drop-shadow(0 3px 9px rgba(245,158,11,.28))}
+.screen.warm .kicker{color:#fde68a}
+.screen.warm .kicker::before,.screen.warm .kicker::after{background:linear-gradient(90deg,transparent,rgba(245,158,11,.6))}
+.screen.warm .h1 em{color:#fde68a}
+.screen.cool .ring.a{border-color:rgba(16,185,129,.18)}
+.screen.cool .ring.b{border-color:rgba(16,185,129,.14)}
+.screen.cool .orbit-dot.a,.screen.cool .orbit-dot.b{background:#34d399;box-shadow:0 0 9px rgba(16,185,129,.8)}
+.screen.cool .halo{background:radial-gradient(circle at 42% 32%,rgba(16,185,129,.34),rgba(16,185,129,.13) 45%,rgba(17,21,33,.78) 75%);border-color:rgba(16,185,129,.3);box-shadow:0 0 52px rgba(16,185,129,.17),inset 0 1px 0 rgba(255,255,255,.1),inset 0 -18px 34px rgba(0,0,0,.22)}
+.screen.cool .emblem-hero{color:#34d399;filter:drop-shadow(0 3px 9px rgba(16,185,129,.28))}
+.screen.cool .kicker{color:#6ee7b7}
+.screen.cool .kicker::before,.screen.cool .kicker::after{background:linear-gradient(90deg,transparent,rgba(16,185,129,.6))}
+.screen.cool .h1 em{color:#6ee7b7}
+.screen.warm .seg.done{background:rgba(245,158,11,.48)}
+.screen.warm .seg.on{background:linear-gradient(90deg,#fcd34d,#f59e0b);box-shadow:0 0 9px rgba(245,158,11,.36)}
+.screen.cool .seg.done{background:rgba(16,185,129,.48)}
+.screen.cool .seg.on{background:linear-gradient(90deg,#34d399,#10b981);box-shadow:0 0 9px rgba(16,185,129,.36)}
+.screen.warm .choice-card{border-color:rgba(245,158,11,.22)}
+.screen.cool .choice-card{border-color:rgba(16,185,129,.22)}
+
+.screen.warm .theme.active{border-color:rgba(245,158,11,.72);background:linear-gradient(180deg,rgba(245,158,11,.13),rgba(17,21,33,.9));box-shadow:0 0 0 3px rgba(245,158,11,.06),0 8px 18px rgba(0,0,0,.2)}
+.screen.cool .theme.active{border-color:rgba(16,185,129,.72);background:linear-gradient(180deg,rgba(16,185,129,.13),rgba(17,21,33,.9));box-shadow:0 0 0 3px rgba(16,185,129,.06),0 8px 18px rgba(0,0,0,.2)}
+.screen.warm .theme.active .theme-name{color:#fde68a}
+.screen.cool .theme.active .theme-name{color:#6ee7b7}
+.screen.warm .theme-check{background:linear-gradient(180deg,#fcd34d,#f59e0b)}
+.screen.cool .theme-check{background:linear-gradient(180deg,#34d399,#10b981)}
+.screen.warm .switch.on{background:linear-gradient(180deg,#fcd34d,#f59e0b);border-color:rgba(245,158,11,.5)}
+.screen.cool .switch.on{background:linear-gradient(180deg,#34d399,#10b981);border-color:rgba(16,185,129,.5)}
+.screen.warm .outline-btn{border-color:rgba(245,158,11,.28);color:#fde68a}
+.screen.cool .outline-btn{border-color:rgba(16,185,129,.28);color:#6ee7b7}
+.statusbar{position:relative;z-index:3;height:30px;flex:0 0 auto;padding:8px 22px 0;display:flex;align-items:center;justify-content:space-between;font-size:10.5px;font-weight:600;letter-spacing:.15px;color:#f5f5f7}
+.sb-right{display:flex;align-items:center;gap:5px}
+.sb-right svg{height:10px;width:auto;opacity:.9}
+.battery{display:inline-flex;align-items:center;gap:4px;font-family:var(--mono);font-size:9px;font-weight:600}
+.battery i{width:17px;height:8px;border:1.2px solid rgba(255,255,255,.75);border-radius:2.5px;position:relative;display:inline-block}
+.battery i::before{content:"";position:absolute;inset:1.5px;right:42%;background:#f5f5f7;border-radius:1px}
+.battery i::after{content:"";position:absolute;right:-3px;top:2px;width:2px;height:4px;background:rgba(255,255,255,.75);border-radius:0 1px 1px 0}
+/* top chrome */
+.onb-top{position:relative;z-index:3;height:46px;flex:0 0 auto;display:flex;align-items:center;justify-content:space-between;padding:0 12px 0 14px}
+.left-group{display:flex;align-items:center;gap:8px;min-width:0}
+.back{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;color:#cbd5e1;background:rgba(255,255,255,.035);border:1px solid var(--line-soft)}
+.back svg{width:17px;height:17px}
+.back-spacer{width:40px;height:40px}
+.brandline{display:flex;align-items:center;gap:7px;min-width:0}
+.brand-mark{width:20px;height:20px;color:var(--orange);display:block;filter:drop-shadow(0 0 7px rgba(249,115,22,.3))}
+.brand-mark svg{display:block;width:100%;height:100%}
+.brand-word{font-size:11.5px;font-weight:800;letter-spacing:.75px;color:#f8fafc}
+.brand-sub{font-family:var(--mono);font-size:7.5px;font-weight:500;letter-spacing:.09em;color:#8b98b0;margin-left:-3px}
+.skip{min-width:56px;height:40px;padding:0 10px;display:inline-flex;align-items:center;justify-content:center;border:1px solid transparent;background:transparent;color:#aab5c7;font-family:var(--ui);font-size:11.5px;font-weight:500;border-radius:999px}
+/* progress */
+.progress-wrap{position:relative;z-index:3;flex:0 0 auto;display:flex;align-items:center;gap:5px;padding:0 22px;height:22px}
+.seg{height:3px;flex:1;border-radius:999px;background:rgba(255,255,255,.105)}
+.seg.done{background:rgba(249,115,22,.48)}
+.seg.on{background:linear-gradient(90deg,#fb923c,#f97316);box-shadow:0 0 9px rgba(249,115,22,.36)}
+.step-no{font-family:var(--mono);font-size:7.5px;font-weight:500;letter-spacing:.08em;color:#8b98b0;white-space:nowrap;margin-left:4px}
+/* body + actions */
+.body{position:relative;z-index:3;flex:1;min-height:0;display:flex;flex-direction:column;padding:0 22px;overflow:hidden}
+.action{position:relative;z-index:4;flex:0 0 auto;padding:10px 22px 17px;background:linear-gradient(180deg,rgba(17,17,22,0),rgba(17,17,22,.85) 30%,rgba(17,17,22,.98))}
+.primary{width:100%;height:50px;border:0;border-radius:13px;display:flex;align-items:center;justify-content:center;gap:8px;background:linear-gradient(180deg,#fb923c,#f97316);color:#07090f;font-family:var(--ui);font-size:14px;font-weight:700;letter-spacing:-.05px;box-shadow:0 9px 22px rgba(249,115,22,.2),inset 0 1px 0 rgba(255,255,255,.27);transition:background .45s ease,box-shadow .45s ease,color .45s ease,transform .18s ease}
+.primary.orange{background:linear-gradient(180deg,#fb923c,#f97316);color:#07090f;box-shadow:0 9px 22px rgba(249,115,22,.2),inset 0 1px 0 rgba(255,255,255,.27)}
+.primary.yellow{background:linear-gradient(180deg,#fcd34d,#f59e0b);color:#1a1200;box-shadow:0 9px 22px rgba(245,158,11,.22),inset 0 1px 0 rgba(255,255,255,.3)}
+.primary.green{background:linear-gradient(180deg,#34d399,#10b981);color:#041a12;box-shadow:0 9px 22px rgba(16,185,129,.22),inset 0 1px 0 rgba(255,255,255,.3)}
+.primary svg{width:16px;height:16px}
+.action-note{margin-top:8px;text-align:center;font-family:var(--mono);font-size:7.5px;letter-spacing:.055em;color:#6f7b90}
+/* intro */
+.hero{height:218px;display:flex;flex-direction:column;align-items:center;justify-content:center;position:relative;flex:0 0 auto}
+.globe-wrap{width:176px;height:176px;margin-bottom:6px;position:relative;display:grid;place-items:center}
+.globe{width:100%;height:100%;overflow:visible}
+.globe-shell{fill:none;stroke:rgba(249,115,22,.22);stroke-width:1.2}
+.globe-lat,.globe-lon{fill:none;stroke:rgba(249,115,22,.14);stroke-width:1}
+.globe-arc{fill:none;stroke:rgba(249,115,22,.18);stroke-width:1;stroke-dasharray:3 4}
+.globe .loc circle:first-child{fill:#fb923c;stroke:none;filter:drop-shadow(0 0 6px rgba(249,115,22,.7))}
+.globe .pulse{fill:none;stroke:rgba(249,115,22,.55);stroke-width:1;transform-origin:center;animation:pulse 2.2s ease-out infinite}
+@keyframes pulse{0%{transform:scale(.6);opacity:.9}100%{transform:scale(2.2);opacity:0}}
+.orbit{width:208px;height:168px;position:relative;display:grid;place-items:center;margin-bottom:3px}
+.ring{position:absolute;border-radius:50%;pointer-events:none}
+.ring.a{width:156px;height:156px;border:1px solid rgba(249,115,22,.17);box-shadow:inset 0 0 28px rgba(249,115,22,.025)}
+.ring.b{width:196px;height:196px;border:1px dashed rgba(249,115,22,.14);opacity:.8}
+.ring.c{width:120px;height:120px;border:1px solid rgba(255,255,255,.06)}
+.orbit-dot{position:absolute;width:5px;height:5px;border-radius:50%;background:#fb923c;box-shadow:0 0 9px rgba(249,115,22,.8)}
+.orbit-dot.a{top:25px;right:23px}
+.orbit-dot.b{bottom:27px;left:19px;width:3px;height:3px;background:#ffb07a;opacity:.7}
+.halo{width:114px;height:114px;border-radius:50%;display:grid;place-items:center;position:relative;
+  background:radial-gradient(circle at 42% 32%,rgba(249,115,22,.34),rgba(249,115,22,.13) 45%,rgba(17,21,33,.78) 75%);
+  border:1px solid rgba(249,115,22,.3);box-shadow:0 0 52px rgba(249,115,22,.17),inset 0 1px 0 rgba(255,255,255,.1),inset 0 -18px 34px rgba(0,0,0,.22)}
+.halo::before{content:"";position:absolute;inset:7px;border-radius:50%;border:1px solid rgba(255,255,255,.06)}
+.emblem-hero{width:60px;height:60px;color:#fb923c;filter:drop-shadow(0 3px 9px rgba(249,115,22,.28))}
+.emblem-hero svg{display:block;width:100%;height:100%}
+.kicker{font-family:var(--mono);font-size:8px;font-weight:500;letter-spacing:.18em;color:#ffb07a;text-transform:uppercase;display:flex;align-items:center;gap:7px;margin-bottom:8px}
+.kicker::before,.kicker::after{content:"";width:18px;height:1px;background:linear-gradient(90deg,transparent,rgba(249,115,22,.6))}
+.kicker::after{transform:rotate(180deg)}
+.h1{font-size:28px;line-height:1.17;letter-spacing:-.75px;font-weight:700;color:#f8fafc;margin:0;text-align:center}
+.h1 em{font-style:normal;color:#fb923c}
+.subcopy{font-size:12.5px;line-height:1.55;color:#aab5c7;text-align:center;margin:9px 0 0;max-width:298px}
+.trust-row{display:flex;align-items:center;justify-content:center;gap:6px;margin-top:14px;flex-wrap:nowrap}
+.trust{display:inline-flex;align-items:center;gap:4px;height:24px;padding:0 8px;border-radius:7px;border:1px solid rgba(255,255,255,.07);background:rgba(255,255,255,.03);font-family:var(--mono);font-size:7px;font-weight:500;letter-spacing:.04em;color:#aab5c7;white-space:nowrap}
+.trust svg{width:10px;height:10px;color:#34d399}
+/* language */
+.lang-card{margin-top:auto;border:1px solid var(--line);border-radius:17px;background:linear-gradient(180deg,rgba(24,30,46,.92),rgba(17,21,33,.94));box-shadow:0 12px 26px rgba(0,0,0,.24),inset 0 1px 0 rgba(255,255,255,.045);padding:12px 13px 11px;flex:0 0 auto;margin-bottom:10px}
+.lang-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:8px}
+.lang-label,.micro-label{font-family:var(--mono);font-size:7.5px;font-weight:600;letter-spacing:.13em;color:#8b98b0;text-transform:uppercase}
+.lang-hint{font-family:var(--mono);font-size:6.8px;letter-spacing:.04em;color:#66748b}
+.segmented{display:grid;grid-template-columns:1fr 1fr;gap:5px;padding:3px;border-radius:11px;background:rgba(7,9,15,.52);border:1px solid rgba(255,255,255,.055)}
+.seg-option{height:34px;border:1px solid transparent;border-radius:8px;background:transparent;color:#9aa4b8;display:flex;align-items:center;justify-content:center;gap:6px;font-family:var(--ui);font-size:11.5px;font-weight:500}
+.seg-option.fa{font-family:var(--fa);font-size:12px}
+.seg-option.active{background:rgba(249,115,22,.13);border-color:rgba(249,115,22,.32);color:#ffd0ad;box-shadow:inset 0 1px 0 rgba(255,255,255,.055)}
+.check{width:13px;height:13px;border-radius:50%;display:grid;place-items:center;background:var(--orange);color:#07090f;flex:0 0 auto}
+.check svg{width:8px;height:8px}
+/* personalize */
+.sec-row{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:17px;margin-bottom:7px}
+.sec-label{font-family:var(--mono);font-size:7.5px;font-weight:600;letter-spacing:.13em;color:#8b98b0;text-transform:uppercase}
+.live-pill{display:inline-flex;align-items:center;gap:4px;font-family:var(--mono);font-size:6.5px;letter-spacing:.06em;color:#6ee7b7;border:1px solid rgba(16,185,129,.19);background:rgba(16,185,129,.06);border-radius:999px;padding:3px 6px}
+.live-pill i{width:4px;height:4px;border-radius:50%;background:#34d399;box-shadow:0 0 6px rgba(16,185,129,.7)}
+.theme-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.theme{position:relative;padding:5px;border-radius:16px;border:1px solid rgba(255,255,255,.09);background:linear-gradient(180deg,rgba(24,30,46,.78),rgba(17,21,33,.8));text-align:left;color:inherit;min-width:0}
+.theme.active{border-color:rgba(249,115,22,.72);background:linear-gradient(180deg,rgba(249,115,22,.13),rgba(17,21,33,.9));box-shadow:0 0 0 3px rgba(249,115,22,.06),0 8px 18px rgba(0,0,0,.2)}
+.theme-check{position:absolute;top:-6px;right:-4px;width:19px;height:19px;border-radius:50%;display:grid;place-items:center;background:linear-gradient(180deg,#fb923c,#f97316);color:#07090f;border:2px solid #17171d;box-shadow:0 3px 8px rgba(0,0,0,.35);z-index:2}
+.theme-check svg{width:10px;height:10px}
+.theme-preview{height:111px;border-radius:11px;overflow:hidden;position:relative;display:flex;align-items:center;justify-content:center;border:1px solid rgba(255,255,255,.06)}
+.theme-preview.dark{background:radial-gradient(90% 80% at 50% 15%,rgba(249,115,22,.18),transparent 62%),#0b0d14}
+.theme-preview.light{background:radial-gradient(90% 80% at 50% 15%,rgba(194,65,12,.1),transparent 62%),#f4f6fa;border-color:rgba(15,23,42,.1)}
+.theme-preview.system{background:linear-gradient(90deg,#0b0d14 0 50%,#f4f6fa 50% 100%);border-color:rgba(255,255,255,.09)}
+.theme-preview.system::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,transparent 48.5%,rgba(255,255,255,.14) 48.5% 51.5%,transparent 51.5%)}
+.mini-set{display:flex;align-items:center;gap:4px;position:relative;z-index:1}
+.mini{width:36px;height:78px;border-radius:7px;border:1px solid rgba(255,255,255,.13);position:relative;overflow:hidden;background:#141823;box-shadow:0 6px 12px rgba(0,0,0,.28)}
+.mini.dark{background:linear-gradient(180deg,#23212a,#12141b)}
+.mini.light{background:linear-gradient(180deg,#fbfcfd,#edf1f5);border-color:rgba(15,23,42,.1);box-shadow:0 6px 12px rgba(15,23,42,.1)}
+.mini.single{width:62px;height:88px;border-radius:8px}
+.mini::before{content:"";position:absolute;top:5px;left:5px;right:5px;height:2px;border-radius:2px;background:rgba(255,255,255,.12)}
+.mini.light::before{background:rgba(15,23,42,.11)}
+.mini-orb{position:absolute;top:19px;left:50%;transform:translateX(-50%);width:22px;height:22px;border-radius:50%;border:1px solid rgba(249,115,22,.4);background:radial-gradient(circle at 40% 30%,rgba(251,146,60,.92),rgba(249,115,22,.3) 58%,rgba(249,115,22,.06));box-shadow:0 0 14px rgba(249,115,22,.2)}
+.mini.single .mini-orb{width:32px;height:32px;top:26px}
+.mini.light .mini-orb{border-color:rgba(194,65,12,.3);background:radial-gradient(circle at 40% 30%,#ea580c,#c2410c 62%,rgba(194,65,12,.25));box-shadow:0 0 14px rgba(194,65,12,.12)}
+.mini-line{position:absolute;left:8px;right:8px;height:2px;border-radius:2px;background:rgba(255,255,255,.12)}
+.mini.single .mini-line{left:12px;right:12px}
+.mini.light .mini-line{background:rgba(15,23,42,.1)}
+.mini-line.one{top:48px}
+.mini-line.two{top:54px;right:18px}
+.mini.single .mini-line.one{top:67px}
+.mini.single .mini-line.two{top:73px;right:27px}
+.mini.light .mini-line.two{right:18px}
+.theme-meta{padding:7px 2px 2px;min-width:0}
+.theme-name{font-size:11px;line-height:1.2;font-weight:700;color:#f8fafc;letter-spacing:-.05px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.theme-sub{font-size:8px;line-height:1.25;font-weight:500;color:#8b98b0;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.theme.active .theme-name{color:#ffd0ad}
+.tip{display:flex;align-items:center;gap:8px;margin-top:10px;padding:9px 10px;border-radius:12px;border:1px solid rgba(255,255,255,.06);background:rgba(255,255,255,.025)}
+.summary-row{display:flex;align-items:center;gap:9px;margin-top:9px;padding:9px 10px;border-radius:12px;border:1px solid rgba(255,255,255,.07);background:rgba(255,255,255,.025);min-height:48px}
+.summary-icon{width:30px;height:30px;border-radius:8px;display:grid;place-items:center;flex:0 0 auto;color:#fb923c;background:rgba(249,115,22,.09);border:1px solid rgba(249,115,22,.15)}
+.summary-icon svg{width:15px;height:15px}
+.summary-copy{flex:1;min-width:0}
+.summary-kicker{font-family:var(--mono);font-size:6.7px;letter-spacing:.1em;color:#8b98b0;text-transform:uppercase;line-height:1.1}
+.summary-value{font-size:11px;font-weight:600;color:#e2e8f0;margin-top:3px;line-height:1.2}
+.summary-action{font-size:9px;font-weight:500;color:#ffb07a;white-space:nowrap}
+.center-stack{margin:auto 0;width:100%}
+.tip svg{width:15px;height:15px;color:#8b98b0;flex:0 0 auto}
+.tip p{margin:0;font-size:9.5px;line-height:1.35;color:#9aa4b8}
+.tip b{color:#cbd5e1;font-weight:600}
+/* privacy */
+.choice-card{border:1px solid var(--line);border-radius:18px;background:linear-gradient(180deg,rgba(24,30,46,.9),rgba(17,21,33,.94));box-shadow:0 11px 24px rgba(0,0,0,.22),inset 0 1px 0 rgba(255,255,255,.045);padding:12px;flex:0 0 auto}
+.choice-card + .choice-card{margin-top:9px}
+.choice-top{display:flex;align-items:flex-start;gap:9px}
+.choice-icon{width:35px;height:35px;border-radius:10px;display:grid;place-items:center;flex:0 0 auto;margin-top:1px}
+.choice-icon svg{width:18px;height:18px}
+.choice-icon.privacy{color:#34d399;background:rgba(16,185,129,.09);border:1px solid rgba(16,185,129,.17)}
+.choice-icon.battery{color:#fbbf24;background:rgba(245,158,11,.08);border:1px solid rgba(245,158,11,.16)}
+.choice-copy{min-width:0;flex:1}
+.choice-title-row{display:flex;align-items:center;gap:5px;flex-wrap:wrap}
+.choice-title{font-size:12.5px;line-height:1.25;font-weight:700;color:#f8fafc;letter-spacing:-.05px}
+.optional{font-family:var(--mono);font-size:6px;line-height:1;letter-spacing:.06em;color:#8b98b0;border:1px solid rgba(255,255,255,.09);background:rgba(255,255,255,.035);border-radius:4px;padding:3px 4px;white-space:nowrap}
+.choice-sub{margin:4px 0 0;font-size:9.2px;line-height:1.42;color:#9aa4b8}
+.choice-sub b{color:#cbd5e1;font-weight:600}
+/* switch */
+.switch{width:40px;height:23px;border-radius:999px;flex:0 0 auto;position:relative;background:rgba(29,36,53,.9);border:1px solid rgba(255,255,255,.085);box-shadow:inset 0 1px 2px rgba(0,0,0,.25);margin-top:1px}
+.switch::after{content:"";position:absolute;top:2.3px;left:2.3px;width:16px;height:16px;border-radius:50%;background:#7d8ba1;box-shadow:0 1px 3px rgba(0,0,0,.3)}
+.switch.on{background:linear-gradient(180deg,#fb923c,#f97316);border-color:rgba(249,115,22,.5)}
+.switch.on::after{left:auto;right:2.3px;background:#1a0e06}
+.opt-state{display:flex;align-items:center;justify-content:space-between;margin-top:8px;padding-top:8px;border-top:1px solid rgba(255,255,255,.055)}
+.link{display:inline-flex;align-items:center;gap:4px;font-size:8.7px;font-weight:500;color:#9aa4b8}
+.link svg{width:10px;height:10px;opacity:.8}
+.state-mono{font-family:var(--mono);font-size:6.8px;letter-spacing:.065em;color:#66748b}
+.battery-foot{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:9px;padding-top:9px;border-top:1px solid rgba(255,255,255,.055)}
+.foot-hint{font-family:var(--mono);font-size:6.7px;letter-spacing:.02em;color:#66748b}
+.outline-btn{height:32px;min-width:92px;padding:0 10px;border:1px solid rgba(255,255,255,.13);border-radius:8px;background:rgba(255,255,255,.035);color:#dbe3ee;font-family:var(--ui);font-size:9.5px;font-weight:600;display:inline-flex;align-items:center;justify-content:center;gap:5px}
+.outline-btn svg{width:11px;height:11px;opacity:.8}
+.permission-note{display:flex;align-items:flex-start;gap:8px;margin-top:9px;padding:9px 10px;border-radius:12px;border:1px solid rgba(249,115,22,.12);background:rgba(249,115,22,.045)}
+.permission-note svg{width:15px;height:15px;color:#fb923c;flex:0 0 auto;margin-top:1px}
+.permission-note p{margin:0;font-size:8.8px;line-height:1.45;color:#9aa4b8}
+.permission-note b{color:#cbd5e1;font-weight:600}
+/* page captions */
+.caption{width:368px;min-height:39px;padding:0 4px;direction:rtl;text-align:center;font-size:9.8px;line-height:1.55;color:#8b98b0}
+.caption b{color:#cbd5e1;font-weight:600}
+.principles{flex:0 0 auto;display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:8px;padding:0 2px}
+.principle{display:flex;align-items:flex-start;gap:8px;border-top:1px solid rgba(255,255,255,.07);padding-top:8px}
+.principle .pnum{font-family:var(--mono);font-size:7.5px;color:#ffb07a;background:rgba(249,115,22,.1);border:1px solid rgba(249,115,22,.18);border-radius:5px;padding:2px 5px;flex:0 0 auto;direction:ltr}
+.principle h3{margin:0 0 2px;font-family:var(--mono);font-size:8px;letter-spacing:.07em;color:#cbd5e1;font-weight:600;direction:ltr;text-align:right}
+.principle p{margin:0;font-size:9px;line-height:1.55;color:#7e8ba0}
+</style>
+</head>
+<body>
+<div class="page">
+  <div class="page-head">
+    <div>
+      <div class="eyebrow">BRICK VPN · FIRST-RUN · REDESIGN 02</div>
+      <h1 class="page-title">ری‌دیزاین Welcome — <span>First Light</span></h1>
+      <p class="lede">سه گام کوتاه، یک تصمیم در هر گام: زبان، ظاهر، و انتخاب‌های اختیاری حریم خصوصی و باتری. بدون اسلایدهای تبلیغاتی و بدون اطلاعات قدیمی؛ همان زبان Obsidian و Ember، این بار با یک لحظهٔ آرام برای برند.</p>
+    </div>
+    <div class="legend">
+      <span class="chip"><i style="background:#f97316"></i>Ember accent</span>
+      <span class="chip">Language first</span>
+      <span class="chip">Analytics opt-in</span>
+      <span class="chip">No surprise prompts</span>
+      <span class="chip">48dp targets</span>
+    </div>
+  </div>
+
+  <div class="stage">
+    <!-- STEP 1 -->
+    <div class="phone-col">
+      <div class="phone-label"><b>01 · WELCOME</b> خوش‌آمد و زبان</div>
+      <div class="phone">
+        <div class="screen">
+          <div class="statusbar">
+            <span>9:41</span>
+            <span class="sb-right">
+              <svg viewBox="0 0 16 12" fill="currentColor"><rect x="0" y="8" width="2.4" height="4" rx=".6"/><rect x="4" y="5.5" width="2.4" height="6.5" rx=".6"/><rect x="8" y="3" width="2.4" height="9" rx=".6"/><rect x="12" y="0" width="2.4" height="12" rx=".6"/></svg>
+              <svg viewBox="0 0 16 12" fill="currentColor"><path d="M8 11.3 5.8 8.9a3.3 3.3 0 0 1 4.4 0L8 11.3Zm0-5.1a6.2 6.2 0 0 0-4.4 1.8L2 6.4a8.6 8.6 0 0 1 12 0l-1.6 1.6A6.2 6.2 0 0 0 8 6.2Z"/></svg>
+              <span class="battery">84%<i></i></span>
+            </span>
+          </div>
+
+          <div class="onb-top">
+            <div class="left-group">
+              <span class="back-spacer"></span>
+            </div>
+            <button class="skip">Skip</button>
+          </div>
+
+          <div class="progress-wrap"><span class="seg on"></span><span class="seg"></span><span class="seg"></span><span class="step-no">01 / 03</span></div>
+
+          <div class="body">
+            <div class="hero">
+              <div class="kicker">Open-source privacy</div>
+              <h1 class="h1">Privacy built<br><em>brick</em> by <em>brick</em>.</h1>
+              <p class="subcopy">Free servers to explore. Your profiles stay encrypted on this phone.</p>
+              <div class="trust-row">
+                <span class="trust"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 4.5 4.5L19 7"/></svg>OPEN SOURCE</span>
+                <span class="trust"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 5 6v5c0 4.5 3 8.3 7 10 4-1.7 7-5.5 7-10V6l-7-3Z"/></svg>PRIVACY</span>
+                <span class="trust"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="6" rx="2"/><rect x="3" y="14" width="18" height="6" rx="2"/><circle cx="7" cy="7" r="1"/><circle cx="7" cy="17" r="1"/></svg>FREE SERVERS</span>
+              </div>
+            </div>
+
+            <div class="lang-card">
+              <div class="lang-head"><span class="lang-label">Language</span><span class="lang-hint">APPLIES INSTANTLY</span></div>
+              <div class="segmented" role="group" aria-label="Language">
+                <button class="seg-option active">English <span class="check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 4.5 4.5L19 7"/></svg></span></button>
+                <button class="seg-option fa">فارسی</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="action">
+            <button class="primary orange">Continue <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="m13 6 6 6-6 6"/></svg></button>
+            <div class="action-note">SKIP STARTS WITH SMART DEFAULTS · CHANGE ANYTIME</div>
+          </div>
+        </div>
+      </div>
+      <div class="caption"><b>زبان، اولین انتخاب.</b> انتخاب زبان فوراً اعمال می‌شود؛ Skip با پیش‌فرض‌های امن (آنالیتیکس خاموش، تم سیستم) وارد Home می‌شود.</div>
+    </div>
+
+    <!-- STEP 2 -->
+    <div class="phone-col">
+      <div class="phone-label"><b>02 · APPEARANCE</b> ظاهر و تم</div>
+      <div class="phone">
+        <div class="screen warm">
+          <div class="statusbar">
+            <span>9:41</span>
+            <span class="sb-right">
+              <svg viewBox="0 0 16 12" fill="currentColor"><rect x="0" y="8" width="2.4" height="4" rx=".6"/><rect x="4" y="5.5" width="2.4" height="6.5" rx=".6"/><rect x="8" y="3" width="2.4" height="9" rx=".6"/><rect x="12" y="0" width="2.4" height="12" rx=".6"/></svg>
+              <svg viewBox="0 0 16 12" fill="currentColor"><path d="M8 11.3 5.8 8.9a3.3 3.3 0 0 1 4.4 0L8 11.3Zm0-5.1a6.2 6.2 0 0 0-4.4 1.8L2 6.4a8.6 8.6 0 0 1 12 0l-1.6 1.6A6.2 6.2 0 0 0 8 6.2Z"/></svg>
+              <span class="battery">84%<i></i></span>
+            </span>
+          </div>
+
+          <div class="onb-top">
+            <div class="left-group">
+              <span class="back"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg></span>
+            </div>
+            <button class="skip">Skip</button>
+          </div>
+
+          <div class="progress-wrap"><span class="seg done"></span><span class="seg on"></span><span class="seg"></span><span class="step-no">02 / 03</span></div>
+
+          <div class="body">
+            <div class="center-stack">
+            <div>
+              <div class="kicker">Appearance &amp; privacy</div>
+              <h1 class="h1" style="text-align:left;letter-spacing:-.65px">Make it feel right.</h1>
+              <p class="subcopy" style="text-align:left;margin-top:8px;max-width:302px">Pick a look. System follows your device. Brick updates instantly and remembers it on this phone.</p>
+            </div>
+
+            <div class="sec-row"><span class="sec-label">Theme</span></div>
+            <div class="theme-grid">
+              <button class="theme active">
+                <span class="theme-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 4.5 4.5L19 7"/></svg></span>
+                <div class="theme-preview system">
+                  <div class="mini-set">
+                    <div class="mini dark"><span class="mini-orb"></span><span class="mini-line one"></span><span class="mini-line two"></span></div>
+                    <div class="mini light"><span class="mini-orb"></span><span class="mini-line one"></span><span class="mini-line two"></span></div>
+                  </div>
+                </div>
+                <div class="theme-meta"><div class="theme-name">System</div><div class="theme-sub">Follows device</div></div>
+              </button>
+              <button class="theme">
+                <div class="theme-preview dark">
+                  <div class="mini-set"><div class="mini single dark"><span class="mini-orb"></span><span class="mini-line one"></span><span class="mini-line two"></span></div></div>
+                </div>
+                <div class="theme-meta"><div class="theme-name">Dark</div><div class="theme-sub">Obsidian</div></div>
+              </button>
+              <button class="theme">
+                <div class="theme-preview light">
+                  <div class="mini-set"><div class="mini single light"><span class="mini-orb"></span><span class="mini-line one"></span><span class="mini-line two"></span></div></div>
+                </div>
+                <div class="theme-meta"><div class="theme-name">Light</div><div class="theme-sub">Ceramic</div></div>
+              </button>
+            </div>
+
+
+            <div class="sec-row" style="margin-top:6px"><span class="sec-label">Privacy</span></div>
+            <div class="choice-card" style="margin-top:6px">
+              <div class="choice-top">
+                <span class="choice-icon privacy"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 5 6v5c0 4.5 3 8.3 7 10 4-1.7 7-5.5 7-10V6l-7-3Z"/><path d="m8.8 12 2.2 2.2 4.2-4.5"/></svg></span>
+                <div class="choice-copy">
+                  <div class="choice-title-row"><span class="choice-title">Anonymous server health</span><span class="optional">OPTIONAL</span></div>
+                  <p class="choice-sub">Share coarse server reachability and latency. Never browsing, IP, or device IDs.</p>
+                </div>
+                <span class="switch" role="switch" aria-checked="false" aria-label="Anonymous server health"></span>
+              </div>
+              <div class="opt-state">
+                <span class="link">Privacy policy <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17 17 7"/><path d="M7 7h10v10"/></svg></span>
+                <span class="state-mono">OFF BY DEFAULT · NO DATA SENT</span>
+              </div>
+            </div>
+            </div>
+          </div>
+
+          <div class="action">
+            <button class="primary yellow">Continue <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="m13 6 6 6-6 6"/></svg></button>
+            <div class="action-note">YOUR LOOK IS SAVED LOCALLY</div>
+          </div>
+        </div>
+      </div>
+      <div class="caption"><b>یک انتخاب، پیش‌نمایش واقعی.</b> سه کارت تم با پیش‌نمایش Home؛ System پیش‌فرض است و انتخاب بلافاصله روی کل اپ اعمال می‌شود.</div>
+    </div>
+
+    <!-- STEP 3 -->
+    <div class="phone-col">
+      <div class="phone-label"><b>03 · READY</b> حریم خصوصی و شروع</div>
+      <div class="phone">
+        <div class="screen cool">
+          <div class="statusbar">
+            <span>9:41</span>
+            <span class="sb-right">
+              <svg viewBox="0 0 16 12" fill="currentColor"><rect x="0" y="8" width="2.4" height="4" rx=".6"/><rect x="4" y="5.5" width="2.4" height="6.5" rx=".6"/><rect x="8" y="3" width="2.4" height="9" rx=".6"/><rect x="12" y="0" width="2.4" height="12" rx=".6"/></svg>
+              <svg viewBox="0 0 16 12" fill="currentColor"><path d="M8 11.3 5.8 8.9a3.3 3.3 0 0 1 4.4 0L8 11.3Zm0-5.1a6.2 6.2 0 0 0-4.4 1.8L2 6.4a8.6 8.6 0 0 1 12 0l-1.6 1.6A6.2 6.2 0 0 0 8 6.2Z"/></svg>
+              <span class="battery">84%<i></i></span>
+            </span>
+          </div>
+
+          <div class="onb-top">
+            <div class="left-group">
+              <span class="back"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg></span>
+            </div>
+            <button class="skip">Skip</button>
+          </div>
+
+          <div class="progress-wrap"><span class="seg done"></span><span class="seg done"></span><span class="seg on"></span><span class="step-no">03 / 03</span></div>
+
+          <div class="body">
+            <div style="margin-top:24px">
+              <div class="kicker">Privacy &amp; readiness</div>
+              <h1 class="h1" style="text-align:left;letter-spacing:-.65px">Privacy, on your terms.</h1>
+              <p class="subcopy" style="text-align:left;margin-top:8px;max-width:305px">Two optional choices. Brick works without either — and nothing is preselected.</p>
+            </div>
+
+            <div class="choice-card" style="margin-top:20px">
+              <div class="choice-top">
+                <span class="choice-icon" style="color:#fb923c;background:rgba(249,115,22,.09);border:1px solid rgba(249,115,22,.17)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="10" width="16" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/><path d="M12 14v2"/></svg></span>
+                <div class="choice-copy">
+                  <div class="choice-title-row"><span class="choice-title">VPN connection permission</span><span class="optional">ONE-TIME</span></div>
+                  <p class="choice-sub">Android asks the first time you tap Connect. Grant it to create the VPN tunnel; you can cancel.</p>
+                </div>
+              </div>
+              <div class="battery-foot">
+                <span class="foot-hint">ASKED ON FIRST CONNECT · SAFE TO SKIP</span>
+                <button class="outline-btn">Allow VPN <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17 17 7"/><path d="M7 7h10v10"/></svg></button>
+              </div>
+            </div>
+
+            <div class="choice-card">
+              <div class="choice-top">
+                <span class="choice-icon battery"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="7" width="14" height="10" rx="2.4"/><path d="M21 10v4"/><path d="M7 12h5"/></svg></span>
+                <div class="choice-copy">
+                  <div class="choice-title-row"><span class="choice-title">Keep Brick connected</span><span class="optional">OPTIONAL</span></div>
+                  <p class="choice-sub">Android may pause background connections. Allow unrestricted battery use for reliable reconnects.</p>
+                </div>
+              </div>
+              <div class="battery-foot">
+                <span class="foot-hint">OPENS ANDROID SETTINGS · TAP ONLY</span>
+                <button class="outline-btn">Open settings <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17 17 7"/><path d="M7 7h10v10"/></svg></button>
+              </div>
+            </div>
+
+            <div class="permission-note">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="10" width="16" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/><path d="M12 14v2"/></svg>
+              <p><b>VPN permission comes later.</b> Android asks when you tap Connect for the first time. You can cancel then.</p>
+            </div>
+          </div>
+
+          <div class="action">
+            <button class="primary green">Start using Brick <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="m13 6 6 6-6 6"/></svg></button>
+            <div class="action-note">NO PRESELECTED CONSENT · CHANGE ANYTIME</div>
+          </div>
+        </div>
+      </div>
+      <div class="caption"><b>اختیاری، شفاف و مستقل.</b> آنالیتیکس پیش‌فرض خاموش است؛ باتری فقط یک میان‌بر به تنظیمات اندروید است، نه سوییچ جعلی و نه پرامپت غافلگیرکننده.</div>
+    </div>
+  </div>
+
+  <div class="principles">
+    <div class="principle"><span class="pnum">01</span><div><h3>LANGUAGE FIRST</h3><p>زبان قبل از هر توضیح؛ تغییر فوری و حفظ RTL.</p></div></div>
+    <div class="principle"><span class="pnum">02</span><div><h3>OPT-IN, NOT OPT-OUT</h3><p>آنالیتیکس خاموش، مستقل از دکمهٔ Start و قابل رد کردن.</p></div></div>
+    <div class="principle"><span class="pnum">03</span><div><h3>NO SURPRISE PROMPTS</h3><p>مجوز VPN در اولین اتصال؛ باتری فقط با لمس کاربر.</p></div></div>
+  </div>
+</div>
+</body>
+</html>

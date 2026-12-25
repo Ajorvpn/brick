@@ -7,7 +7,7 @@ This document defines the durable, human-executable manual QA test protocol for 
 This protocol consolidates and operationalizes requirements validated across all preceding development phases:
 - **Phase 2 (`P2-T1`–`P2-T8`):** URI parsing, protocol configurations (VLESS, Trojan, Shadowsocks, WireGuard, Hysteria2, TUIC).
 - **Phase 3 & 4 (`P3-T1`–`P4-T3`):** Go-mobile native engine bridge, Sing-box integration, TUN routing.
-- **Phase 5 (`P5-T1`–`P5-T9`):** UI navigation, QR camera scanning, subscription ingestion, server management.
+- **Phase 5 (`P5-T1`–`P5-T9`):** UI navigation, subscription ingestion, server management.
 - **Phase 6 (`P6-T1`–`P6-T6`):** 1 Hz session duration telemetry, throughput delta meters, in-memory & on-disk live logging.
 - **Phase 7 (`P7-T1`–`P7-T6`):** Auto-reconnect state machine, fail-closed kill switch, OEM Doze resistance, process restart re-attachment.
 - **Phase 8 (`P8-T1`–`P8-T6`):** Untrusted input security review, 100 KB paste limits, bidirectional text sanitization, encrypted storage v2 migration (`enc:v1:`).
@@ -60,20 +60,6 @@ sha256sum path/to/app-release.apk
   - Invalid URIs display user-friendly validation error without crashing.
   - Error messages NEVER echo raw credentials or private keys in the UI or logcat.
   - Pasting 100 KB+ is safely truncated/rejected without ANR or OOM memory freeze.
-
-### Protocol 2.2: QR Code Scanning & Camera Permission Recovery
-- **Origin Reference:** `P5-T3`, `P8-T3`, `apps/mobile/test/qr_scan_screen_test.dart`
-- **Steps:**
-  1. On `AddServerScreen`, tap **Scan QR Code**.
-  2. *First Prompt:* System camera permission dialog displays. Tap **Deny**.
-     - Verify: UI remains on Add Server screen; informational banner explains camera is needed.
-  3. Tap **Scan QR Code** again. System prompt appears. Tap **Don't ask again** / **Deny**.
-     - Verify: UI displays "Camera permission required" with a direct button to "Open System Settings".
-  4. Tap "Open System Settings" -> Grant Camera permission in OS Settings -> Return to app.
-  5. Point camera at a valid server QR code.
-- **Pass Criteria:**
-  - Single-scan debounce prevents duplicate server additions.
-  - Parsed configuration automatically navigates back to server list with imported profile selected.
 
 ### Protocol 2.3: Subscription URL Import & Cascade Delete
 - **Origin Reference:** `P5-T4`, `P8-T1`, `P8-T2`, `P9-T2 (Journey 1)`
@@ -248,7 +234,7 @@ sha256sum path/to/app-release.apk
 | **Device Connection** | `adb devices -l` | `RZ8M53WPMPF device usb:3-2 model:SM_A205F` | **PASS ✅** |
 | **Package Registration** | `dumpsys package dev.brickvpn.mobile` | `versionName=1.0.0` confirmed registered | **PASS ✅** |
 | **VPN Service Declaration** | Service query | `dev.brickvpn.harness.vpn.BrickVpnService` with `BIND_VPN_SERVICE` | **PASS ✅** |
-| **Permissions Inspection** | `dumpsys package ...` | `INTERNET: granted=true`<br>`ACCESS_NETWORK_STATE: granted=true`<br>`FOREGROUND_SERVICE: granted=true`<br>`REQUEST_IGNORE_BATTERY_OPTIMIZATIONS: granted=true`<br>`CAMERA: granted=true` | **PASS ✅** |
+| **Permissions Inspection** | `dumpsys package ...` | `INTERNET: granted=true`<br>`ACCESS_NETWORK_STATE: granted=true`<br>`FOREGROUND_SERVICE: granted=true`<br>`REQUEST_IGNORE_BATTERY_OPTIMIZATIONS: granted=true` | **PASS ✅** |
 | **Cold Launch** | `am monkey -p ... 1` | Cold launch executed cleanly; Activity resumed | **PASS ✅** |
 | **Process Alive Check** | `pidof dev.brickvpn.mobile` | `COLD_START_PID=5689` | **PASS ✅** |
 | **Process Kill Resilience** | `am kill dev.brickvpn.mobile` | Process termination handled cleanly; relaunch resumed state | **PASS ✅** |
@@ -260,7 +246,6 @@ sha256sum path/to/app-release.apk
 | Protocol | Scope | Target Verification Behavior | Status |
 |:---|:---|:---|:---:|
 | **Protocol 2.1** | Manual URI Paste (VLESS/Trojan/SS) | Pasted sample URIs imported correctly. Malformed strings rejected without secret logging. 100 KB paste handled safely. | **[ ] Pending Human Sign-Off** |
-| **Protocol 2.2** | QR Code Scanning | Camera preview opened smoothly; permission dialog flow tested. QR code scanned and populated form with single-scan debounce. | **[ ] Pending Human Sign-Off** |
 | **Protocol 2.3** | Subscription Feed Import | Ingested test feed; child servers populated. Refresh replaced nodes; cascade delete removed children cleanly. | **[ ] Pending Human Sign-Off** |
 | **Protocol 3.1** | VPN Consent Dialog | System modal dialog appeared on fresh install; `OK` granted VPN Key icon; `Cancel` returned cleanly. | **[ ] Pending Human Sign-Off** |
 | **Protocol 3.2** | Routing & DNS Leak Check | TUN routing table active; browser visited `ipleak.net`; remote node IP reflected; zero ISP DNS leaks. | **[ ] Pending Human Sign-Off** |

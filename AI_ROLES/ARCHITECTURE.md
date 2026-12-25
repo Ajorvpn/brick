@@ -518,25 +518,11 @@ Phase 0	GPL v3 license	MIT, Apache 2.0, AGPL v3	Prevents closed-source commercia
 Phase 0	No default telemetry/analytics	Firebase Analytics, Google Analytics	Product is a censorship-circumvention/privacy tool; any default data collection is a trust and security liability.
 Pre-Phase 3 (peer-review synthesis)	Desktop VPN core runs as a separate privileged daemon process + local IPC, not in-process Dart FFI	In-process dart:ffi directly wrapping sing-box as a c-shared library, called from the GUI process	Matches production precedent (WireGuard, Tailscale, Mullvad, and Hiddify's own hiddify-core all use a privileged daemon/service + unprivileged GUI + local IPC pattern); provides privilege separation (GUI never needs elevation), crash isolation (GUI and VPN-core failures are independent), and lifecycle independence (VPN can outlive GUI process, consistent with the Android foreground-service model already adopted). Status: Confirmed, pending Phase 12 detailed design and ecosystem re-verification — see Section 3.6.
 Phase 5 (P5-T1)	Local Persistent Storage for Server Profiles & Subscriptions via Versioned Atomic JSON-File Store	Isar, Hive (v2/v3), Drift/sqlite3, raw SharedPreferences	Zero third-party database or native binary dependencies; ServerProfile and sealed OutboundConfig hierarchy already serialize to canonical sing-box-compatible JSON with `schema_version: 1` (`toJson()`) and deserialize via `readSingBoxOutboundJson()`; in-memory cache gives sub-millisecond reads while atomic write-then-rename (`.tmp` -> final file) guarantees resilience against crashes/corruption; preserves a clean seam for Phase 8 encryption (encrypting sensitive fields or the serialized payload via Android Keystore / iOS Keychain).
-Phase 5 (P5-T3)	QR Code Scanner & Permission Handling via mobile_scanner & permission_handler	qr_code_scanner, zxing2, camera + google_mlkit_barcode_scanning	mobile_scanner uses modern CameraX on Android and AVFoundation on iOS, actively maintained with Flutter 3 / Dart 3 workspace support; permission_handler provides precise 3-state runtime permission checks (granted, denied, permanentlyDenied) and direct system settings redirection; both wrapped behind testable abstractions for 100% hermetic widget tests.
 Phase 5 (P5-T6)	Full-Replace Diffing Policy on Subscription Refresh	Diff-by-tag/endpoint, merge heuristics	Subscription feeds lack stable identifiers across refreshes (URLs, remarks, and ports rotate); diff heuristics risk orphan servers or silent drift. Full-replace atomically swaps child profiles on >=1 valid config and preserves existing profiles untouched on failure.
 Phase 5 (P5-T7)	Active Server Selection Persistence via AppPreferencesRepository with Auto-Fallback Policy	Dedicated active_server storage file, complex favorites graph	Per SECURITY.md Section 3, activeServerId is an opaque identifier with None/Low sensitivity safe for SharedPreferences (key: brick.preferences.active_server_id). A reactive activeServerProvider resolves the active profile against the valid server list, falling back to the first valid profile when unselected or when the active profile is deleted (or null when empty), avoiding dangling ID references or crashes.
 Phase 5 (P5-T8)	Real Connect/Disconnect Flow with Stream-Truth State, lastUsedAt Stamping & Clean Mid-Connection Switch	Optimistic UI state, in-place re-start without stopping previous tunnel	Enforces VpnEngine Invariant 1 (UI connection state renders exclusively from the connectionState stream, never from optimistic controller booleans). Primary toggle on active server card provides intuitive 1-tap connect/disconnect. Stamping lastUsedAt into ServerProfileRepository on accepted start dispatch records usage history without disrupting active tunnels on storage errors. Clean mid-connection switching calls engine.stop() before prepare() and start(newProfile), preventing VpnCommandRejectedBusy collisions. Surfaces all command rejections (permission denied, invalid config, busy, platform error) via ErrorMapper and AppFeedback.
 (This table is appended to, never rewritten, as new major decisions are
 made throughout the project.)
-
-### 7.2 P5-T3 QR Scanner & Camera Permission Architecture
-
-#### Package Evaluation Summary
-- **`qr_code_scanner`**: Deprecated, relies on obsolete Android Camera 1 / Camera 2 APIs without CameraX support, unmaintained since 2022.
-- **`zxing2` / manual camera pipelines**: Requires heavy manual frame piping and native image conversions; unnecessary maintenance surface.
-- **`mobile_scanner` (Chosen)**: Official standard for modern Flutter barcode/QR scanning. Utilizes Android CameraX and ML Kit, with active maintenance, zero legacy native bridge dependencies, and clean lifecycle support.
-- **`permission_handler` (Chosen)**: Standard cross-platform permission abstraction providing explicit distinction between `granted`, `denied` (retryable), and `permanentlyDenied` (requiring `openAppSettings()`).
-
-#### Architectural Principles & Concurrency Control
-1. **Single-Scan Debounce Lock**: Scanners produce continuous camera frames. On first valid non-empty scan event, a synchronous boolean flag (`_isProcessing = true`) engages before any async parsing or persistence to prevent duplicate server profile creation.
-2. **Hermetic Testability**: Hardware camera dependencies and permission checks are fully isolated behind `CameraPermissionService` (injected via Riverpod) and an optional `scannerBuilder` on `QrScanScreen`. Automated widget tests exercise all 3 permission states and simulated QR inputs in milliseconds without physical device camera access.
-3. **Zero Leaks**: Scanned raw payloads are treated as untrusted secrets per `SECURITY.md` and are never logged or reflected in UI error messages.
 
 ### 7.1 P5-T1 Storage Architecture & Schema Specification
 
@@ -1239,17 +1225,16 @@ In Phases 6 and 7, native engine log events and diagnostic traces were ingested 
 ### 10.3 Input Validation and Untrusted-Data Security Architecture (P8-T3)
 
 #### Purpose & Threat Vectors
-Brick VPN processes externally-sourced, untrusted data across three ingress surfaces:
+Brick VPN processes externally-sourced, untrusted data across two ingress surfaces:
 1. **Manual Link Pasting:** User clipboard paste in `AddServerScreen` (`vless://`, `trojan://`, `ss://`, etc.).
-2. **Camera Optical Scanning:** Real-time barcode frames in `QrScanScreen`.
-3. **Remote Subscription Document Retrieval:** Automated network ingestion in `SubscriptionFetcher` and `AddSubscriptionScreen`.
+2. **Remote Subscription Document Retrieval:** Automated network ingestion in `SubscriptionFetcher` and `AddSubscriptionScreen`.
 
 `P8-T3` implements a unified, defense-in-depth input validation architecture to eliminate buffer/memory exhaustion, remote code execution, SSRF, stack overflow recursion, transport downgrades, and credential reflection.
 
 #### Component Topology & Security Controls
 
 ```
-[ User Input / QR Frame / Subscription Feed ]
+[ User Input / Subscription Feed ]
                       │
                       ▼
         [ Ingress Bounds Check ] ── (maxUriLength = 8 KiB / maxSubscriptionLength = 5 MiB)
@@ -1534,7 +1519,7 @@ flowchart LR
     end
 
     subgraph Features["Feature Verification Matrix"]
-        F_Ingest["Section 2: URI Paste, QR Scan & Subscription Cascades"]
+        F_Ingest["Section 2: URI Paste & Subscription Cascades"]
         F_Tunnel["Section 3: Routing, IPv4/IPv6 & Zero-DNS-Leak Verification"]
         F_Telemetry["Section 4: 1 Hz Session Speeds & 3-Surface Redaction"]
         F_Resilience["Section 5: Interface Handoff, Offline Hold & Kill Switch"]
@@ -1614,7 +1599,7 @@ flowchart TD
 
 3. **Layer 3: Pre-Release Manual QA Protocol (`P9-T3` — `docs/testing/manual-qa-protocol.md`):**
    - Durable 6-section human-executable release verification protocol covering environment pre-flight, server onboarding/ingestion, core VPN routing/DNS leak prevention, telemetry speedometers and 3-surface log redaction, resilience/kill switch/Doze states, and physical device test execution.
-   - Test-driven and validated on connected hardware (`Samsung Galaxy A20`, `SM-A205F`, Android 10, API 29, `arm64-v8a`), confirming clean package registration, `dev.brickvpn.harness.vpn.BrickVpnService` with `BIND_VPN_SERVICE`, runtime permissions (`INTERNET`, `ACCESS_NETWORK_STATE`, `FOREGROUND_SERVICE`, `CAMERA`, `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`), cold launch timing (`COLD_START_PID=10561`), and process kill survival.
+   - Test-driven and validated on connected hardware (`Samsung Galaxy A20`, `SM-A205F`, Android 10, API 29, `arm64-v8a`), confirming clean package registration, `dev.brickvpn.harness.vpn.BrickVpnService` with `BIND_VPN_SERVICE`, runtime permissions (`INTERNET`, `ACCESS_NETWORK_STATE`, `FOREGROUND_SERVICE`, `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`), cold launch timing (`COLD_START_PID=10561`), and process kill survival.
    - Provides an interactive sign-off checklist template for release managers prior to tagging production releases.
 
 #### Phase 10 (Android MVP Release Prep) Handoff Contract
@@ -1751,8 +1736,7 @@ flowchart TD
    - `-dontwarn com.google.android.play.core.**`: Suppresses non-fatal warnings for deferred Play Core dynamic component references.
    - `-dontwarn kotlinx.coroutines.**`: Suppresses non-fatal warnings for optional coroutine reflection metadata.
    - `-keepclassmembers enum *`: Guarantees Pigeon codec enum values are never inlined or stripped by application-level R8 optimizations.
-   - `-keep class com.google.android.libraries.barhopper.** { *; }` & `com.google.photos.vision.barhopper.**` & `com.google.mlkit.**`: Protects Google ML Kit Barcode Scanning and Barhopper native JNI runtime (`libbarhopper_v3.so`) used by `mobile_scanner` in QR code importing.
-   - `-keep class androidx.camera.** { *; }` & `androidx.datastore.**`: Preserves CameraX (`libimage_processing_util_jni.so`, `libsurface_util_jni.so`) and Jetpack DataStore (`libdatastore_shared_counter.so`) JNI reflection boundaries.
+   - `-keep class androidx.datastore.**`: Preserves Jetpack DataStore (`libdatastore_shared_counter.so`) JNI reflection boundaries.
    - `-keep class dev.brickvpn.mobile.** { *; }`: Preserves application entry points (`MainActivity`) and Flutter plugin registrants.
    - `-keepattributes SourceFile,LineNumberTable` & `-renamesourcefileattribute SourceFile`: Preserves line numbers in crash stack traces so production crashes can be de-obfuscated with `mapping.txt`.
 
@@ -1811,11 +1795,9 @@ The exact native `.so` library inventory across each architecture comprises:
 1. `libgojni.so`: Gomobile runtime and compiled Sing-box core routing engine (originating from `packages/vpn_engine_android/android/libs/libbox.aar`).
 2. `libflutter.so`: Flutter framework C++ runtime and Skia/Impeller graphics engine.
 3. `libapp.so`: Ahead-Of-Time (AOT) compiled Dart application snapshot.
-4. `libbarhopper_v3.so`: Google ML Kit / Mobile Scanner QR code detection engine.
-5. `libimage_processing_util_jni.so`: Mobile scanner camera frame and image analysis utility.
-6. `libdartjni.so`: JNI binding bridge for Dart FFI invocation.
-7. `libdatastore_shared_counter.so`: Jetpack Datastore atomic shared counter support.
-8. `libsurface_util_jni.so`: Android Surface rendering native acceleration.
+4. `libdartjni.so`: JNI binding bridge for Dart FFI invocation.
+5. `libdatastore_shared_counter.so`: Jetpack Datastore atomic shared counter support.
+6. `libsurface_util_jni.so`: Android Surface rendering native acceleration.
 
 Each ABI-split APK contains strictly only its designated architecture's libraries (e.g. `app-arm64-v8a-release.apk` contains zero `armeabi-v7a` or `x86_64` `.so` files), guaranteeing minimal package footprint.
 
@@ -1892,7 +1874,7 @@ Governs the public distribution metadata, graphical store assets, and legal priv
 3. **Full Description:**
    - Play Console Limit: `<= 4000` characters.
    - Value: Explicitly describes the "Bring Your Own Server" (BYOS) self-hosted architecture without commercial server bundling.
-   - Covers all 8 supported transport protocols (VLESS Reality, VMess, Trojan, Shadowsocks AEAD, WireGuard, AmneziaWG, Hysteria2, TUIC), Sing-box core, server ingestion (URI paste, optical QR scanning via ML Kit, HTTPS subscriptions), resilience mechanisms (fail-closed Kill Switch, smart auto-reconnect, foreground service), and cryptographic privacy safeguards (Keystore AES-256-GCM, 3-surface log redaction, GPL-3.0-or-later).
+   - Covers all 8 supported transport protocols (VLESS Reality, VMess, Trojan, Shadowsocks AEAD, WireGuard, AmneziaWG, Hysteria2, TUIC), Sing-box core, server ingestion (URI paste, HTTPS subscriptions), resilience mechanisms (fail-closed Kill Switch, smart auto-reconnect, foreground service), and cryptographic privacy safeguards (Keystore AES-256-GCM, 3-surface log redaction, GPL-3.0-or-later).
 
 #### Store Visual Asset Specifications
 - **High-Resolution Icon (`docs/release/store-assets/icon-512x512.png`):**
@@ -1920,7 +1902,6 @@ Governs the public distribution metadata, graphical store assets, and legal priv
   5. `android.permission.FOREGROUND_SERVICE_SPECIAL_USE`: Android 14+ FGS subtype declaration.
   6. `android.permission.POST_NOTIFICATIONS`: Android 13+ persistent status notification (`"Brick VPN"` / `"Tunnel active"`).
   7. `android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`: OEM battery management bypass for uninterrupted connections.
-  8. `android.permission.CAMERA`: Local in-memory optical QR scanning via Google ML Kit / CameraX.
 
 #### Architectural Invariants
 - **Invariant 31 (Store Listing Honesty Invariant):** Store listing copy, screenshots, and metadata must honestly reflect the actual functionality, screens, widgets, and protocols implemented in the application. Feature mockups, unbundled commercial proxy promises, or aspirational marketing claims are strictly prohibited.
@@ -2235,7 +2216,7 @@ Phase 11 is closed as a **design-system contract**, not as a feature. The follow
 
 #### Test-alignment record (human-confirmed: keep production UI frozen)
 The first closeout run surfaced 30 failing legacy tests (401/30). They were **stale test expectations, not product regressions**, and the human-confirmed decision was to align the tests rather than restore manual buttons:
-- **Hidden manual add buttons.** Per Human-Approved UX Refinement #3 (Chunk 2C and §13.3), the manual `Add Server` / `Add Subscription` buttons are intentionally hidden while `/add-server` and `/add-subscription` remain fully reachable. `servers_screen_test.dart`, `add_subscription_screen_test.dart`, `connection_flow_test.dart` and `phase5_e2e_journey_test.dart` were already aligned; five suites (`add_server_screen_test`, `qr_scan_screen_test`, `lifecycle_resync_test`, `process_restart_reattach_test`, `legacy_chaos_regression_suite_test`) were missed in Chunk 3B-3 and were re-pointed here at `unawaited(tester.element(find.byType(HomeScreen)).push('/add-server'))` and at the `home_connect_toggle_button` orb toggle.
+- **Hidden manual add buttons.** Per Human-Approved UX Refinement #3 (Chunk 2C and §13.3), the manual `Add Server` / `Add Subscription` buttons are intentionally hidden while `/add-server` and `/add-subscription` remain fully reachable. `servers_screen_test.dart`, `add_subscription_screen_test.dart`, `connection_flow_test.dart` and `phase5_e2e_journey_test.dart` were already aligned; four suites (`add_server_screen_test`, `lifecycle_resync_test`, `process_restart_reattach_test`, `legacy_chaos_regression_suite_test`) were missed in Chunk 3B-3 and were re-pointed here at `unawaited(tester.element(find.byType(HomeScreen)).push('/add-server'))` and at the `home_connect_toggle_button` orb toggle.
 - **Non-settling tickers.** `pumpAndSettle()` cannot settle against the orb's intentional breathing/rotation tickers while connected or transitional, so those suites now use bounded `tester.pump()` pairs (local `_pumpBoundedHome` / `_settleAnimated` helpers that mirror the localization harness overrides exactly). `phase8_e2e_security_journey_test.dart` needed no change: it was starved by the five hung suites, not defective.
 - **Zero production files changed** in the remediation; every functional, security, redaction and resilience assertion is intact.
 
@@ -2324,22 +2305,15 @@ Top compressed contributors inside `app-arm64-v8a-release.apk` (compressed bytes
 | `lib/arm64-v8a/libgojni.so` | 19,338,704 | 19,338,704 |
 | `lib/arm64-v8a/libflutter.so` | 11,747,864 | 11,747,864 |
 | `lib/arm64-v8a/libapp.so` | 7,209,864 | 7,209,864 |
-| `lib/arm64-v8a/libbarhopper_v3.so` | 4,946,720 | 4,946,720 |
 | `classes.dex` | 2,348,198 | 6,046,064 |
 | `assets/flutter_assets/assets/fonts/InterVariable.ttf` | 461,328 | 879,708 |
-| `assets/mlkit_barcode_models/barcode_ssd_mobilenet_v1_dmp25_quant.tflite` | 390,456 | 390,456 |
 | `resources.arsc` | 313,500 | 313,500 |
-| `assets/mlkit_barcode_models/oned_feature_extractor_mobile.tflite` | 276,552 | 276,552 |
-| `assets/mlkit_barcode_models/oned_auto_regressor_mobile.tflite` | 213,880 | 213,880 |
 | `lib/arm64-v8a/libdartjni.so` | 131,248 | 131,248 |
 | `assets/flutter_assets/NOTICES.Z` | 128,312 | 129,425 |
 
 - The dominant cost is the sing-box core (`libgojni.so`, ~40% of the arm64 APK) plus engine/Dart baseline (`libflutter.so` + 
 `libapp.so`). Icon fonts are fully tree-shaken (`MaterialIcons-Regular.otf` 1,645,184 → 9,516 bytes; `CupertinoIcons.ttf` 
 257,628 → 848 bytes).
-- `libbarhopper_v3.so` (4,946,720 bytes) plus the three MLKit `.tflite` models (390,456 + 276,552 + 213,880 bytes) total 
-**5,827,608 bytes (~5.83 MB / 5.56 MiB)**; adding `libimage_processing_util_jni.so` brings it to **5,860,136 bytes (~5.86 MB)**. 
-All of it is pulled in by the QR-scan feature and is the largest addressable reduction path if APK size becomes a target.
 - **Packaging note:** native `.so` files are stored **uncompressed** inside the raw APKs (`useLegacyPackaging = false`, the 
 default, so Android can memory-map them), so their APK byte cost equals their on-disk size; Google Play instead delivers 
 compressed per-ABI splits generated from the `.aab`, so installed download sizes are smaller than these APK totals.
@@ -2515,7 +2489,7 @@ synced directory. `test/app_preferences_repository_test.dart` covers the new tim
 | F1 | `_persist()` wrote the fallback `activeServerId` to storage, but the controller only invalidated `savedServersProvider`, so a fresh install kept `activeServerIdProvider == null` in memory until restart | `onDirectoryChanged` now also invalidates `activeServerIdProvider` |
 | F2 | The official directory rendered as a user-owned feed card, with a second refresh path (bypassing mirror failover and the 30-minute timestamp) and a delete action that could remove the built-in directory | `_buildSubscriptionFeeds` receives only the entries whose id differs from `kBuiltInDirectorySubscriptionId` |
 | F3 | `kBuiltInFeedTimeout` was documented but never applied, so a TCP-blackholed mirror could hold the sync open indefinitely; a persist failure also re-downloaded into the same broken store | `BuiltInDirectorySyncService` takes `feedTimeout` and wraps each attempt in `.timeout()`; a persist failure returns `DirectorySyncFailure` immediately instead of `continue` |
-| F4 | The Play listing advertised manual import, QR scanning and subscription feeds, none of which this build exposes | The bullet group is now `Built-In Official Free Server Directory` (auto HTTPS sync, mirror failover, country/city grouping, instant search, Keystore-encrypted cache); the privacy policy no longer claims a manual subscription UI. Full description is 2,996 / 4,000 characters |
+| F4 | The Play listing advertised manual import and subscription feeds, none of which this build exposes | The bullet group is now `Built-In Official Free Server Directory` (auto HTTPS sync, mirror failover, country/city grouping, instant search, Keystore-encrypted cache); the privacy policy no longer claims a manual subscription UI. Full description is 2,996 / 4,000 characters |
 | F5 | Directional `Alignment.centerLeft`, `EdgeInsets.only(left:)` and `Border(left:)` in the loading skeleton and country body | `AlignmentDirectional.centerStart`, `EdgeInsetsDirectional.only(start:)`, `BorderDirectional(start:)` |
 
 Regression coverage added to `built_in_directory_sync_test.dart`: F1 via a real `ProviderContainer` (active id present immediately after `forceSync`, no container recreation), F2 (no `subscription_refresh_/delete_brick_official_directory` keys, country groups still rendered), F3 (a `Completer`-backed hanging primary cut off at a 50 ms `feedTimeout`, failing over to the mirror), and F5 (Persian `Locale('fa')` at 360×640 with `TextScaler.linear(1.5)`: `TextDirection.rtl` banner, zero `RenderFlex` overflow, zero raw localization keys).

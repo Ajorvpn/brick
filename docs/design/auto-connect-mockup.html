@@ -1,0 +1,735 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Brick VPN — طرح حالت انتظار Auto (v2)</title>
+<style>
+  :root{
+    --bg:#0e0e12;
+    --panel:#17171d;
+    --line:rgba(255,255,255,.08);
+    --text:#f5f5f7;
+    --muted:#9a9aa6;
+    --soft:#c4c4cc;
+    --orange:#f97316;
+    --amber:#f59e0b;
+    --green:#10b981;
+    --red:#ef4444;
+    --mono:"JetBrains Mono","Roboto Mono",ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+    --ui:"Vazirmatn","Inter","Segoe UI",Tahoma,sans-serif;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{
+    background:
+      radial-gradient(1100px 600px at 80% -10%, rgba(249,115,22,.10), transparent 60%),
+      radial-gradient(900px 600px at 0% 110%, rgba(16,185,129,.06), transparent 55%),
+      var(--bg);
+    color:var(--text);
+    font-family:var(--ui);
+    min-height:100vh;
+    -webkit-font-smoothing:antialiased;
+  }
+  .wrap{max-width:1220px;margin:0 auto;padding:34px 28px 48px}
+  .page-head{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:18px;margin-bottom:28px}
+  .eyebrow{font-family:var(--mono);font-size:11px;letter-spacing:.18em;color:var(--orange);text-transform:uppercase;margin-bottom:10px}
+  h1{font-size:27px;line-height:1.35;margin:0 0 8px;font-weight:800;letter-spacing:-.3px}
+  .lede{color:var(--muted);font-size:14px;line-height:1.9;max-width:680px;margin:0}
+  .controls{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+  .seg{display:inline-flex;background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:4px;gap:2px}
+  .seg button{
+    appearance:none;border:0;background:transparent;color:var(--muted);
+    font-family:var(--ui);font-size:12.5px;font-weight:600;padding:8px 14px;border-radius:999px;cursor:pointer;transition:all .2s;
+  }
+  .seg button.on{background:var(--text);color:#101014}
+  .btn{
+    appearance:none;border:1px solid var(--line);background:var(--panel);color:var(--text);
+    font-family:var(--ui);font-size:12.5px;font-weight:600;padding:10px 16px;border-radius:999px;cursor:pointer;display:inline-flex;align-items:center;gap:8px;transition:all .2s;
+  }
+  .btn:hover{border-color:rgba(255,255,255,.22)}
+  .btn svg{width:14px;height:14px}
+  .loop{display:inline-flex;align-items:center;gap:8px;color:var(--muted);font-size:12.5px;cursor:pointer;user-select:none}
+  .loop input{accent-color:var(--orange);width:15px;height:15px}
+
+  .layout{display:grid;grid-template-columns:minmax(0,1fr) 430px;gap:44px;align-items:start}
+  .notes{display:flex;flex-direction:column;gap:14px}
+  .note{background:linear-gradient(180deg,rgba(255,255,255,.035),rgba(255,255,255,.015));border:1px solid var(--line);border-radius:20px;padding:18px 20px}
+  .note h2{font-size:14.5px;margin:0 0 8px;font-weight:700;display:flex;align-items:center;gap:9px}
+  .note p{font-size:13px;line-height:1.95;color:var(--soft);margin:0}
+  .note p + p{margin-top:6px}
+  .note small{font-size:12px;color:var(--muted);line-height:1.8;display:block;margin-top:8px}
+  .num{
+    width:22px;height:22px;border-radius:8px;display:inline-grid;place-items:center;flex:0 0 auto;
+    background:rgba(249,115,22,.14);color:#ffb07a;font-family:var(--mono);font-size:11px;font-weight:700;
+  }
+  .steps{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-top:12px}
+  .step{border:1px solid var(--line);border-radius:14px;padding:11px 12px;background:rgba(0,0,0,.16)}
+  .step b{display:block;font-size:12.5px;margin-bottom:4px;font-weight:700}
+  .step span{display:block;font-size:11.5px;line-height:1.7;color:var(--muted)}
+  .data-row{display:flex;flex-wrap:wrap;gap:8px;margin-top:11px}
+  .chip{font-size:11.5px;border:1px solid var(--line);border-radius:999px;padding:6px 10px;background:rgba(0,0,0,.2);color:var(--soft);display:inline-flex;gap:6px;align-items:center}
+  .chip i{width:7px;height:7px;border-radius:50%;background:var(--green);display:inline-block}
+  .chip.warn i{background:var(--red)}
+  .chip.win{border-color:rgba(245,158,11,.4);background:rgba(245,158,11,.10);color:#fcd9a4}
+  .chip.win i{background:var(--amber)}
+  .foot{margin-top:18px;color:#7c7c88;font-size:11.5px;line-height:1.9}
+  .foot code{font-family:var(--mono);direction:ltr;display:inline-block;color:#b9b9c5;background:rgba(255,255,255,.05);padding:1px 6px;border-radius:6px}
+
+  /* ---------------- phone ---------------- */
+  .stage{display:flex;flex-direction:column;align-items:center;gap:16px;position:sticky;top:22px}
+  .phone{
+    width:390px;height:844px;border-radius:46px;padding:9px;
+    background:linear-gradient(160deg,#34343d,#17171c 40%,#23232a);
+    box-shadow:0 40px 90px rgba(0,0,0,.65),0 0 0 1px rgba(255,255,255,.08),inset 0 0 0 1px rgba(255,255,255,.04);
+    flex:0 0 auto;
+  }
+  .screen{
+    --accent:245,158,11;
+    --glow:.30;
+    position:relative;width:100%;height:100%;border-radius:38px;overflow:hidden;
+    background:#16161a;
+    direction:ltr;color:#f5f5f7;
+    font-family:"Inter","Vazirmatn","Segoe UI",Roboto,sans-serif;
+  }
+  .screen::before{
+    content:"";position:absolute;inset:0;pointer-events:none;
+    background:
+      radial-gradient(62% 40% at 50% 31%, rgba(var(--accent),calc(var(--glow) * .55)), transparent 72%),
+      linear-gradient(180deg,#212128 0%,#1b1b21 46%,#18181d 100%);
+    transition:background .6s ease;
+  }
+  .screen.is-connected{--accent:16,185,129;--glow:.42}
+  .screen.no-anim *{transition:none!important;animation:none!important}
+  .screen-backdrop{position:absolute;inset:0;pointer-events:none;opacity:0;background:linear-gradient(180deg,#101d19 0%,#131a19 45%,#16181b 100%);transition:opacity .6s ease}
+  .screen.is-connected .screen-backdrop{opacity:1}
+
+  .statusbar{position:relative;z-index:3;height:36px;padding:12px 24px 0;display:flex;align-items:center;justify-content:space-between;font-size:11.5px;font-weight:600;letter-spacing:.2px;color:#f5f5f7}
+  .sb-right{display:flex;align-items:center;gap:6px}
+  .sb-right svg{height:12px;width:auto;opacity:.9}
+  .battery{display:inline-flex;align-items:center;gap:4px;font-family:var(--mono);font-size:10.5px;font-weight:600}
+  .battery i{width:19px;height:10px;border:1.2px solid rgba(255,255,255,.75);border-radius:2.5px;position:relative;display:inline-block}
+  .battery i::before{content:"";position:absolute;inset:1.5px;right:45%;background:#f5f5f7;border-radius:1px}
+  .battery i::after{content:"";position:absolute;right:-3.5px;top:2.5px;width:2px;height:4px;background:rgba(255,255,255,.75);border-radius:0 1px 1px 0}
+
+  .content{position:relative;z-index:3;padding:6px 0 0}
+  .heading{padding:0 20px}
+  .heading h1{font-size:41px;line-height:1.03;letter-spacing:-1px;font-weight:700;margin:0;color:#f5f5f7}
+  .loc-line{margin-top:5px;height:42px;position:relative;overflow:hidden}
+  .loc{
+    font-size:34px;line-height:42px;letter-spacing:-.5px;font-weight:500;color:#b4b4be;
+    position:absolute;left:0;top:0;white-space:nowrap;transition:opacity .35s ease,transform .35s ease,color .4s ease;
+  }
+  .loc.winner{opacity:0;transform:translateY(-10px)}
+  .screen.is-connected .loc.auto{opacity:0;transform:translateY(-10px)}
+  .screen.is-connected .loc.winner{opacity:1;transform:none;color:#f5f5f7}
+
+  /* dial */
+  .dial-wrap{position:relative;height:248px;display:flex;justify-content:center;align-items:center;margin-top:0}
+  .dial{position:relative;width:248px;height:248px;display:grid;place-items:center}
+  .ring{position:absolute;border-radius:50%;border:1px solid rgba(255,255,255,.08)}
+  .ring.r1{width:240px;height:240px}
+  .ring.r2{width:198px;height:198px}
+  .ring.r3{width:154px;height:154px}
+  .dial-halo{position:absolute;width:180px;height:180px;border-radius:50%;background:radial-gradient(circle,rgba(var(--accent),.22),transparent 68%);filter:blur(10px);transition:background .5s}
+  .spin{position:absolute;width:104px;height:104px;opacity:0;transition:opacity .3s}
+  .screen.is-scanning .spin{opacity:1}
+  .spin svg{width:100%;height:100%;animation:spin 1.7s linear infinite}
+  .screen.is-connected .spin{opacity:0}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  .orb{
+    position:relative;width:88px;height:88px;border-radius:50%;
+    display:grid;place-items:center;
+    background:
+      radial-gradient(120% 90% at 50% 0%,rgba(255,255,255,.10),transparent 55%),
+      linear-gradient(180deg,rgba(var(--accent),.26),rgba(var(--accent),.14)),#282830;
+    border:1.5px solid rgba(var(--accent),.42);
+    box-shadow:0 0 34px rgba(var(--accent),.32),0 8px 18px rgba(0,0,0,.35);
+    transition:background .45s,border-color .45s,box-shadow .45s,transform .45s cubic-bezier(.2,.8,.2,1);
+  }
+  .orb svg{width:42px;height:42px;color:#f5f5f7;transition:color .4s}
+  .screen.is-scanning .orb{animation:orbPulse 1.5s ease-in-out infinite}
+  @keyframes orbPulse{0%,100%{transform:scale(1)}50%{transform:scale(1.055)}}
+  .screen.is-connected .orb{
+    width:100px;height:100px;
+    background:radial-gradient(120% 90% at 50% 0%,rgba(255,255,255,.22),transparent 55%),linear-gradient(180deg,#2fd39c,#0ea371);
+    border-color:rgba(255,255,255,.28);
+    box-shadow:0 0 56px rgba(16,185,129,.42),0 10px 24px rgba(0,0,0,.35);
+    animation:none;
+  }
+  .screen.is-connected .orb svg{color:#072016}
+  .screen.is-connected .dial-halo{background:radial-gradient(circle,rgba(16,185,129,.30),transparent 68%)}
+  .orb .icon-check{display:none}
+  .screen.is-connected .orb .icon-power{display:none}
+  .screen.is-connected .orb .icon-check{display:block}
+
+  /* status row */
+  .status-row{padding:0 24px;display:flex;align-items:flex-end;justify-content:space-between;margin-top:2px}
+  .status-left{min-width:0}
+  .status-line{display:flex;align-items:center;gap:8px;font-size:14px;font-weight:500;color:#c4c4cc;height:20px;white-space:nowrap}
+  .dot{width:8px;height:8px;border-radius:50%;background:rgb(var(--accent));flex:0 0 auto;transition:background .4s}
+  .screen.is-scanning .dot{animation:dotPulse 1.25s ease-in-out infinite}
+  @keyframes dotPulse{0%,100%{box-shadow:0 0 0 0 rgba(var(--accent),.5);opacity:1}50%{box-shadow:0 0 0 6px rgba(var(--accent),0);opacity:.55}}
+  .time-word{font-size:21px;font-weight:500;line-height:1.2;margin-top:2px}
+  .timer{font-family:var(--mono);font-weight:700;font-size:38px;letter-spacing:-1px;line-height:1.05;font-variant-numeric:tabular-nums}
+
+  /* slot + route card */
+  .slot{position:relative;height:212px;margin-top:18px}
+  .scan-layer{
+    position:absolute;inset:0 20px;z-index:5;
+    border-radius:28px;padding:13px 15px 11px;
+    background:
+      radial-gradient(120% 130% at 0% 0%,rgba(245,158,11,.15),transparent 55%),
+      linear-gradient(180deg,rgba(48,44,38,.94),rgba(32,32,38,.96));
+    border:1px solid rgba(245,158,11,.26);
+    box-shadow:0 18px 36px rgba(0,0,0,.35),inset 0 1px 0 rgba(255,255,255,.06);
+    display:flex;flex-direction:column;
+    opacity:1;transform:none;transition:opacity .35s ease,transform .35s ease;
+  }
+  .screen.is-connected .scan-layer{opacity:0;transform:translateY(8px) scale(.985);pointer-events:none}
+  .route-head{display:flex;align-items:center;justify-content:space-between;height:20px;flex:0 0 auto}
+  .mono-cap{font-family:var(--mono);font-size:10px;letter-spacing:1.5px;font-weight:600;color:#a9a49a}
+  .scan-pill{display:inline-flex;align-items:center;gap:6px;font-family:var(--mono);font-size:10px;font-weight:600;color:#f6c177;background:rgba(245,158,11,.12);border:1px solid rgba(245,158,11,.22);padding:4px 9px;border-radius:99px;transition:all .3s}
+  .scan-pill i{width:5px;height:5px;border-radius:50%;background:#f6a723;display:inline-block}
+  .screen.is-scanning .scan-pill i{animation:dotPulse 1.1s infinite}
+  .scan-pill.done{color:#8fe3c3;background:rgba(16,185,129,.12);border-color:rgba(16,185,129,.25)}
+  .scan-pill.done i{background:#2fd39c}
+
+  /* live flag grid (testing) */
+  .nodes{flex:1 1 auto;display:grid;grid-template-columns:repeat(5,1fr);grid-template-rows:1fr 1fr;align-items:center;justify-items:center;padding:4px 0 0;row-gap:8px}
+  .node{display:flex;flex-direction:column;align-items:center;gap:5px;opacity:.42;transition:opacity .3s,transform .3s}
+  .flag-wrap{position:relative;display:block;line-height:0}
+  /* Country flags are rounded 3:2 tiles, never cropped into a circle. */
+  .flag{
+    width:33px;height:22px;border-radius:7px;overflow:hidden;display:block;position:relative;
+    border:1px solid rgba(255,255,255,.16);background:#222;
+    box-shadow:0 2px 6px rgba(0,0,0,.35),inset 0 1px 0 rgba(255,255,255,.14);
+    transition:border-color .3s,box-shadow .3s,filter .3s;
+  }
+  .flag svg{width:100%;height:100%;display:block}
+  .xmark{
+    position:absolute;top:-5px;right:-5px;width:14px;height:14px;border-radius:50%;
+    background:#ef4444;color:#fff;font-size:8.5px;font-weight:800;line-height:14px;text-align:center;
+    border:1.5px solid #23232a;display:none;z-index:2;
+  }
+  .lat{height:13px;font-family:var(--mono);font-size:10px;line-height:13px;color:#92929c;font-variant-numeric:tabular-nums;letter-spacing:.1px}
+  .node.testing{opacity:1}
+  .node.testing .flag{border-color:rgba(245,158,11,.65);animation:flagPulse 1.05s ease-in-out infinite}
+  .node.testing .lat{color:#f3c77f}
+  @keyframes flagPulse{0%,100%{box-shadow:0 0 0 0 rgba(245,158,11,.32)}50%{box-shadow:0 0 0 5px rgba(245,158,11,0)}}
+  .node.ok{opacity:1}
+  .node.ok .flag{border-color:rgba(52,211,153,.55)}
+  .node.ok .lat{color:#cfd6d2}
+  .node.fail{opacity:.72}
+  .node.fail .flag{filter:grayscale(.85) brightness(.62);border-color:rgba(239,68,68,.5)}
+  .node.fail .xmark{display:block}
+  .node.fail .lat{color:#ef8b8b}
+  .node.winner{z-index:2}
+  .node.winner .flag{border-color:#f6a723;box-shadow:0 0 0 3px rgba(245,158,11,.24),0 0 18px rgba(245,158,11,.5)}
+  .node.winner .lat{color:#fff;font-weight:700}
+
+  /* ranked list (after test) */
+  .ranked{display:none;flex:1 1 auto;flex-direction:column;justify-content:center;gap:3px;padding-top:2px;min-height:0}
+  .scan-layer.show-ranked .nodes{display:none}
+  .scan-layer.show-ranked .ranked{display:flex}
+  .rank-row{
+    display:flex;align-items:center;gap:9px;height:27px;padding:0 7px;border-radius:9px;
+    border:1px solid transparent;
+    opacity:1;animation:rowIn .28s ease both;
+  }
+  @keyframes rowIn{from{transform:translateY(4px)}to{transform:none}}
+  .rank-row .rk{
+    width:18px;height:18px;border-radius:6px;display:grid;place-items:center;flex:0 0 auto;
+    font-family:var(--mono);font-size:10px;font-weight:700;color:#a9a9b4;background:rgba(255,255,255,.06);
+  }
+  .rank-row .flag{width:27px;height:18px;border-radius:5px;box-shadow:0 1px 4px rgba(0,0,0,.35)}
+  .rank-row .name{font-size:12.5px;font-weight:600;color:#e9e9ee;letter-spacing:-.1px;white-space:nowrap}
+  .rank-row .lat{margin-left:auto;height:auto;font-size:11px;color:#c7d2cd;font-weight:500}
+  .rank-row.first{background:rgba(245,158,11,.13);border-color:rgba(245,158,11,.35)}
+  .rank-row.first .rk{background:#f59e0b;color:#1b1203}
+  .rank-row.first .name{color:#fff}
+  .rank-row.first .lat{color:#ffd79a;font-weight:700}
+  .rank-row.fail{opacity:.5}
+  .rank-row.fail .flag{filter:grayscale(.85) brightness(.62)}
+  .rank-row.fail .lat{color:#ef8b8b}
+  .more-line{display:block;flex:0 0 auto;font-size:10px;line-height:14px;color:#8c8c97;padding:0 7px;margin-top:2px}
+  .rank-row:nth-child(n+5){display:none}
+
+  .route-foot{flex:0 0 auto;display:flex;align-items:center;gap:10px;min-height:22px}
+  .phase{display:flex;align-items:center;gap:7px;min-width:0;flex:0 1 auto;font-size:11.5px;color:#ded9cf;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .phase-spark{width:5px;height:5px;border-radius:50%;background:#f6a723;flex:0 0 auto}
+  .bar{flex:1 1 auto;height:3px;border-radius:99px;background:rgba(255,255,255,.08);overflow:hidden;position:relative;min-width:30px}
+  .bar i{position:absolute;inset:0 auto 0 0;width:0%;border-radius:99px;background:linear-gradient(90deg,#f59e0b,#fbbf24);transition:width .35s ease}
+  .bar.indeterminate i{width:38%;animation:slideBar 1.15s ease-in-out infinite}
+  @keyframes slideBar{0%{left:-40%}100%{left:102%}}
+  .screen.is-connected .scan-layer{display:flex}
+
+  /* connected carousel */
+  .carousel-layer{
+    position:absolute;inset:0;display:flex;gap:12px;padding-left:89px;overflow:hidden;
+    opacity:0;transform:scale(.97);pointer-events:none;transition:opacity .4s ease .12s,transform .4s ease .12s;
+  }
+  .screen.is-connected .carousel-layer{opacity:1;transform:none;pointer-events:auto}
+  .done-card{
+    width:212px;height:212px;flex:0 0 auto;border-radius:28px;padding:16px 16px 15px;
+    background:linear-gradient(135deg,#6ee7b7 0%,#34d399 48%,#10b981 100%);
+    color:#04150d;display:flex;flex-direction:column;justify-content:space-between;
+    box-shadow:0 18px 36px rgba(16,185,129,.16);
+  }
+  .done-top{display:flex;align-items:flex-start;justify-content:space-between}
+  .done-flag{width:50px;height:34px;border-radius:10px;overflow:hidden;border:1px solid rgba(4,21,13,.18);display:block;box-shadow:0 4px 10px rgba(4,21,13,.16)}
+  .done-flag svg{width:100%;height:100%;display:block}
+  .badge{display:inline-flex;align-items:center;gap:6px;background:rgba(4,21,13,.15);color:#04150d;border-radius:99px;padding:6px 10px;font-size:10.5px;font-weight:600}
+  .badge i{width:6px;height:6px;background:#04150d;border-radius:50%;display:inline-block}
+  .done-bottom small{display:block;font-size:10.5px;font-weight:500;color:rgba(4,21,13,.62);margin-bottom:2px}
+  .done-bottom b{display:block;font-size:28px;line-height:1.1;font-weight:700;letter-spacing:-.6px}
+  .done-meta{font-size:10.5px;font-weight:600;color:rgba(4,21,13,.66);margin-top:4px;font-family:var(--mono)}
+  .peek-card{
+    width:212px;height:212px;flex:0 0 auto;border-radius:28px;padding:16px 16px 15px;
+    background:linear-gradient(180deg,#2f2f38,#26262e);border:1px solid rgba(255,255,255,.06);
+    display:flex;flex-direction:column;justify-content:space-between;opacity:.94;
+  }
+  .peek-card .flag{width:46px;height:31px;border-radius:9px}
+  .peek-card small{font-size:10.5px;color:#9a9aa3;display:block;margin-bottom:2px}
+  .peek-card b{font-size:28px;letter-spacing:-.5px;color:#f5f5f7}
+
+  /* dock */
+  .dock{
+    position:absolute;left:20px;right:20px;bottom:42px;height:62px;z-index:6;
+    border-radius:25px;background:#27272f;border:1px solid rgba(255,255,255,.06);
+    box-shadow:0 16px 30px rgba(0,0,0,.35);
+    display:flex;align-items:center;gap:8px;padding:7px;
+  }
+  .dock-item{height:48px;border-radius:20px;display:flex;align-items:center;justify-content:center;gap:8px;color:#9a9aa3;font-size:12.5px;font-weight:600;flex:1}
+  .dock-item svg{width:18px;height:18px}
+  .dock-item.active{background:#f4f4f4;color:#101014;flex:1.25}
+  .dock-item.icon-only{flex:0 0 48px;background:#32323c;border-radius:24px}
+  .homebar{position:absolute;left:0;right:0;bottom:12px;display:flex;justify-content:center;gap:44px;z-index:7;opacity:.8}
+  .homebar span{width:14px;height:14px;border:1.6px solid #c9c9d2;border-radius:3px}
+  .homebar span.circle{border-radius:50%}
+  .homebar span.chev{width:9px;height:9px;border:0;border-left:1.6px solid #c9c9d2;border-bottom:1.6px solid #c9c9d2;transform:rotate(45deg);margin-top:3px}
+
+  .stage-cap{max-width:390px;text-align:center;font-size:11.5px;line-height:1.85;color:#83838f}
+  .stage-cap b{color:#b9b9c5;font-weight:600}
+  @media (max-width:1000px){
+    .layout{grid-template-columns:1fr;gap:28px}
+    .stage{position:static;order:-1}
+    .stage-cap{display:none}
+  }
+  @media (max-width:460px){
+    .wrap{padding:20px 14px 32px}
+    .phone{transform:scale(.86);transform-origin:top center;margin-bottom:-110px}
+  }
+  @media (prefers-reduced-motion:reduce){
+    .spin svg,.screen.is-scanning .orb,.screen.is-scanning .dot,.screen.is-scanning .scan-pill i,.node.testing .flag,.bar.indeterminate i,.rank-row{animation:none!important;transform:none!important}
+  }
+</style>
+</head>
+<body>
+
+<!-- flags -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="f-de" viewBox="0 0 30 20"><rect width="30" height="6.67" fill="#111"/><rect y="6.67" width="30" height="6.66" fill="#DD0000"/><rect y="13.33" width="30" height="6.67" fill="#FFCE00"/></symbol>
+    <symbol id="f-it" viewBox="0 0 30 20"><rect width="10" height="20" fill="#009246"/><rect x="10" width="10" height="20" fill="#fff"/><rect x="20" width="10" height="20" fill="#CE2B37"/></symbol>
+    <symbol id="f-fi" viewBox="0 0 30 20"><rect width="30" height="20" fill="#fff"/><rect x="8.5" width="5" height="20" fill="#002F6C"/><rect y="7.5" width="30" height="5" fill="#002F6C"/></symbol>
+    <symbol id="f-nl" viewBox="0 0 30 20"><rect width="30" height="6.67" fill="#AE1C28"/><rect y="6.67" width="30" height="6.66" fill="#fff"/><rect y="13.33" width="30" height="6.67" fill="#21468B"/></symbol>
+    <symbol id="f-fr" viewBox="0 0 30 20"><rect width="10" height="20" fill="#0055A4"/><rect x="10" width="10" height="20" fill="#fff"/><rect x="20" width="10" height="20" fill="#EF4135"/></symbol>
+    <symbol id="f-se" viewBox="0 0 30 20"><rect width="30" height="20" fill="#006AA7"/><rect x="8.5" width="5" height="20" fill="#FECC02"/><rect y="7.5" width="30" height="5" fill="#FECC02"/></symbol>
+    <symbol id="f-pl" viewBox="0 0 30 20"><rect width="30" height="10" fill="#fff"/><rect y="10" width="30" height="10" fill="#DC143C"/></symbol>
+    <symbol id="f-at" viewBox="0 0 30 20"><rect width="30" height="6.67" fill="#ED2939"/><rect y="6.67" width="30" height="6.66" fill="#fff"/><rect y="13.33" width="30" height="6.67" fill="#ED2939"/></symbol>
+    <symbol id="f-es" viewBox="0 0 30 20"><rect width="30" height="5" fill="#AA151B"/><rect y="5" width="30" height="10" fill="#F1BF00"/><rect y="15" width="30" height="5" fill="#AA151B"/></symbol>
+    <symbol id="f-ie" viewBox="0 0 30 20"><rect width="10" height="20" fill="#169B62"/><rect x="10" width="10" height="20" fill="#fff"/><rect x="20" width="10" height="20" fill="#FF883E"/></symbol>
+  </defs>
+</svg>
+
+<div class="wrap">
+  <header class="page-head">
+    <div>
+      <div class="eyebrow">Brick VPN · Design concept · v2</div>
+      <h1>حالت انتظار Auto: پرچم‌های درست + رتبه‌بندی کشورها بر اساس عدد</h1>
+      <p class="lede">کاربر روی Auto و دکمه اتصال می‌زند. کارت «Route Radar» جای کارت Auto می‌نشیند: اول تست هم‌زمان مسیرها با پرچم‌های واضح، بعد فهرست رتبه‌بندی‌شده بر اساس تأخیر (۱ Germany، ۲ Italy، ۳ Finland…) و در آخر کارت سبز کشور برنده.</p>
+    </div>
+    <div class="controls">
+      <button id="replay" class="btn" type="button">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/></svg>
+        پخش دوباره
+      </button>
+      <label class="loop"><input id="loopToggle" type="checkbox" checked> تکرار</label>
+    </div>
+  </header>
+
+  <main class="layout">
+    <section class="notes">
+      <article class="note">
+        <h2><span class="num">۱</span> چه چیزی عوض شد؟</h2>
+        <p><b>پرچم‌ها:</b> قبلاً هر پرچم داخل دایره بریده می‌شد و شکل کشور به‌هم می‌ریخت. الان هر پرچم یک کاشی مستطیلی گوشه‌گرد با نسبت درست ۳:۲ است؛ بدون برش، با حاشیهٔ نازک و سایهٔ ملایم. پرچم ناموفق خاکستری می‌شود و یک نشان قرمز × می‌گیرد.</p>
+        <p><b>رتبه‌بندی:</b> بعد از پایان تست، همان کارت به فهرست رتبه‌دار تبدیل می‌شود: <span style="direction:ltr;display:inline-block">۱ Germany · 1.02s</span>، بعد <span style="direction:ltr;display:inline-block">۲ Italy · 1.04s</span> و همین‌طور تا آخر. ردیف اول نارنجی و پررنگ است.</p>
+      </article>
+
+      <article class="note">
+        <h2><span class="num">۲</span> چرا رتبه‌بندی با عدد؟ (نظر من)</h2>
+        <p>موافقم؛ رتبه‌بندی از فهرست خام بهتر است. کاربر در یک نگاه می‌فهمد چرا این کشور انتخاب شد: «چون اول شد». عدد تأخیر هم کنارش هست تا اگر دو کشور نزدیک بودند (۱٫۰۲ و ۱٫۰۴) خودش تفاوت را ببیند.</p>
+        <p>همه‌چیز داخل همان کارت درجا می‌ماند و هیچ شیتی از پایین باز نمی‌شود. فقط ۴ ردیف اول دیده می‌شود تا ارتفاع ۲۱۲ پیکسل عوض نشود و صفحه نپرد؛ بقیه با خط <span style="direction:ltr;display:inline-block">+6 more · 2 timeout</span> خلاصه می‌شوند.</p>
+        <small>رتبه فقط از تأخیر سرورهای پاسخ‌داده محاسبه می‌شود؛ تایم‌اوت‌ها ته فهرست و کم‌رنگ می‌آیند.</small>
+      </article>
+
+      <article class="note">
+        <h2><span class="num">۳</span> چهار مرحله</h2>
+        <div class="steps">
+          <div class="step"><b>۱. بررسی شبکه</b><span>وضعیت اتصال دستگاه خوانده می‌شود؛ کوتاه است.</span></div>
+          <div class="step"><b>۲. تست هم‌زمان</b><span>۱۰ کاشی پرچم؛ هر کدام که جواب داد تأخیرش سبز می‌شود، تایم‌اوت قرمز و ×.</span></div>
+          <div class="step"><b>۳. رتبه‌بندی</b><span>فهرست بر اساس عدد مرتب می‌شود؛ ردیف اول انتخاب برنده است.</span></div>
+          <div class="step"><b>۴. ساخت تونل</b><span>نوار پیشرفت و سپس کارت سبز کشور.</span></div>
+        </div>
+      </article>
+
+      <article class="note">
+        <h2><span class="num">۴</span> بعد از اتصال</h2>
+        <p>کارت سبز «Germany» با برچسب «Connected» و نوشتهٔ <span style="direction:ltr;display:inline-block">1st · Fastest · 1.02s</span> می‌ماند. پرچم این کارت هم کاشی گوشه‌گرد است، نه دایرهٔ بریده.</p>
+      </article>
+
+      <article class="note">
+        <h2><span class="num">۵</span> نمونهٔ واقعی تست</h2>
+        <p>روی همین گوشی و شبکهٔ فیلترشده: ۱۰ کاندید هم‌زمان تست شدند؛ ۸ سرور جواب دادند و ۲ سرور تایم‌اوت شدند. سریع‌ترین: آلمان با ۱٫۰۲ ثانیه. اتصال حدود ۴٫۱ ثانیه بعد از لمس برقرار شد.</p>
+        <div class="data-row">
+          <span class="chip"><i></i>۸ پاسخ از ۱۰</span>
+          <span class="chip warn"><i></i>۲ تایم‌اوت</span>
+          <span class="chip win"><i></i>رتبهٔ ۱: Germany · 1.02s</span>
+        </div>
+        <small>نام کشورها و عددها داخل ماکاپ نمایشی‌اند تا انیمیشن کامل دیده شود؛ در اپ از خروجی واقعی پر می‌شوند.</small>
+      </article>
+
+      <p class="foot">این فایل فقط ماکاپ طراحی است و هیچ کدی از اپ تغییر نکرده. مسیر فایل: <code>docs/design/auto-connect-mockup.html</code></p>
+    </section>
+
+    <section class="stage">
+      <div class="phone" id="phone">
+        <div class="screen" id="screen">
+          <div class="screen-backdrop"></div>
+
+          <div class="statusbar">
+            <span>11:26</span>
+            <span class="sb-right">
+              <svg viewBox="0 0 22 14" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><path d="M2 11l9-9 9 9"/><path d="M5 14l6-6 6 6" opacity=".55"/></svg>
+              <svg viewBox="0 0 18 14" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><path d="M1.5 5.5a11 11 0 0 1 15 0"/><path d="M4.5 8.5a6.6 6.6 0 0 1 9 0"/><circle cx="9" cy="11.6" r="1" fill="currentColor" stroke="none"/></svg>
+              <span class="battery">35% <i></i></span>
+            </span>
+          </div>
+
+          <div class="content">
+            <div class="heading">
+              <h1>Connect to<br>Network</h1>
+              <div class="loc-line">
+                <span class="loc auto" id="locAuto">Auto</span>
+                <span class="loc winner" id="locWinner">Germany</span>
+              </div>
+            </div>
+
+            <div class="dial-wrap">
+              <div class="dial">
+                <span class="ring r1"></span>
+                <span class="ring r2"></span>
+                <span class="ring r3"></span>
+                <span class="dial-halo"></span>
+                <span class="spin">
+                  <svg viewBox="0 0 104 104" fill="none">
+                    <circle cx="52" cy="52" r="49" stroke="rgba(245,158,11,.85)" stroke-width="2.4" stroke-linecap="round" stroke-dasharray="72 236" transform="rotate(-90 52 52)"/>
+                  </svg>
+                </span>
+                <span class="orb" aria-hidden="true">
+                  <svg class="icon-power" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"><path d="M12 3.5v8"/><path d="M6.4 6.8a8 8 0 1 0 11.2 0"/></svg>
+                  <svg class="icon-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.8l7 2.8v5.6c0 4.4-2.9 7.7-7 9.2-4.1-1.5-7-4.8-7-9.2V5.6l7-2.8z"/><path d="M9 11.7l2.2 2.2 4-4.2"/></svg>
+                </span>
+              </div>
+            </div>
+
+            <div class="status-row">
+              <div class="status-left">
+                <div class="status-line"><span class="dot"></span><span id="statusText">Checking your network</span></div>
+                <div class="time-word">Time</div>
+              </div>
+              <div class="timer" id="timer">00:00:00</div>
+            </div>
+
+            <div class="slot" id="slot">
+              <div class="scan-layer" id="scanLayer">
+                <div class="route-head">
+                  <span class="mono-cap">AUTO ROUTE</span>
+                  <span class="scan-pill" id="scanPill"><i></i><span id="scanCount">0/10</span></span>
+                </div>
+                <div class="nodes" id="nodes"></div>
+                <div class="ranked" id="ranked"></div>
+                <div class="more-line" id="moreLine"></div>
+                <div class="route-foot">
+                  <span class="phase"><span class="phase-spark"></span><span id="phaseText">Reading network conditions…</span></span>
+                  <span class="bar" id="bar"><i id="barFill"></i></span>
+                </div>
+              </div>
+
+              <div class="carousel-layer">
+                <div class="done-card">
+                  <div class="done-top">
+                    <span class="done-flag"><svg><use href="#f-de"/></svg></span>
+                    <span class="badge"><i></i>Connected</span>
+                  </div>
+                  <div class="done-bottom">
+                    <small>Location</small>
+                    <b>Germany</b>
+                    <div class="done-meta">1st · Fastest · 1.02s</div>
+                  </div>
+                </div>
+                <div class="peek-card">
+                  <span class="flag"><svg><use href="#f-it"/></svg></span>
+                  <div><small>Location</small><b>Italy</b></div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="dock">
+            <div class="dock-item active">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10.5L12 4l8 6.5V20h-5v-5.5h-6V20H4z"/></svg>
+              Home
+            </div>
+            <div class="dock-item">Servers</div>
+            <div class="dock-item icon-only">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v2.4M12 18.8v2.4M21.2 12h-2.4M5.2 12H2.8M18.5 5.5l-1.7 1.7M7.2 16.8l-1.7 1.7M18.5 18.5l-1.7-1.7M7.2 7.2L5.5 5.5" stroke-linecap="round"/></svg>
+            </div>
+          </div>
+          <div class="homebar"><span></span><span class="circle"></span><span class="chev"></span></div>
+        </div>
+      </div>
+      <p class="stage-cap"><b>ماکاپ تعاملی:</b> با «پخش دوباره» از نو ببینید؛ همه‌چیز در همان کارت درجا می‌ماند.</p>
+    </section>
+  </main>
+</div>
+
+<script>
+(function(){
+  const phone = document.getElementById('phone');
+  const screen = document.getElementById('screen');
+  const nodesEl = document.getElementById('nodes');
+  const rankedEl = document.getElementById('ranked');
+  const moreLine = document.getElementById('moreLine');
+  const statusText = document.getElementById('statusText');
+  const phaseText = document.getElementById('phaseText');
+  const scanCount = document.getElementById('scanCount');
+  const scanPill = document.getElementById('scanPill');
+  const bar = document.getElementById('bar');
+  const barFill = document.getElementById('barFill');
+  const timerEl = document.getElementById('timer');
+  const loopToggle = document.getElementById('loopToggle');
+  const replayBtn = document.getElementById('replay');
+  const scanLayer = document.getElementById('scanLayer');
+
+  // Illustrative candidates whose shape mirrors the real test:
+  // 8 reachable + 2 timeouts; the last fast result arrives late so the
+  // live ranking visibly reorders. Numbers are illustrative, not real.
+  const CANDIDATES = [
+    { flag:'de', name:'Germany',     lat:'1.02s', at: 900,  ok:true },
+    { flag:'it', name:'Italy',       lat:'1.04s', at: 1250, ok:true },
+    { flag:'fi', name:'Finland',     lat:'1.04s', at: 1400, ok:true },
+    { flag:'nl', name:'Netherlands', lat:'1.44s', at: 1600, ok:true },
+    { flag:'se', name:'Sweden',      lat:'1.45s', at: 1750, ok:true },
+    { flag:'at', name:'Austria',     lat:'1.46s', at: 1950, ok:true },
+    { flag:'pl', name:'Poland',      lat:'1.46s', at: 2100, ok:true },
+    { flag:'fr', name:'France',      lat:'1.10s', at: 2350, ok:true },
+    { flag:'es', name:'Spain',       lat:'timeout', at: 3000, ok:false },
+    { flag:'ie', name:'Ireland',     lat:'timeout', at: 3200, ok:false }
+  ];
+
+  const nodeRefs = [];
+  CANDIDATES.forEach((c, i) => {
+    const n = document.createElement('div');
+    n.className = 'node';
+    n.innerHTML =
+      '<span class="flag-wrap">' +
+        '<span class="flag"><svg><use href="#f-' + c.flag + '"/></svg></span>' +
+        '<span class="xmark">×</span>' +
+      '</span>' +
+      '<span class="lat">—</span>';
+    nodesEl.appendChild(n);
+    nodeRefs.push({ root:n, lat:n.querySelector('.lat') });
+  });
+
+  let generation = 0;
+  let timers = [];
+  let tick = null;
+  let connectedAt = 0;
+  let tested = 0;
+
+  function clearAll(){
+    generation++;
+    timers.forEach(clearTimeout);
+    timers = [];
+    if (tick) { clearInterval(tick); tick = null; }
+  }
+  function after(ms, fn){
+    const g = generation;
+    timers.push(setTimeout(() => { if (g === generation) fn(); }, ms));
+  }
+  function setTimer(sec){
+    const h = String(Math.floor(sec / 3600)).padStart(2,'0');
+    const m = String(Math.floor((sec % 3600) / 60)).padStart(2,'0');
+    const s = String(sec % 60).padStart(2,'0');
+    timerEl.textContent = h + ':' + m + ':' + s;
+  }
+
+  function reset(){
+    clearAll();
+    screen.classList.remove('is-connected','is-scanning');
+    scanLayer.classList.remove('show-ranked');
+    statusText.textContent = 'Checking your network';
+    phaseText.textContent = 'Reading network conditions…';
+    tested = 0;
+    scanCount.textContent = '0/10';
+    scanPill.classList.remove('done');
+    scanPill.lastElementChild.textContent = '0/10';
+    bar.classList.add('indeterminate');
+    barFill.style.width = '0%';
+    rankedEl.innerHTML = '';
+    moreLine.textContent = '';
+    setTimer(0);
+    nodeRefs.forEach(n => {
+      n.root.className = 'node';
+      n.lat.textContent = '—';
+    });
+  }
+
+  function markResult(c, idx){
+    const n = nodeRefs[idx];
+    n.root.classList.remove('testing');
+    n.root.classList.add(c.ok ? 'ok' : 'fail');
+    n.lat.textContent = c.ok ? c.lat : 'timeout';
+    tested++;
+    scanCount.textContent = tested + '/10';
+    barFill.style.width = Math.round((tested / CANDIDATES.length) * 100) + '%';
+  }
+
+  function showRanked(){
+    const ordered = CANDIDATES.map((c, i) => ({ ...c, i })).sort((a, b) => {
+      if (a.ok !== b.ok) return a.ok ? -1 : 1;
+      return parseFloat(a.lat) - parseFloat(b.lat);
+    });
+    rankedEl.innerHTML = '';
+    ordered.forEach((c, rank) => {
+      const row = document.createElement('div');
+      row.className = 'rank-row' + (rank === 0 ? ' first' : '') + (c.ok ? '' : ' fail');
+      row.style.animationDelay = (rank * 55) + 'ms';
+      row.innerHTML =
+        '<span class="rk">' + (rank + 1) + '</span>' +
+        '<span class="flag"><svg><use href="#f-' + c.flag + '"/></svg></span>' +
+        '<span class="name">' + c.name + '</span>' +
+        '<span class="lat">' + (c.ok ? c.lat : 'timeout') + '</span>';
+      rankedEl.appendChild(row);
+    });
+    const okCount = ordered.filter(c => c.ok).length;
+    moreLine.textContent = '+' + (ordered.length - 4) + ' more · ' +
+      (ordered.length - okCount) + ' timeout';
+    scanLayer.classList.add('show-ranked');
+  }
+
+  function run(){
+    reset();
+    const g = generation;
+
+    requestAnimationFrame(() => {
+      if (g === generation) screen.classList.add('is-scanning');
+    });
+
+    after(1100, () => {
+      statusText.textContent = 'Testing all routes';
+      phaseText.textContent = 'Testing ' + CANDIDATES.length + ' routes in parallel…';
+      bar.classList.remove('indeterminate');
+      nodeRefs.forEach(n => {
+        n.root.classList.add('testing');
+        n.lat.textContent = '···';
+      });
+    });
+
+    const scanStart = 1100;
+    CANDIDATES.forEach((c, i) => {
+      after(scanStart + c.at, () => markResult(c, i));
+    });
+
+    const lastResult = scanStart + Math.max.apply(null, CANDIDATES.map(c => c.at));
+
+    after(lastResult + 380, () => {
+      showRanked();
+      statusText.textContent = 'Fastest route found';
+      phaseText.textContent = 'Germany is ranked 1st · 1.02s';
+      scanPill.classList.add('done');
+      scanPill.lastElementChild.textContent = '8 of 10';
+      barFill.style.width = '100%';
+    });
+
+    after(lastResult + 1650, () => {
+      statusText.textContent = 'Securing tunnel';
+      phaseText.textContent = 'Building encrypted tunnel…';
+      bar.classList.add('indeterminate');
+    });
+
+    after(lastResult + 2700, () => {
+      screen.classList.remove('is-scanning');
+      screen.classList.add('is-connected');
+      statusText.textContent = 'Connected';
+      connectedAt = Date.now();
+      setTimer(0);
+      tick = setInterval(() => {
+        setTimer(Math.floor((Date.now() - connectedAt) / 1000));
+      }, 500);
+    });
+
+    after(lastResult + 2700 + 5200, () => {
+      if (loopToggle.checked) run();
+    });
+  }
+
+  replayBtn.addEventListener('click', run);
+  loopToggle.addEventListener('change', () => {
+    if (loopToggle.checked) run();
+  });
+
+  const params = new URLSearchParams(location.search);
+
+  // Static deep links for screenshots/docs: freeze one state with no motion.
+  const staticState = params.get('state');
+  if (staticState) {
+    screen.classList.add('no-anim');
+    reset();
+    clearAll();
+    if (staticState === 'scan') {
+      screen.classList.add('is-scanning');
+      statusText.textContent = 'Testing all routes';
+      phaseText.textContent = 'Testing ' + CANDIDATES.length + ' routes in parallel…';
+      bar.classList.remove('indeterminate');
+      nodeRefs.forEach(n => { n.root.classList.add('testing'); n.lat.textContent = '···'; });
+      CANDIDATES.slice(0, 5).forEach((c, i) => markResult(c, i));
+      barFill.style.width = '50%';
+    } else if (staticState === 'ranked' || staticState === 'connected') {
+      screen.classList.add('is-scanning');
+      bar.classList.remove('indeterminate');
+      nodeRefs.forEach(n => { n.root.classList.add('testing'); n.lat.textContent = '···'; });
+      CANDIDATES.forEach((c, i) => markResult(c, i));
+      showRanked();
+      scanPill.classList.add('done');
+      scanPill.lastElementChild.textContent = '8 of 10';
+      barFill.style.width = '100%';
+      if (staticState === 'ranked') {
+        statusText.textContent = 'Fastest route found';
+        phaseText.textContent = 'Germany is ranked 1st · 1.02s';
+      } else {
+        screen.classList.remove('is-scanning');
+        screen.classList.add('is-connected');
+        statusText.textContent = 'Connected';
+        setTimer(12);
+      }
+    }
+  } else {
+    run();
+  }
+})();
+</script>
+</body>
+</html>

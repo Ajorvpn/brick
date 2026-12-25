@@ -1,0 +1,500 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Brick VPN — طرح بخش ترافیک داده در صفحهٔ اصلی</title>
+<style>
+  :root{
+    --bg:#0e0e12; --panel:#17171d; --line:rgba(255,255,255,.08);
+    --text:#f5f5f7; --muted:#9a9aa6; --soft:#c4c4cc;
+    --orange:#f97316; --amber:#f59e0b; --green:#10b981; --red:#ef4444;
+    --mono:"JetBrains Mono","Roboto Mono",ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+    --ui:"Vazirmatn","Inter","Segoe UI",Tahoma,sans-serif;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{
+    background:
+      radial-gradient(1100px 600px at 80% -10%, rgba(249,115,22,.10), transparent 60%),
+      radial-gradient(900px 600px at 0% 110%, rgba(16,185,129,.06), transparent 55%),
+      var(--bg);
+    color:var(--text);font-family:var(--ui);min-height:100vh;-webkit-font-smoothing:antialiased;
+  }
+  .wrap{max-width:1220px;margin:0 auto;padding:34px 28px 48px}
+  .page-head{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:18px;margin-bottom:28px}
+  .eyebrow{font-family:var(--mono);font-size:11px;letter-spacing:.18em;color:var(--orange);text-transform:uppercase;margin-bottom:10px}
+  h1{font-size:27px;line-height:1.4;margin:0 0 8px;font-weight:800;letter-spacing:-.3px}
+  .lede{color:var(--muted);font-size:14px;line-height:1.9;max-width:700px;margin:0}
+  .controls{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+  .seg{display:inline-flex;background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:4px;gap:2px}
+  .seg button{
+    appearance:none;border:0;background:transparent;color:var(--muted);
+    font-family:var(--ui);font-size:12.5px;font-weight:600;padding:8px 14px;border-radius:999px;cursor:pointer;transition:all .2s;
+  }
+  .seg button.on{background:var(--text);color:#101014}
+  .btn{
+    appearance:none;border:1px solid var(--line);background:var(--panel);color:var(--text);
+    font-family:var(--ui);font-size:12.5px;font-weight:600;padding:10px 16px;border-radius:999px;cursor:pointer;
+    display:inline-flex;align-items:center;gap:8px;transition:all .2s;
+  }
+  .btn:hover{border-color:rgba(255,255,255,.22)}
+
+  .layout{display:grid;grid-template-columns:minmax(0,1fr) 430px;gap:44px;align-items:start}
+  .notes{display:flex;flex-direction:column;gap:14px}
+  .note{background:linear-gradient(180deg,rgba(255,255,255,.035),rgba(255,255,255,.015));border:1px solid var(--line);border-radius:20px;padding:18px 20px}
+  .note h2{font-size:14.5px;margin:0 0 8px;font-weight:700;display:flex;align-items:center;gap:9px}
+  .note p{font-size:13px;line-height:1.95;color:var(--soft);margin:0}
+  .note p + p{margin-top:6px}
+  .note small{font-size:12px;color:var(--muted);line-height:1.8;display:block;margin-top:8px}
+  .num{width:22px;height:22px;border-radius:8px;display:inline-grid;place-items:center;flex:0 0 auto;background:rgba(249,115,22,.14);color:#ffb07a;font-family:var(--mono);font-size:11px;font-weight:700}
+  .anatomy{display:grid;grid-template-columns:1fr;gap:8px;margin-top:12px}
+  .a-row{display:flex;gap:10px;align-items:flex-start;border:1px solid var(--line);border-radius:13px;padding:10px 12px;background:rgba(0,0,0,.16)}
+  .a-dot{width:9px;height:9px;border-radius:50%;margin-top:5px;flex:0 0 auto}
+  .a-row b{display:block;font-size:12.5px;margin-bottom:2px;font-weight:700}
+  .a-row span{display:block;font-size:11.5px;line-height:1.7;color:var(--muted)}
+  .compare{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}
+  .opt{border:1px solid var(--line);border-radius:13px;padding:10px 12px;background:rgba(0,0,0,.16)}
+  .opt.recommended{border-color:rgba(249,115,22,.34);background:rgba(249,115,22,.07)}
+  .opt .tag{font-family:var(--mono);font-size:9px;letter-spacing:.8px;text-transform:uppercase;font-weight:600;color:#ffb07a;margin-bottom:5px}
+  .opt b{display:block;font-size:12px;margin-bottom:4px;font-weight:700}
+  .opt span{display:block;font-size:11px;line-height:1.65;color:var(--muted)}
+  .foot{margin-top:18px;color:#7c7c88;font-size:11.5px;line-height:1.9}
+  .foot code{font-family:var(--mono);direction:ltr;display:inline-block;color:#b9b9c5;background:rgba(255,255,255,.05);padding:1px 6px;border-radius:6px}
+
+  /* phone */
+  .stage{display:flex;flex-direction:column;align-items:center;gap:16px;position:sticky;top:22px}
+  .phone{
+    width:390px;height:844px;border-radius:46px;padding:9px;
+    background:linear-gradient(160deg,#34343d,#17171c 40%,#23232a);
+    box-shadow:0 40px 90px rgba(0,0,0,.65),0 0 0 1px rgba(255,255,255,.08),inset 0 0 0 1px rgba(255,255,255,.04);
+    flex:0 0 auto;
+  }
+  .screen{
+    --accent:245,158,11; --glow:.30;
+    position:relative;width:100%;height:100%;border-radius:38px;overflow:hidden;
+    background:#16161a;direction:ltr;color:#f5f5f7;
+    font-family:"Inter","Vazirmatn","Segoe UI",Roboto,sans-serif;
+  }
+  .screen::before{
+    content:"";position:absolute;inset:0;pointer-events:none;transition:background .5s ease;
+    background:
+      radial-gradient(62% 40% at 50% 31%, rgba(var(--accent),calc(var(--glow) * .55)), transparent 72%),
+      linear-gradient(180deg,#212128 0%,#1b1b21 46%,#18181d 100%);
+  }
+  .screen.is-connected{--accent:16,185,129;--glow:.42}
+  .screen.no-anim *{transition:none!important;animation:none!important}
+  .screen-backdrop{position:absolute;inset:0;pointer-events:none;opacity:0;background:linear-gradient(180deg,#101d19 0%,#131a19 45%,#16181b 100%);transition:opacity .6s ease}
+  .screen.is-connected .screen-backdrop{opacity:1}
+
+  .statusbar{position:relative;z-index:3;height:34px;padding:11px 24px 0;display:flex;align-items:center;justify-content:space-between;font-size:11.5px;font-weight:600;letter-spacing:.2px;color:#f5f5f7}
+  .sb-right{display:flex;align-items:center;gap:6px}
+  .sb-right svg{height:12px;width:auto;opacity:.9}
+  .battery{display:inline-flex;align-items:center;gap:4px;font-family:var(--mono);font-size:10.5px;font-weight:600}
+  .battery i{width:19px;height:10px;border:1.2px solid rgba(255,255,255,.75);border-radius:2.5px;position:relative;display:inline-block}
+  .battery i::before{content:"";position:absolute;inset:1.5px;right:45%;background:#f5f5f7;border-radius:1px}
+  .battery i::after{content:"";position:absolute;right:-3.5px;top:2.5px;width:2px;height:4px;background:rgba(255,255,255,.75);border-radius:0 1px 1px 0}
+
+  .content{position:relative;z-index:3;padding-top:2px}
+  .heading{padding:0 20px}
+  .heading h1{font-size:39px;line-height:1.02;letter-spacing:-1px;font-weight:700;margin:0;color:#f5f5f7}
+  .loc{margin-top:2px;font-size:33px;line-height:37px;letter-spacing:-.5px;font-weight:500;color:#b4b4be;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .screen.is-connected .loc{color:#f5f5f7}
+
+  .dial-wrap{position:relative;height:236px;display:flex;justify-content:center;align-items:center}
+  .dial{position:relative;width:236px;height:236px;display:grid;place-items:center}
+  .ring{position:absolute;border-radius:50%;border:1px solid rgba(255,255,255,.08)}
+  .ring.r1{width:228px;height:228px}
+  .ring.r2{width:188px;height:188px}
+  .ring.r3{width:146px;height:146px}
+  .dial-halo{position:absolute;width:174px;height:174px;border-radius:50%;background:radial-gradient(circle,rgba(var(--accent),.22),transparent 68%);filter:blur(10px);transition:background .5s}
+  .orb{
+    position:relative;width:84px;height:84px;border-radius:50%;display:grid;place-items:center;
+    background:radial-gradient(120% 90% at 50% 0%,rgba(255,255,255,.10),transparent 55%),linear-gradient(180deg,rgba(var(--accent),.26),rgba(var(--accent),.14)),#282830;
+    border:1.5px solid rgba(var(--accent),.42);
+    box-shadow:0 0 34px rgba(var(--accent),.32),0 8px 18px rgba(0,0,0,.35);
+    transition:background .45s,border-color .45s,box-shadow .45s;
+  }
+  .orb svg{width:38px;height:38px;color:#f5f5f7}
+  .orb .icon-check{display:none}
+  .screen.is-connected .orb{background:radial-gradient(120% 90% at 50% 0%,rgba(255,255,255,.22),transparent 55%),linear-gradient(180deg,#2fd39c,#0ea371);border-color:rgba(255,255,255,.28);box-shadow:0 0 56px rgba(16,185,129,.42),0 10px 24px rgba(0,0,0,.35)}
+  .screen.is-connected .orb .icon-power{display:none}
+  .screen.is-connected .orb .icon-check{display:block;color:#072016}
+
+  .status-row{padding:0 24px;display:flex;align-items:flex-end;justify-content:space-between}
+  .status-line{display:flex;align-items:center;gap:8px;font-size:14px;font-weight:500;color:#c4c4cc;height:19px;white-space:nowrap}
+  .dot{width:8px;height:8px;border-radius:50%;background:rgb(var(--accent));flex:0 0 auto;transition:background .4s}
+  .time-word{font-size:20px;font-weight:500;line-height:1.15;margin-top:1px}
+  .timer{font-family:var(--mono);font-weight:700;font-size:37px;letter-spacing:-1px;line-height:1.02;font-variant-numeric:tabular-nums}
+
+  /* ---------- new: compact glass traffic strip ---------- */
+  .traffic{
+    position:relative;margin:10px 20px 0;height:50px;border-radius:18px;
+    padding:8px 11px 8px 10px;display:flex;align-items:center;gap:10px;
+    background:
+      linear-gradient(180deg, rgba(255,255,255,.055), rgba(255,255,255,.015)),
+      linear-gradient(180deg, #2d2d36 0%, #24242c 100%);
+    border:1px solid rgba(255,255,255,.085);
+    box-shadow:0 10px 24px rgba(0,0,0,.30), inset 0 1px 0 rgba(255,255,255,.07);
+    overflow:hidden;
+  }
+  .traffic::before{
+    content:"";position:absolute;inset:0;pointer-events:none;
+    background:radial-gradient(120% 150% at 0% 0%, rgba(249,115,22,.12), transparent 55%);
+  }
+  .traffic-ic{
+    position:relative;flex:0 0 auto;width:32px;height:32px;border-radius:10px;
+    display:grid;place-items:center;
+    background:rgba(249,115,22,.13);border:1px solid rgba(253,151,80,.22);
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.08);
+  }
+  .traffic-ic svg{width:17px;height:17px;color:#fb923c}
+  .traffic-body{position:relative;flex:1 1 auto;min-width:0;display:flex;flex-direction:column;justify-content:center;gap:3px}
+  .traffic-top{display:flex;align-items:center;justify-content:space-between;gap:8px;height:11px}
+  .traffic-cap{display:inline-flex;align-items:center;gap:5px;font-family:var(--mono);font-size:9px;font-weight:600;letter-spacing:.9px;color:#9a9aa6;text-transform:uppercase;white-space:nowrap}
+  .live-dot{width:5px;height:5px;border-radius:50%;background:#34d399;box-shadow:0 0 8px rgba(52,211,153,.65)}
+  .screen:not(.is-connected) .live-dot{background:#777783;box-shadow:none}
+  .screen:not(.is-connected) .traffic-cap{color:#84848f}
+  .traffic-totals{font-family:var(--mono);font-size:9px;font-weight:500;letter-spacing:.05px;color:#9a9aa6;white-space:nowrap;direction:ltr;display:inline-flex;align-items:center;gap:4px}
+  .traffic-totals b{font-weight:600;color:#c7c7d0}
+  .traffic-totals .t-up{color:#fb923c;font-weight:700}
+  .traffic-totals .t-dn{color:#34d399;font-weight:700}
+  .traffic-speeds{display:flex;align-items:center;gap:0;height:16px;font-family:var(--mono);font-size:12.5px;font-weight:600;letter-spacing:-.1px;font-variant-numeric:tabular-nums;white-space:nowrap}
+  .speed{display:inline-flex;align-items:center;gap:4px;color:#f5f5f7}
+  .speed .arr{font-weight:800;font-size:11px;line-height:1}
+  .speed.up .arr{color:#fb923c}
+  .speed.dn .arr{color:#34d399}
+  .speed-sep{width:1px;height:11px;background:rgba(255,255,255,.11);margin:0 10px;flex:0 0 auto}
+  .traffic.idle{opacity:.72}
+  .traffic.idle .speed{color:#a9a9b4}
+  .traffic.idle .traffic-ic{background:rgba(255,255,255,.055);border-color:rgba(255,255,255,.08)}
+  .traffic.idle .traffic-ic svg{color:#8a8a96}
+
+  /* slot + location cards */
+  .slot{position:relative;height:212px;margin-top:8px;overflow:hidden}
+  .loc-card{
+    position:absolute;top:0;width:212px;height:212px;border-radius:28px;padding:16px 15px 15px;
+    display:flex;flex-direction:column;justify-content:space-between;
+    background:linear-gradient(180deg,#2f2f38,#26262e);border:1px solid rgba(255,255,255,.06);
+    box-shadow:0 14px 28px rgba(0,0,0,.30);
+  }
+  .loc-card.active{
+    left:50%;transform:translateX(-50%);z-index:2;
+    background:linear-gradient(135deg,#ffb07a 0%,#ff8f56 48%,#f0763d 100%);color:#1a0e06;
+    border-color:rgba(255,255,255,.14);box-shadow:0 18px 36px rgba(249,115,22,.18),0 0 34px rgba(249,115,22,.16);
+  }
+  .screen.is-connected .loc-card.active{
+    background:linear-gradient(135deg,#6ee7b7 0%,#34d399 48%,#10b981 100%);color:#04150d;
+    box-shadow:0 18px 36px rgba(16,185,129,.18),0 0 34px rgba(16,185,129,.16);
+  }
+  .loc-top{display:flex;align-items:flex-start;justify-content:space-between}
+  .flag{width:48px;height:32px;border-radius:10px;overflow:hidden;border:1px solid rgba(255,255,255,.16);box-shadow:0 4px 10px rgba(0,0,0,.30);flex:0 0 auto;background:#222}
+  .loc-card.active .flag{border-color:rgba(26,14,6,.18);box-shadow:0 4px 10px rgba(26,14,6,.16);background:rgba(255,255,255,.22)}
+  .flag svg{width:100%;height:100%;display:block}
+  .flag.globe{display:grid;place-items:center;background:rgba(18,18,22,.55);border-color:rgba(255,255,255,.10);color:#f5f5f7}
+  .flag.globe svg{width:20px;height:20px}
+  .chip{display:inline-flex;align-items:center;gap:6px;background:rgba(255,255,255,.10);color:#e6e6ee;border-radius:99px;padding:6px 10px;font-size:10.5px;font-weight:600;white-space:nowrap}
+  .loc-card.active .chip{background:rgba(26,14,6,.15);color:#1a0e06}
+  .screen.is-connected .loc-card.active .chip{background:rgba(4,21,13,.15);color:#04150d}
+  .chip i{width:6px;height:6px;background:currentColor;border-radius:50%;display:inline-block}
+  .power-badge{width:40px;height:40px;border-radius:50%;background:rgba(255,255,255,.09);display:grid;place-items:center;color:#fb923c}
+  .power-badge svg{width:18px;height:18px}
+  .loc-bottom small{display:block;font-size:11px;font-weight:500;color:#9a9aa3;margin-bottom:2px}
+  .loc-card.active .loc-bottom small{color:rgba(26,14,6,.62)}
+  .screen.is-connected .loc-card.active .loc-bottom small{color:rgba(4,21,13,.62)}
+  .loc-bottom b{display:block;font-size:27px;line-height:1.08;font-weight:700;letter-spacing:-.5px;color:#f5f5f7;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .loc-card.active .loc-bottom b{color:#1a0e06}
+  .screen.is-connected .loc-card.active .loc-bottom b{color:#04150d}
+  .loc-card.peek{opacity:.94;width:204px;height:212px}
+  .loc-card.peek.left{left:-154px}
+  .loc-card.peek.right{right:-150px}
+  .loc-card.peek .loc-bottom b{font-size:23px;color:#f5f5f7}
+  .loc-card.peek .flag{width:44px;height:29px}
+
+  .dock{
+    position:absolute;left:20px;right:20px;bottom:42px;height:62px;z-index:6;
+    border-radius:25px;background:#27272f;border:1px solid rgba(255,255,255,.06);
+    box-shadow:0 16px 30px rgba(0,0,0,.35);display:flex;align-items:center;gap:8px;padding:7px;
+  }
+  .dock-item{height:48px;border-radius:20px;display:flex;align-items:center;justify-content:center;gap:8px;color:#9a9aa3;font-size:12.5px;font-weight:600;flex:1}
+  .dock-item svg{width:18px;height:18px}
+  .dock-item.active{background:#f4f4f4;color:#101014;flex:1.25}
+  .dock-item.icon-only{flex:0 0 48px;background:#32323c;border-radius:24px}
+  .homebar{position:absolute;left:0;right:0;bottom:12px;display:flex;justify-content:center;gap:44px;z-index:7;opacity:.8}
+  .homebar span{width:14px;height:14px;border:1.6px solid #c9c9d2;border-radius:3px}
+  .homebar span.circle{border-radius:50%}
+  .homebar span.chev{width:9px;height:9px;border:0;border-left:1.6px solid #c9c9d2;border-bottom:1.6px solid #c9c9d2;transform:rotate(45deg);margin-top:3px}
+
+  .stage-cap{max-width:390px;text-align:center;font-size:11.5px;line-height:1.85;color:#83838f}
+  .stage-cap b{color:#b9b9c5;font-weight:600}
+  @media (max-width:1000px){
+    .layout{grid-template-columns:1fr;gap:28px}
+    .stage{position:static;order:-1}
+    .stage-cap{display:none}
+  }
+  @media (max-width:460px){
+    .wrap{padding:20px 14px 32px}
+    .phone{transform:scale(.86);transform-origin:top center;margin-bottom:-110px}
+  }
+  @media (prefers-reduced-motion:reduce){
+    .screen *{transition:none!important;animation:none!important}
+  }
+</style>
+</head>
+<body>
+
+<!-- flags used in the carousel -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="f-de" viewBox="0 0 30 20"><rect width="30" height="6.67" fill="#111"/><rect y="6.67" width="30" height="6.66" fill="#DD0000"/><rect y="13.33" width="30" height="6.67" fill="#FFCE00"/></symbol>
+    <symbol id="f-fi" viewBox="0 0 30 20"><rect width="30" height="20" fill="#fff"/><rect x="8.5" width="5" height="20" fill="#002F6C"/><rect y="7.5" width="30" height="5" fill="#002F6C"/></symbol>
+    <symbol id="f-nl" viewBox="0 0 30 20"><rect width="30" height="6.67" fill="#AE1C28"/><rect y="6.67" width="30" height="6.66" fill="#fff"/><rect y="13.33" width="30" height="6.67" fill="#21468B"/></symbol>
+  </defs>
+</svg>
+
+<div class="wrap">
+  <header class="page-head">
+    <div>
+      <div class="eyebrow">Brick VPN · Design concept · Home Traffic</div>
+      <h1>بخش ترافیک داده در صفحهٔ اصلی: یک نوار شیشه‌ای جمع‌وجمع بالای کارت‌ها</h1>
+      <p class="lede">رصد ترافیک برگشت، ولی به‌جای یک کارت بزرگ یا عددهای شلوغ، یک نوار باریک شیشه‌ای دقیقاً بین ردیف تایمر و کارت‌های لوکیشن نشسته: سرعت لحظه‌ای آپلود/دانلود و مجموع مصرف، در یک نگاه و بدون اسکرول.</p>
+    </div>
+    <div class="controls">
+      <div class="seg" role="group" aria-label="Connection state">
+        <button type="button" data-state="connected" class="on">وصل</button>
+        <button type="button" data-state="disconnected">قطع</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="layout">
+    <section class="notes">
+      <article class="note">
+        <h2><span class="num">۱</span> بررسی جای در صفحه</h2>
+        <div class="compare">
+          <div class="opt recommended">
+            <div class="tag">پیشنهاد من</div>
+            <b>بین تایمر و کارت‌های لوکیشن</b>
+            <span>در دید اول است، به کارت‌ها و دیال دست نمی‌زند و با کمی جمع‌کردن فاصله‌ها، کارت‌ها هنوز بالای داک می‌مانند.</span>
+          </div>
+          <div class="opt">
+            <div class="tag">بررسی‌شده</div>
+            <b>بغل کارت‌های پایین</b>
+            <span>دو طرف کارت فعال با پیش‌نمایش کشورهای بعدی پر است؛ کارت‌های پایین (نشست و ترافیک) هم زیر داک پنهان‌اند و بدون اسکرول دیده نمی‌شوند.</span>
+          </div>
+        </div>
+        <p style="margin-top:10px">روی صفحهٔ ۳۶۰×۸۰۰ فضای خالی بین ردیف تایمر و کارت‌های لوکیشن حدود ۳۵ پیکسل است. با ارتفاع ۵۰ پیکسلی این نوار و ۸ پیکسل جمع‌کردن فاصله‌ها، همه‌چیز بدون برخورد با داک جا می‌شود؛ در پیاده‌سازی دقیق همان‌جا تنظیم می‌شود.</p>
+      </article>
+
+      <article class="note">
+        <h2><span class="num">۲</span> آناتومی نوار</h2>
+        <div class="anatomy">
+          <div class="a-row"><span class="a-dot" style="background:#fb923c"></span><div><b>آیکون شیشه‌ای نارنجی</b><span>همان زبان آیکون‌های تنظیمات: مربع گوشه‌گرد با پس‌زمینهٔ نارنجی کم‌رنگ و نماد فلش بالا/پایین.</span></div></div>
+          <div class="a-row"><span class="a-dot" style="background:#34d399"></span><div><b>خط بالا: عنوان و مجموع نشست</b><span>«DATA TRAFFIC» با نقطهٔ LIVE سبز، و سمت راست مجموع ارسال/دریافت همین نشست با فلش‌های نارنجی و سبز.</span></div></div>
+          <div class="a-row"><span class="a-dot" style="background:#f5f5f7"></span><div><b>خط پایین: سرعت لحظه‌ای</b><span>↑ مقدار آپلود و ↓ مقدار دانلود با فونت مونو و اعداد جدول‌بندی‌شده. ارقام با <span style="direction:ltr;display:inline-block">TrafficFormatter</span> همان فرمت قبلی اپ ساخته می‌شوند.</span></div></div>
+          <div class="a-row"><span class="a-dot" style="background:#9a9aa6"></span><div><b>حالت قطع</b><span>همان نوار با اعداد صفر و نقطهٔ خاکستری می‌ماند؛ شکل نوار عوض نمی‌شود تا صفحه نپرد. خطای آمار هم فقط متن کوتاه «Traffic unavailable» را در همین خط نشان می‌دهد.</span></div></div>
+        </div>
+      </article>
+
+      <article class="note">
+        <h2><span class="num">۳</span> پرفورمنس و امنیت</h2>
+        <p>داده‌ها دقیقاً از <span style="direction:ltr;display:inline-block">sessionTrafficMetricsProvider</span> موجود می‌آیند: سرعت‌های tx/rx و مجموع بایت‌های نشست. این نوار فقط یک ConsumerWidget سبک است که با <span style="direction:ltr;display:inline-block">select(...)</span> روی همان مقادیر فرمت‌شده گوش می‌دهد؛ بقیهٔ صفحه با هر تیک ترافیک بازسازی نمی‌شود. هیچ dependency، permission، درخواست شبکه یا دادهٔ حساس جدیدی لازم نیست.</p>
+        <p>در حالت «کاهش انیمیشن» حرکت یا نبضی وجود ندارد؛ این طرح از پایه بدون انیمیشن بی‌پایان است.</p>
+      </article>
+
+      <article class="note">
+        <h2><span class="num">۴</span> برای پیاده‌سازی (بعد از تأیید)</h2>
+        <p><b>۱:</b> جایگزینی نوار فعلی <span style="direction:ltr;display:inline-block">ThroughputReadout</span> با این ویجت جمع‌وجمع در جایگاه بین ردیف تایمر و کارت‌ها؛ کارت‌های پایین (نشست) دست‌نخورده می‌مانند.</p>
+        <p><b>۲:</b> رشته‌های جدید در <span style="direction:ltr;display:inline-block">en.json</span>، <span style="direction:ltr;display:inline-block">fa.json</span> و harness؛ پشتیبانی RTL (اعداد و فلش‌ها در جزیرهٔ LTR) و اندازه‌های مختلف فونت سیستم.</p>
+        <p><b>۳:</b> جمع‌کردن چند پیکسل از فاصله‌ها در همان صفحه تا کارت‌ها در ۳۶۰×۸۰۰ بالای داک بمانند؛ بدون تغییر در دیال، هدر، داک یا بقیهٔ بخش‌ها.</p>
+      </article>
+
+      <p class="foot">این فایل فقط ماکاپ طراحی است و هیچ کدی از اپ تغییر نکرده. مسیر فایل: <code>docs/design/home-traffic-mockup.html</code></p>
+    </section>
+
+    <section class="stage">
+      <div class="phone">
+        <div class="screen is-connected" id="screen">
+          <div class="screen-backdrop"></div>
+
+          <div class="statusbar">
+            <span>3:05</span>
+            <span class="sb-right">
+              <svg viewBox="0 0 22 14" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><path d="M2 11l9-9 9 9"/><path d="M5 14l6-6 6 6" opacity=".55"/></svg>
+              <svg viewBox="0 0 18 14" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><path d="M1.5 5.5a11 11 0 0 1 15 0"/><path d="M4.5 8.5a6.6 6.6 0 0 1 9 0"/><circle cx="9" cy="11.6" r="1" fill="currentColor" stroke="none"/></svg>
+              <span class="battery">67% <i></i></span>
+            </span>
+          </div>
+
+          <div class="content">
+            <div class="heading">
+              <h1>Connect to<br>Network</h1>
+              <div class="loc" id="locName">Germany</div>
+            </div>
+
+            <div class="dial-wrap">
+              <div class="dial">
+                <span class="ring r1"></span><span class="ring r2"></span><span class="ring r3"></span>
+                <span class="dial-halo"></span>
+                <span class="orb" aria-hidden="true">
+                  <svg class="icon-power" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"><path d="M12 3.5v8"/><path d="M6.4 6.8a8 8 0 1 0 11.2 0"/></svg>
+                  <svg class="icon-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.8l7 2.8v5.6c0 4.4-2.9 7.7-7 9.2-4.1-1.5-7-4.8-7-9.2V5.6l7-2.8z"/><path d="M9 11.7l2.2 2.2 4-4.2"/></svg>
+                </span>
+              </div>
+            </div>
+
+            <div class="status-row">
+              <div>
+                <div class="status-line"><span class="dot"></span><span id="statusText">Connected</span></div>
+                <div class="time-word">Time</div>
+              </div>
+              <div class="timer" id="timer">00:00:23</div>
+            </div>
+
+            <!-- NEW: compact Data Traffic strip -->
+            <div class="traffic" id="traffic" role="group" aria-label="Data traffic">
+              <span class="traffic-ic" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M8 4v15"/><path d="M4.5 7.5L8 4l3.5 3.5"/>
+                  <path d="M16 20V5"/><path d="M12.5 16.5L16 20l3.5-3.5"/>
+                </svg>
+              </span>
+              <div class="traffic-body">
+                <div class="traffic-top">
+                  <span class="traffic-cap"><span class="live-dot"></span><span id="trafficLabel">Data Traffic</span></span>
+                  <span class="traffic-totals"><span>↑ <b id="totUp">42.1 MiB</b></span><span>·</span><span>↓ <b id="totDown">310 MiB</b></span></span>
+                </div>
+                <div class="traffic-speeds">
+                  <span class="speed up"><span class="arr">↑</span><span id="spdUp">128 KiB/s</span></span>
+                  <span class="speed-sep"></span>
+                  <span class="speed dn"><span class="arr">↓</span><span id="spdDown">2.4 MiB/s</span></span>
+                </div>
+              </div>
+            </div>
+
+            <div class="slot">
+              <div class="loc-card peek left">
+                <div class="loc-top">
+                  <span class="flag"><svg><use href="#f-nl"/></svg></span>
+                </div>
+                <div class="loc-bottom">
+                  <small>Location</small>
+                  <b>Netherlands</b>
+                </div>
+              </div>
+              <div class="loc-card active">
+                <div class="loc-top">
+                  <span class="flag" id="activeFlag"><svg><use href="#f-de"/></svg></span>
+                  <span class="chip"><i></i><span id="chipText">Connected</span></span>
+                </div>
+                <div class="loc-bottom">
+                  <small>Location</small>
+                  <b id="cardName">Germany</b>
+                </div>
+              </div>
+              <div class="loc-card peek right">
+                <div class="loc-top">
+                  <span class="flag"><svg><use href="#f-fi"/></svg></span>
+                </div>
+                <div class="loc-bottom">
+                  <small>Location</small>
+                  <b>Finland</b>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="dock">
+            <div class="dock-item active">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10.5L12 4l8 6.5V20h-5v-5.5h-6V20H4z"/></svg>
+              Home
+            </div>
+            <div class="dock-item">Servers</div>
+            <div class="dock-item icon-only">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v2.4M12 18.8v2.4M21.2 12h-2.4M5.2 12H2.8M18.5 5.5l-1.7 1.7M7.2 16.8l-1.7 1.7M18.5 18.5l-1.7-1.7M7.2 7.2L5.5 5.5" stroke-linecap="round"/></svg>
+            </div>
+          </div>
+          <div class="homebar"><span></span><span class="circle"></span><span class="chev"></span></div>
+        </div>
+      </div>
+      <p class="stage-cap"><b>ماکاپ تعاملی:</b> با دکمه‌های بالا بین حالت وصل و قطع جابه‌جا شوید. ارتفاع نوار ۵۰ پیکسل است و جای کارت‌ها را عوض نمی‌کند.</p>
+    </section>
+  </main>
+</div>
+
+<script>
+(function(){
+  const screen = document.getElementById('screen');
+  const locName = document.getElementById('locName');
+  const activeFlag = document.getElementById('activeFlag');
+  const cardName = document.getElementById('cardName');
+  const chipText = document.getElementById('chipText');
+  const statusText = document.getElementById('statusText');
+  const timer = document.getElementById('timer');
+  const traffic = document.getElementById('traffic');
+  const trafficLabel = document.getElementById('trafficLabel');
+  const spdUp = document.getElementById('spdUp');
+  const spdDown = document.getElementById('spdDown');
+  const totUp = document.getElementById('totUp');
+  const totDown = document.getElementById('totDown');
+  const buttons = Array.from(document.querySelectorAll('.seg button'));
+
+  let tick = null;
+  let connectedAt = Date.now();
+  let secs = 23;
+
+  function fmtTime(s){
+    const h = String(Math.floor(s / 3600)).padStart(2,'0');
+    const m = String(Math.floor((s % 3600) / 60)).padStart(2,'0');
+    const ss = String(s % 60).padStart(2,'0');
+    return h + ':' + m + ':' + ss;
+  }
+
+  function setConnected(on){
+    screen.classList.toggle('is-connected', on);
+    buttons.forEach(b => b.classList.toggle('on', b.dataset.state === (on ? 'connected' : 'disconnected')));
+    if (tick) { clearInterval(tick); tick = null; }
+    if (on) {
+      locName.textContent = 'Germany';
+      cardName.textContent = 'Germany';
+      activeFlag.innerHTML = '<svg><use href="#f-de"/></svg>';
+      chipText.textContent = 'Connected';
+      statusText.textContent = 'Connected';
+      traffic.classList.remove('idle');
+      trafficLabel.textContent = 'Data Traffic';
+      spdUp.textContent = '128 KiB/s';
+      spdDown.textContent = '2.4 MiB/s';
+      totUp.textContent = '42.1 MiB';
+      totDown.textContent = '310 MiB';
+      timer.textContent = fmtTime(secs);
+      if (!new URLSearchParams(location.search).get('state')) {
+        tick = setInterval(() => {
+          secs++;
+          timer.textContent = fmtTime(secs);
+        }, 1000);
+      }
+    } else {
+      locName.textContent = 'Auto';
+      cardName.textContent = 'Auto';
+      activeFlag.className = 'flag globe';
+      activeFlag.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.4 2.3 3.6 5.1 3.6 8.5s-1.2 6.2-3.6 8.5c-2.4-2.3-3.6-5.1-3.6-8.5S9.6 5.8 12 3.5z"/></svg>';
+      chipText.textContent = 'Connect';
+      statusText.textContent = 'Disconnected';
+      traffic.classList.add('idle');
+      trafficLabel.textContent = 'Data Traffic';
+      spdUp.textContent = '0 B/s';
+      spdDown.textContent = '0 B/s';
+      totUp.textContent = '0 B';
+      totDown.textContent = '0 B';
+      timer.textContent = '00:00:00';
+    }
+  }
+
+  buttons.forEach(b => b.addEventListener('click', () => setConnected(b.dataset.state === 'connected')));
+
+  const state = new URLSearchParams(location.search).get('state');
+  setConnected(state !== 'disconnected');
+})();
+</script>
+</body>
+</html>

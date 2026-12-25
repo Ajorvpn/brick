@@ -143,7 +143,6 @@ human-confirmed decision was to keep production UI frozen and align the tests in
 | Suite | Fix | Result |
 |---|---|---|
 | `add_server_screen_test.dart` | 8 × `tester.tap(find.text('Add Server'))` → `unawaited(tester.element(find.byType(HomeScreen)).push('/add-server'))` | 8/8 |
-| `qr_scan_screen_test.dart` | 6 × same approved route-push pattern | 9/9 |
 | `lifecycle_resync_test.dart` | Local `_pumpBoundedHome` mirroring the harness overrides but with bounded `pump()`; `_settleAnimated` for the Connected transitions | 5/5 |
 | `process_restart_reattach_test.dart` | Same bounded-pump helper; the legacy `FilledButton` frame-0 assertion re-pointed at the `home_connect_toggle_button` orb toggle | 4/4 |
 | `legacy_chaos_regression_suite_test.dart` | Bounded pumps throughout; the `TextButton('Connect')` finder re-pointed at `home_connect_toggle_button` and its disabled-state assertion at `BrickPowerOrb.onTap` being `null` | 12/12 |

@@ -57,9 +57,7 @@ Every direct dependency across the monorepo workspace was audited for maintenanc
 | **`riverpod_annotation`**| `4.0.7` | Remi Rousselet (`rrousselGit`) | Compile-time code generation annotations | **Low** (zero runtime footprint) |
 | **`go_router`** | `18.0.1` | Flutter Team (`flutter.dev`) | Declarative in-app routing | **Low** (official Flutter first-party) |
 | **`connectivity_plus`** | `6.1.5` | Flutter Community (`pluscommunity.dev`) | Network state change broadcast listener | **Low** (read-only network connectivity state) |
-| **`permission_handler`**| `13.0.2` | Baseflow (`baseflow.com`) | Android runtime permission request bridge | **Low** (standard permission prompt bridge) |
 | **`shared_preferences`**| `2.5.5` | Flutter Team (`flutter.dev`) | Key-value non-sensitive app settings storage | **Low** (official Flutter first-party) |
-| **`mobile_scanner`** | `7.4.3` | Julian Steenbakker (`juliansteenbakker`) | Camera frame optical barcode reader (ML Kit) | **Medium** (requires `CAMERA` permission; scoped strictly to `QrScanScreen`) |
 | **`easy_localization`** | `3.0.8` | Bogdan D. (`aissat.dev`) | JSON-based multi-language translation strings | **Low** (local asset reader) |
 | **`logger`** | `2.8.0` | Simon Leier (`leier.dev`) | Console log formatting | **Low** (in-memory formatting; routed through `LogRedactor`) |
 | **`path_provider`** | `2.1.6` | Flutter Team (`flutter.dev`) | Android file directory path resolution | **Low** (sandboxed app internal storage) |
@@ -85,7 +83,6 @@ Every direct dependency across the monorepo workspace was audited for maintenanc
 | `android.permission.FOREGROUND_SERVICE_SPECIAL_USE` | Android 14+ FGS Compliance | Required on Android 14+ (API 34+) for foreground services with subtype `vpn` (P3-T17, P7-T4). |
 | `android.permission.POST_NOTIFICATIONS` | Ongoing Service Notification | Required on Android 13+ (API 33+) to display the mandatory ongoing VPN status notification (P3-T17). |
 | `android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` | Doze & Battery Optimization Exemption | Required for user-prompted battery optimization exemption to prevent OEM killer daemons from aborting VPN sessions (P7-T4). |
-| `android.permission.CAMERA` | Optical QR Code Link Import | Declared for camera scanning in `QrScanScreen`; only requested when user explicitly taps "Scan QR" (P5-T3). |
 
 ### 4.2 Prohibited Permission Absence Verification
 The following high-risk, invasive, or non-essential permissions were verified to be **completely absent** from all manifests:

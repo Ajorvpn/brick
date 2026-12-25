@@ -1,0 +1,460 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Brick VPN — طرح وضعیت Battery Optimization</title>
+<style>
+  :root{
+    --bg:#0e0e12; --panel:#17171d; --line:rgba(255,255,255,.08);
+    --text:#f5f5f7; --muted:#9a9aa6; --soft:#c4c4cc;
+    --orange:#f97316; --amber:#f59e0b; --green:#10b981; --red:#ef4444;
+    --mono:"JetBrains Mono","Roboto Mono",ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+    --ui:"Vazirmatn","Inter","Segoe UI",Tahoma,sans-serif;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{
+    background:
+      radial-gradient(1100px 600px at 80% -10%, rgba(249,115,22,.10), transparent 60%),
+      radial-gradient(900px 600px at 0% 110%, rgba(16,185,129,.06), transparent 55%),
+      var(--bg);
+    color:var(--text);font-family:var(--ui);min-height:100vh;-webkit-font-smoothing:antialiased;
+  }
+  .wrap{max-width:1220px;margin:0 auto;padding:34px 28px 48px}
+  .page-head{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:18px;margin-bottom:28px}
+  .eyebrow{font-family:var(--mono);font-size:11px;letter-spacing:.18em;color:var(--orange);text-transform:uppercase;margin-bottom:10px}
+  h1{font-size:27px;line-height:1.35;margin:0 0 8px;font-weight:800;letter-spacing:-.3px}
+  .lede{color:var(--muted);font-size:14px;line-height:1.9;max-width:680px;margin:0}
+  .controls{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+  .seg{display:inline-flex;background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:4px;gap:2px}
+  .seg button{
+    appearance:none;border:0;background:transparent;color:var(--muted);
+    font-family:var(--ui);font-size:12.5px;font-weight:600;padding:8px 14px;border-radius:999px;cursor:pointer;transition:all .2s;
+  }
+  .seg button.on{background:var(--text);color:#101014}
+  .btn{
+    appearance:none;border:1px solid var(--line);background:var(--panel);color:var(--text);
+    font-family:var(--ui);font-size:12.5px;font-weight:600;padding:10px 16px;border-radius:999px;cursor:pointer;display:inline-flex;align-items:center;gap:8px;transition:all .2s;
+  }
+  .btn:hover{border-color:rgba(255,255,255,.22)}
+  .btn svg{width:14px;height:14px}
+
+  .layout{display:grid;grid-template-columns:minmax(0,1fr) 430px;gap:44px;align-items:start}
+  .notes{display:flex;flex-direction:column;gap:14px}
+  .note{background:linear-gradient(180deg,rgba(255,255,255,.035),rgba(255,255,255,.015));border:1px solid var(--line);border-radius:20px;padding:18px 20px}
+  .note h2{font-size:14.5px;margin:0 0 8px;font-weight:700;display:flex;align-items:center;gap:9px}
+  .note p{font-size:13px;line-height:1.95;color:var(--soft);margin:0}
+  .note p + p{margin-top:6px}
+  .note small{font-size:12px;color:var(--muted);line-height:1.8;display:block;margin-top:8px}
+  .num{width:22px;height:22px;border-radius:8px;display:inline-grid;place-items:center;flex:0 0 auto;background:rgba(249,115,22,.14);color:#ffb07a;font-family:var(--mono);font-size:11px;font-weight:700}
+  .states{display:grid;grid-template-columns:1fr;gap:9px;margin-top:12px}
+  .state-box{border:1px solid var(--line);border-radius:14px;padding:11px 12px;background:rgba(0,0,0,.16);display:flex;gap:10px;align-items:flex-start}
+  .state-box i{width:10px;height:10px;border-radius:50%;margin-top:5px;flex:0 0 auto}
+  .state-box b{display:block;font-size:12.5px;margin-bottom:3px;font-weight:700}
+  .state-box span{display:block;font-size:11.5px;line-height:1.7;color:var(--muted)}
+  .foot{margin-top:18px;color:#7c7c88;font-size:11.5px;line-height:1.9}
+  .foot code{font-family:var(--mono);direction:ltr;display:inline-block;color:#b9b9c5;background:rgba(255,255,255,.05);padding:1px 6px;border-radius:6px}
+
+  /* phone */
+  .stage{display:flex;flex-direction:column;align-items:center;gap:16px;position:sticky;top:22px}
+  .phone{
+    width:390px;height:844px;border-radius:46px;padding:9px;
+    background:linear-gradient(160deg,#34343d,#17171c 40%,#23232a);
+    box-shadow:0 40px 90px rgba(0,0,0,.65),0 0 0 1px rgba(255,255,255,.08),inset 0 0 0 1px rgba(255,255,255,.04);
+    flex:0 0 auto;
+  }
+  .screen{
+    position:relative;width:100%;height:100%;border-radius:38px;overflow:hidden;
+    background:linear-gradient(180deg,#212128 0%,#1b1b21 46%,#18181d 100%);
+    direction:ltr;color:#f5f5f7;font-family:"Inter","Vazirmatn","Segoe UI",Roboto,sans-serif;
+  }
+  .statusbar{position:relative;z-index:3;height:36px;padding:12px 24px 0;display:flex;align-items:center;justify-content:space-between;font-size:11.5px;font-weight:600;color:#f5f5f7}
+  .sb-right{display:flex;align-items:center;gap:6px}
+  .sb-right svg{height:12px;width:auto;opacity:.9}
+  .battery{display:inline-flex;align-items:center;gap:4px;font-family:var(--mono);font-size:10.5px;font-weight:600}
+  .battery i{width:19px;height:10px;border:1.2px solid rgba(255,255,255,.75);border-radius:2.5px;position:relative;display:inline-block}
+  .battery i::before{content:"";position:absolute;inset:1.5px;right:45%;background:#f5f5f7;border-radius:1px}
+  .battery i::after{content:"";position:absolute;right:-3.5px;top:2.5px;width:2px;height:4px;background:rgba(255,255,255,.75);border-radius:0 1px 1px 0}
+
+  .appbar{display:flex;align-items:center;gap:10px;padding:8px 20px 4px;height:52px}
+  .appbar .emblem{width:24px;height:24px}
+  .appbar h1{font-size:20px;font-weight:700;margin:0;letter-spacing:-.2px}
+
+  .body{padding:8px 16px 0}
+  .sec-head{display:flex;align-items:center;gap:7px;margin:14px 4px 8px;font-family:var(--mono);font-size:10px;letter-spacing:1.3px;font-weight:600;color:#9a9aa3;text-transform:uppercase}
+  .sec-head svg{width:12px;height:12px;color:#f97316}
+  .card{background:#282830;border:1px solid rgba(255,255,255,.07);border-radius:16px;overflow:hidden;box-shadow:0 10px 24px rgba(0,0,0,.28)}
+  .row{display:flex;align-items:center;gap:11px;padding:12px;min-height:64px;transition:background .35s ease, box-shadow .35s ease}
+  .row + .row{border-top:1px solid rgba(255,255,255,.06)}
+  .sq{width:36px;height:36px;border-radius:8px;display:grid;place-items:center;flex:0 0 auto;background:rgba(249,115,22,.12);border:1px solid rgba(255,255,255,.06);transition:background .35s,border-color .35s}
+  .sq svg{width:18px;height:18px;color:#f97316;transition:color .35s}
+  .row-text{flex:1 1 auto;min-width:0}
+  .row-title{font-size:13.5px;font-weight:600;color:#f5f5f7;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .row-sub{font-size:11px;line-height:1.5;color:#9a9aa3;margin-top:2px;transition:color .35s}
+
+  /* switches */
+  .switch{width:44px;height:26px;border-radius:99px;background:#3a3a45;position:relative;flex:0 0 auto;transition:background .25s}
+  .switch::after{content:"";position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#e9e9ee;transition:transform .25s cubic-bezier(.2,.8,.2,1)}
+  .switch.on{background:#f97316}
+  .switch.on::after{transform:translateX(18px);background:#1a0e06}
+  .chev{width:16px;height:16px;color:#7e7e88;flex:0 0 auto;transition:opacity .25s,transform .25s}
+
+  /* battery row states */
+  .bo-row{cursor:pointer;position:relative;overflow:hidden}
+  .bo-row:active{background:rgba(255,255,255,.03)}
+  .pill{
+    display:inline-flex;align-items:center;gap:4px;height:23px;padding:0 8px;border-radius:99px;
+    font-size:10px;font-weight:700;letter-spacing:.1px;white-space:nowrap;flex:0 0 auto;
+    border:1px solid transparent;transition:all .35s ease;
+  }
+  .pill svg{width:11px;height:11px}
+  .pill .pdot{width:5px;height:5px;border-radius:50%;background:currentColor;display:inline-block}
+
+  /* The row stays identical to the rows above in every state: same card
+     background, same orange squircle icon, same subtitle colour, same chevron.
+     Only the compact status pill changes colour and text. */
+  .bo-row .sq{background:rgba(249,115,22,.12);border-color:rgba(255,255,255,.06)}
+  .bo-row .sq svg{color:#f97316}
+  .bo-row[data-state="optimized"] .pill{background:rgba(239,68,68,.14);border-color:rgba(239,68,68,.32);color:#ff9f9f}
+  .bo-row[data-state="checking"] .pill{background:rgba(154,154,163,.12);border-color:rgba(154,154,163,.28);color:#c2c2cc}
+  .bo-row[data-state="allowed"] .pill{background:rgba(16,185,129,.15);border-color:rgba(16,185,129,.34);color:#7fe8c4}
+
+  .spinner{width:12px;height:12px;border-radius:50%;border:1.8px solid rgba(255,255,255,.18);border-top-color:#cfcfd8;animation:spin .8s linear infinite;display:inline-block}
+  @keyframes spin{to{transform:rotate(360deg)}}
+
+  .bo-row.shake{animation:shake .34s ease}
+  @keyframes shake{0%,100%{transform:translateX(0)}25%{transform:translateX(-4px)}55%{transform:translateX(4px)}80%{transform:translateX(-2px)}}
+
+  .hint{margin:8px 4px 0;font-size:10.5px;line-height:1.6;color:#7e7e88;display:flex;gap:6px;align-items:flex-start}
+  .hint svg{width:12px;height:12px;margin-top:2px;flex:0 0 auto;color:#8c8c97}
+
+  /* system dialog mock */
+  .dim{position:absolute;inset:0;z-index:20;background:rgba(5,6,10,.62);backdrop-filter:blur(2px);opacity:0;pointer-events:none;transition:opacity .25s ease}
+  .dim.open{opacity:1;pointer-events:auto}
+  .sys-dialog{
+    position:absolute;left:24px;right:24px;top:50%;transform:translateY(-50%) scale(.96);
+    background:#2b2b33;border:1px solid rgba(255,255,255,.1);border-radius:24px;padding:20px 20px 16px;
+    box-shadow:0 30px 60px rgba(0,0,0,.55);opacity:0;pointer-events:none;transition:all .25s cubic-bezier(.2,.85,.25,1);
+  }
+  .dim.open .sys-dialog{opacity:1;transform:translateY(-50%) scale(1);pointer-events:auto}
+  .sys-dialog .sys-icon{width:44px;height:44px;border-radius:14px;background:rgba(249,115,22,.14);display:grid;place-items:center;margin-bottom:12px}
+  .sys-dialog .sys-icon svg{width:22px;height:22px;color:#f97316}
+  .sys-dialog h3{margin:0 0 6px;font-size:15.5px;font-weight:700;line-height:1.45}
+  .sys-dialog p{margin:0 0 16px;font-size:12.5px;line-height:1.75;color:#b4b4be}
+  .sys-actions{display:flex;gap:8px;justify-content:flex-end}
+  .sys-btn{
+    appearance:none;border-radius:99px;min-height:42px;padding:0 16px;font-size:12.5px;font-weight:700;
+    font-family:var(--ui);cursor:pointer;border:1px solid rgba(255,255,255,.12);background:transparent;color:#e6e6ec;
+  }
+  .sys-btn.allow{background:#10b981;border-color:transparent;color:#04150d}
+  .sys-btn.allow:hover{filter:brightness(1.06)}
+  .sys-btn.deny:hover{background:rgba(255,255,255,.06)}
+
+  /* dock */
+  .dock{
+    position:absolute;left:20px;right:20px;bottom:42px;height:62px;z-index:6;
+    border-radius:25px;background:#27272f;border:1px solid rgba(255,255,255,.06);
+    box-shadow:0 16px 30px rgba(0,0,0,.35);display:flex;align-items:center;gap:8px;padding:7px;
+  }
+  .dock-item{height:48px;border-radius:20px;display:flex;align-items:center;justify-content:center;gap:8px;color:#9a9aa3;font-size:12.5px;font-weight:600;flex:1}
+  .dock-item svg{width:18px;height:18px}
+  .dock-item.icon-only{flex:0 0 48px;background:#32323c;border-radius:24px}
+  .dock-item.active{background:#f4f4f4;color:#101014}
+  .homebar{position:absolute;left:0;right:0;bottom:12px;display:flex;justify-content:center;gap:44px;z-index:7;opacity:.8}
+  .homebar span{width:14px;height:14px;border:1.6px solid #c9c9d2;border-radius:3px}
+  .homebar span.circle{border-radius:50%}
+  .homebar span.chev{width:9px;height:9px;border:0;border-left:1.6px solid #c9c9d2;border-bottom:1.6px solid #c9c9d2;transform:rotate(45deg);margin-top:3px}
+
+  .stage-cap{max-width:390px;text-align:center;font-size:11.5px;line-height:1.85;color:#83838f}
+  .stage-cap b{color:#b9b9c5;font-weight:600}
+  @media (max-width:1000px){
+    .layout{grid-template-columns:1fr;gap:28px}
+    .stage{position:static;order:-1}
+    .stage-cap{display:none}
+  }
+  @media (max-width:460px){
+    .wrap{padding:20px 14px 32px}
+    .phone{transform:scale(.86);transform-origin:top center;margin-bottom:-110px}
+  }
+  @media (prefers-reduced-motion:reduce){
+    .spinner{animation:none!important}
+    .bo-row.shake{animation:none!important}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="page-head">
+    <div>
+      <div class="eyebrow">Brick VPN · Design concept · Battery Optimization</div>
+      <h1>وضعیت Battery Optimization: سبز یعنی انجام شد، قرمز یعنی هنوز نه</h1>
+      <p class="lede">کاربر وارد تنظیمات می‌شود و ردیف Battery Optimization را می‌بیند. اگر هنوز معاف نشده، ردیف قرمز است و دکمهٔ «Allow» را نشان می‌دهد. بعد از تأیید در پنجرهٔ اندروید و برگشت به اپ، همان ردیف سبز می‌شود با تیک و متن «Allowed».</p>
+    </div>
+    <div class="controls">
+      <div class="seg" role="group" aria-label="State">
+        <button type="button" data-jump="optimized" class="on">رد شده (قرمز)</button>
+        <button type="button" data-jump="checking">در حال بررسی</button>
+        <button type="button" data-jump="allowed">تأیید شده (سبز)</button>
+      </div>
+      <button id="replay" class="btn" type="button">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/></svg>
+        ریست به حالت قرمز
+      </button>
+    </div>
+  </header>
+
+  <main class="layout">
+    <section class="notes">
+      <article class="note">
+        <h2><span class="num">۱</span> مشکل الان</h2>
+        <p>در کد فعلی، متن ردیف فقط دو حالت دارد: «بهینه‌شده» یا «بدون محدودیت». رنگ، آیکون و نشان وضعیت با هم عوض نمی‌شوند. وقتی کاربر روی ردیف می‌زند، پنجرهٔ اندروید باز می‌شود و تا وقتی برنگردد چیزی عوض نمی‌شود؛ حتی اگر تأیید کرده باشد، تا لحظهٔ برگشت به اپ نفهمد چه شد.</p>
+      </article>
+
+      <article class="note">
+        <h2><span class="num">۲</span> طرح پیشنهادی: سه حالت روشن</h2>
+        <div class="states">
+          <div class="state-box">
+            <i style="background:#ef4444"></i>
+            <div><b>معاف نشده (قرمز)</b><span>آیکون و چیدمان ردیف مثل بقیهٔ سطرهاست؛ فقط نشان کوچک انتهای ردیف قرمز است: «Not allowed» با نقطهٔ قرمز. زیرنویس: «محدود — اندروید ممکن است VPN را در پس‌زمینه متوقف کند». لمس ردیف پنجرهٔ اجازهٔ اندروید را باز می‌کند.</span></div>
+          </div>
+          <div class="state-box">
+            <i style="background:#9a9aa3"></i>
+            <div><b>در حال بررسی (خاکستری)</b><span>اسپینر کوچک و نشان «Checking…». هنگام باز شدن صفحه و هنگام برگشت از تنظیمات اندروید، تا جواب سیستم نرسیده وضعیت قبلی را حدس نمی‌زنیم.</span></div>
+          </div>
+          <div class="state-box">
+            <i style="background:#10b981"></i>
+            <div><b>معاف شده (سبز)</b><span>ردیف دقیقاً مثل بقیهٔ سطرها می‌ماند: همان پس‌زمینه، همان آیکون نارنجی، همان فلش. فقط نشان کوچک انتهای ردیف سبز می‌شود: «Allowed ✓». زیرنویس: «بدون محدودیت — VPN در پس‌زمینه پایدار می‌ماند».</span></div>
+          </div>
+        </div>
+        <small>وضعیت فقط با رنگ بیان نمی‌شود؛ متن و آیکون هم هست تا برای کاربر کوررنگ هم روشن باشد. چیدمان ردیف در هیچ حالتی عوض نمی‌شود تا با سطرهای بالا و پایین هم‌خوان باشد.</small>
+      </article>
+
+      <article class="note">
+        <h2><span class="num">۳</span> جریان لمس (در همین ماکاپ امتحان کنید)</h2>
+        <p>روی ردیف Battery Optimization در گوشی بزنید. پنجرهٔ شبیه‌سازی‌شدهٔ اندروید باز می‌شود. اگر «Allow» را بزنید، ردیف اول خاکستری «Checking…» می‌شود و بعد سبز می‌شود. اگر «Don't allow» را بزنید، قرمز می‌ماند و یک تک‌تکان کوچک نشان می‌دهد که چیزی تغییر نکرد.</p>
+      </article>
+
+      <article class="note">
+        <h2><span class="num">۴</span> برای پیاده‌سازی (بعد از تأیید)</h2>
+        <p><b>منطق:</b> در <span style="direction:ltr;display:inline-block">SettingsScreen</span> همین ردیف عوض می‌شود و حالت <span style="direction:ltr;display:inline-block">AsyncValue.loading</span> به‌جای حدس «بهینه‌شده» نمایش داده می‌شود. خواندن وضعیت از سیستم همان‌جا که هست می‌ماند (<span style="direction:ltr;display:inline-block">AppLifecycleListener onResume</span>).</p>
+        <p><b>رفع یک باگ کوچک:</b> در <span style="direction:ltr;display:inline-block">requestExemption()</span> الان بلافاصله بعد از باز کردن پنجرهٔ اندروید وضعیت خوانده می‌شود؛ ولی کاربر هنوز جواب نداده. این خواندن زودهنگام حذف می‌شود و وضعیت فقط بعد از برگشت به اپ (onResume) گرفته می‌شود.</p>
+        <p><b>پرفورمنس و امنیت:</b> بدون dependency جدید، بدون polling و بدون permission جدید. فقط همان MethodChannel فعلی. رشته‌های جدید در <span style="direction:ltr;display:inline-block">en.json</span> و <span style="direction:ltr;display:inline-block">fa.json</span> اضافه می‌شوند و رنگ‌ها از توکن‌های <span style="direction:ltr;display:inline-block">brickColors</span> می‌آیند تا حالت روشن هم درست باشد.</p>
+      </article>
+
+      <p class="foot">این فایل فقط ماکاپ طراحی است و هیچ کدی از اپ تغییر نکرده. مسیر فایل: <code>docs/design/battery-optimization-mockup.html</code></p>
+    </section>
+
+    <section class="stage">
+      <div class="phone">
+        <div class="screen">
+          <div class="statusbar">
+            <span>11:26</span>
+            <span class="sb-right">
+              <svg viewBox="0 0 22 14" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><path d="M2 11l9-9 9 9"/><path d="M5 14l6-6 6 6" opacity=".55"/></svg>
+              <svg viewBox="0 0 18 14" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><path d="M1.5 5.5a11 11 0 0 1 15 0"/><path d="M4.5 8.5a6.6 6.6 0 0 1 9 0"/><circle cx="9" cy="11.6" r="1" fill="currentColor" stroke="none"/></svg>
+              <span class="battery">35% <i></i></span>
+            </span>
+          </div>
+
+          <div class="appbar">
+            <svg class="emblem" viewBox="0 0 48 48" aria-hidden="true">
+              <g fill="#f97316">
+                <rect x="0" y="0" width="22.5" height="14.2" rx="3.2"/><rect x="25.5" y="0" width="22.5" height="14.2" rx="3.2"/>
+                <rect x="0" y="16.9" width="9.8" height="14.2" rx="3.2"/><rect x="13.5" y="16.9" width="21" height="14.2" rx="3.2"/><rect x="38.2" y="16.9" width="9.8" height="14.2" rx="3.2"/>
+                <rect x="3.8" y="33.8" width="19.3" height="14.2" rx="3.2"/><rect x="24.9" y="33.8" width="19.3" height="14.2" rx="3.2"/>
+              </g>
+            </svg>
+            <h1>Settings</h1>
+          </div>
+
+          <div class="body">
+            <div class="sec-head">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.8l7 2.8v5.6c0 4.4-2.9 7.7-7 9.2-4.1-1.5-7-4.8-7-9.2V5.6l7-2.8z"/></svg>
+              Connection &amp; Resilience
+            </div>
+            <div class="card">
+              <div class="row">
+                <span class="sq"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 0 0-14.5-3.2M4 13a8 8 0 0 0 14.5 3.2"/><path d="M4 4v4h4M20 20v-4h-4"/></svg></span>
+                <div class="row-text">
+                  <div class="row-title">Auto-Reconnect</div>
+                  <div class="row-sub">Reconnect when the network changes</div>
+                </div>
+                <span class="switch on" aria-hidden="true"></span>
+              </div>
+              <div class="row">
+                <span class="sq"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.8l7 2.8v5.6c0 4.4-2.9 7.7-7 9.2-4.1-1.5-7-4.8-7-9.2V5.6l7-2.8z"/><path d="M9 11.7l2.2 2.2 4-4.2"/></svg></span>
+                <div class="row-text">
+                  <div class="row-title">Kill Switch</div>
+                  <div class="row-sub">Block traffic if the tunnel drops</div>
+                </div>
+                <span class="switch on" aria-hidden="true"></span>
+              </div>
+
+              <div class="row bo-row" id="boRow" data-state="optimized" role="button" tabindex="0" aria-live="polite">
+                <span class="sq">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="7" width="16" height="10" rx="2.4"/><path d="M21.5 10.5v3"/><rect x="5" y="9.5" width="5" height="5" rx="1" fill="currentColor" stroke="none"/></svg>
+                </span>
+                <div class="row-text">
+                  <div class="row-title">Battery Optimization</div>
+                  <div class="row-sub" id="boSub">Optimized — Android may pause the VPN</div>
+                </div>
+                <span class="pill" id="boPill"></span>
+                <svg class="chev" id="boChev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg>
+              </div>
+            </div>
+            <div class="hint" id="boHint">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 8v4.5M12 16h.01"/></svg>
+              <span id="boHintText">Tap the row to allow Brick VPN to run in the background.</span>
+            </div>
+
+            <div class="sec-head">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 3.5v17"/></svg>
+              Appearance &amp; Language
+            </div>
+            <div class="card">
+              <div class="row">
+                <span class="sq"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 3.5a8.5 8.5 0 0 0 0 17z" fill="currentColor" stroke="none"/></svg></span>
+                <div class="row-text">
+                  <div class="row-title">Theme</div>
+                  <div class="row-sub">System</div>
+                </div>
+                <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg>
+              </div>
+              <div class="row">
+                <span class="sq"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.4 2.4 2.4 14.6 0 17M12 3.5c-2.4 2.4-2.4 14.6 0 17"/></svg></span>
+                <div class="row-text">
+                  <div class="row-title">Language</div>
+                  <div class="row-sub">English</div>
+                </div>
+                <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg>
+              </div>
+            </div>
+          </div>
+
+          <!-- system dialog mock -->
+          <div class="dim" id="dim">
+            <div class="sys-dialog" role="dialog" aria-modal="true">
+              <div class="sys-icon">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2.5L4.5 13H11l-1 8.5L18.5 11H12l1-8.5z"/></svg>
+              </div>
+              <h3>Allow Brick VPN to run in the background?</h3>
+              <p>Android may pause the VPN when the screen is off or the app is in the background. This setting lets the tunnel stay on.</p>
+              <div class="sys-actions">
+                <button class="sys-btn deny" id="denyBtn" type="button">Don't allow</button>
+                <button class="sys-btn allow" id="allowBtn" type="button">Allow</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="dock">
+            <div class="dock-item">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10.5L12 4l8 6.5V20h-5v-5.5h-6V20H4z"/></svg>
+              Home
+            </div>
+            <div class="dock-item">Servers</div>
+            <div class="dock-item icon-only">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v2.4M12 18.8v2.4M21.2 12h-2.4M5.2 12H2.8M18.5 5.5l-1.7 1.7M7.2 16.8l-1.7 1.7M18.5 18.5l-1.7-1.7M7.2 7.2L5.5 5.5" stroke-linecap="round"/></svg>
+            </div>
+            <div class="dock-item active">Settings</div>
+          </div>
+          <div class="homebar"><span></span><span class="circle"></span><span class="chev"></span></div>
+        </div>
+      </div>
+      <p class="stage-cap"><b>ماکاپ تعاملی:</b> روی ردیف Battery Optimization بزنید و Allow یا Don't allow را انتخاب کنید.</p>
+    </section>
+  </main>
+</div>
+
+<script>
+(function(){
+  const row = document.getElementById('boRow');
+  const sub = document.getElementById('boSub');
+  const pill = document.getElementById('boPill');
+  const hintText = document.getElementById('boHintText');
+  const dim = document.getElementById('dim');
+  const allowBtn = document.getElementById('allowBtn');
+  const denyBtn = document.getElementById('denyBtn');
+  const replay = document.getElementById('replay');
+  const jumpBtns = Array.from(document.querySelectorAll('[data-jump]'));
+
+  const CHECK_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+  const WARN_DOT = '<span class="pdot"></span>';
+  const SPIN = '<span class="spinner"></span>';
+
+  let state = 'optimized';
+  let timer = null;
+
+  function render(next){
+    state = next;
+    row.dataset.state = next;
+    if (next === 'optimized') {
+      sub.textContent = 'Optimized — Android may pause the VPN';
+      pill.innerHTML = WARN_DOT + 'Not allowed';
+      hintText.textContent = 'Tap the row to allow Brick VPN to run in the background.';
+    } else if (next === 'checking') {
+      sub.textContent = 'Checking your system setting…';
+      pill.innerHTML = SPIN + 'Checking…';
+      hintText.textContent = 'Waiting for Android to answer…';
+    } else {
+      sub.textContent = 'Unrestricted — VPN stays on in background';
+      pill.innerHTML = CHECK_SVG + 'Allowed';
+      hintText.textContent = 'Done. Android will not pause the VPN in the background.';
+    }
+  }
+
+  function clearTimer(){ if (timer) { clearTimeout(timer); timer = null; } }
+
+  function openDialog(){
+    if (state !== 'optimized') return;
+    dim.classList.add('open');
+  }
+  function closeDialog(){ dim.classList.remove('open'); }
+
+        row.addEventListener('click', openDialog);
+
+  allowBtn.addEventListener('click', () => {
+    closeDialog();
+    clearTimer();
+    render('checking');
+    timer = setTimeout(() => {
+      render('allowed');
+    }, 750);
+  });
+
+  denyBtn.addEventListener('click', () => {
+    closeDialog();
+    clearTimer();
+    render('optimized');
+    row.classList.remove('shake');
+    void row.offsetWidth;
+    row.classList.add('shake');
+  });
+
+  replay.addEventListener('click', () => {
+    clearTimer();
+    closeDialog();
+    render('optimized');
+    jumpBtns.forEach(b => b.classList.toggle('on', b.dataset.jump === 'optimized'));
+  });
+
+  jumpBtns.forEach(btn => {
+    btn.addEventListener('click', () => {
+      clearTimer();
+      closeDialog();
+      render(btn.dataset.jump);
+      jumpBtns.forEach(b => b.classList.toggle('on', b === btn));
+    });
+  });
+
+  const initial = new URLSearchParams(location.search).get('state');
+  if (initial === 'allowed' || initial === 'checking') {
+    jumpBtns.forEach(b => b.classList.toggle('on', b.dataset.jump === initial));
+    render(initial);
+  } else {
+    render('optimized');
+  }
+})();
+</script>
+</body>
+</html>

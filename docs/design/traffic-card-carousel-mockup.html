@@ -1,0 +1,703 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Brick VPN — کارت ترافیک در ردیف کارت‌های Home</title>
+<style>
+  :root{
+    --bg:#0e0e12; --panel:#17171d; --line:rgba(255,255,255,.08);
+    --text:#f5f5f7; --muted:#9a9aa6; --soft:#c4c4cc;
+    --orange:#f97316; --amber:#f59e0b; --green:#10b981; --red:#ef4444;
+    --mono:"JetBrains Mono","Roboto Mono",ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+    --ui:"Vazirmatn","Inter","Segoe UI",Tahoma,sans-serif;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{
+    background:
+      radial-gradient(1100px 600px at 80% -10%, rgba(249,115,22,.10), transparent 60%),
+      radial-gradient(900px 600px at 0% 110%, rgba(16,185,129,.06), transparent 55%),
+      var(--bg);
+    color:var(--text);font-family:var(--ui);min-height:100vh;-webkit-font-smoothing:antialiased;
+  }
+  .wrap{max-width:1260px;margin:0 auto;padding:34px 28px 60px}
+  .page-head{margin-bottom:26px}
+  .eyebrow{font-family:var(--mono);font-size:11px;letter-spacing:.18em;color:var(--orange);text-transform:uppercase;margin-bottom:10px}
+  h1{font-size:26px;line-height:1.5;margin:0 0 8px;font-weight:800;letter-spacing:-.3px}
+  .lede{color:var(--muted);font-size:13.5px;line-height:1.95;max-width:780px;margin:0}
+
+  .section{display:grid;grid-template-columns:minmax(0,1fr) 430px;gap:44px;align-items:start;padding:26px 0 40px;border-top:1px solid rgba(255,255,255,.07)}
+  .sec-kicker{font-family:var(--mono);font-size:10px;letter-spacing:1.6px;color:#ffb07a;text-transform:uppercase;margin-bottom:8px}
+  .sec-title{font-size:20px;line-height:1.55;font-weight:800;margin:0 0 8px;letter-spacing:-.2px}
+  .sec-lede{color:var(--muted);font-size:13px;line-height:1.95;margin:0 0 14px;max-width:640px}
+
+  .notes{display:flex;flex-direction:column;gap:12px}
+  .note{background:linear-gradient(180deg,rgba(255,255,255,.035),rgba(255,255,255,.015));border:1px solid var(--line);border-radius:18px;padding:16px 18px}
+  .note h3{font-size:13.5px;margin:0 0 8px;font-weight:700;display:flex;align-items:center;gap:8px}
+  .note p{font-size:12.5px;line-height:1.95;color:var(--soft);margin:0}
+  .note p + p{margin-top:6px}
+  .note small{font-size:11.5px;color:var(--muted);line-height:1.8;display:block;margin-top:7px}
+  .num{width:21px;height:21px;border-radius:7px;display:inline-grid;place-items:center;flex:0 0 auto;background:rgba(249,115,22,.14);color:#ffb07a;font-family:var(--mono);font-size:10.5px;font-weight:700}
+  .pill-row{display:flex;flex-wrap:wrap;gap:7px;margin-top:10px}
+  .chip{font-size:11px;border:1px solid var(--line);border-radius:999px;padding:5px 10px;background:rgba(0,0,0,.2);color:var(--soft);display:inline-flex;gap:6px;align-items:center}
+  .chip i{width:6px;height:6px;border-radius:50%;background:var(--green);display:inline-block}
+  .chip.warn i{background:var(--orange)}
+  .chip.cyan i{background:#67e8f9}
+  .code{font-family:var(--mono);direction:ltr;display:inline-block;color:#c3c3ce;background:rgba(255,255,255,.055);padding:1px 6px;border-radius:6px;font-size:11px}
+  .foot{margin-top:14px;color:#7c7c88;font-size:11.5px;line-height:1.9}
+
+  /* controls */
+  .controls{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:12px;justify-content:center}
+  .seg{display:inline-flex;background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:4px;gap:2px}
+  .seg button{
+    appearance:none;border:0;background:transparent;color:var(--muted);
+    font-family:var(--ui);font-size:12px;font-weight:600;padding:7px 12px;border-radius:999px;cursor:pointer;transition:all .2s;white-space:nowrap;
+  }
+  .seg button.on{background:var(--text);color:#101014}
+  .btn{
+    appearance:none;border:1px solid var(--line);background:var(--panel);color:var(--text);
+    font-family:var(--ui);font-size:12px;font-weight:600;padding:9px 14px;border-radius:999px;cursor:pointer;display:inline-flex;align-items:center;gap:7px;
+  }
+  .btn:hover{border-color:rgba(255,255,255,.22)}
+
+  /* phone */
+  .stage{display:flex;flex-direction:column;align-items:center;gap:12px;position:sticky;top:20px}
+  .phone{
+    width:390px;height:844px;border-radius:46px;padding:9px;
+    background:linear-gradient(160deg,#34343d,#17171c 40%,#23232a);
+    box-shadow:0 40px 90px rgba(0,0,0,.65),0 0 0 1px rgba(255,255,255,.08),inset 0 0 0 1px rgba(255,255,255,.04);
+    flex:0 0 auto;
+  }
+  .screen{
+    --accent:245,158,11; --glow:.30;
+    position:relative;width:100%;height:100%;border-radius:38px;overflow:hidden;
+    background:#16161a;direction:ltr;color:#f5f5f7;
+    font-family:"Inter","Vazirmatn","Segoe UI",Roboto,sans-serif;
+  }
+  .screen::before{
+    content:"";position:absolute;inset:0;pointer-events:none;transition:background .5s ease;
+    background:
+      radial-gradient(62% 40% at 50% 31%, rgba(var(--accent),calc(var(--glow) * .55)), transparent 72%),
+      linear-gradient(180deg,#212128 0%,#1b1b21 46%,#18181d 100%);
+  }
+  .screen.is-connected{--accent:16,185,129;--glow:.42}
+  .screen-backdrop{position:absolute;inset:0;pointer-events:none;opacity:0;background:linear-gradient(180deg,#101d19 0%,#131a19 45%,#16181b 100%);transition:opacity .6s ease}
+  .screen.is-connected .screen-backdrop{opacity:1}
+
+  .statusbar{position:relative;z-index:3;height:34px;padding:11px 24px 0;display:flex;align-items:center;justify-content:space-between;font-size:11.5px;font-weight:600;letter-spacing:.2px;color:#f5f5f7}
+  .sb-right{display:flex;align-items:center;gap:6px}
+  .sb-right svg{height:12px;width:auto;opacity:.9}
+  .battery{display:inline-flex;align-items:center;gap:4px;font-family:var(--mono);font-size:10.5px;font-weight:600}
+  .battery i{width:19px;height:10px;border:1.2px solid rgba(255,255,255,.75);border-radius:2.5px;position:relative;display:inline-block}
+  .battery i::before{content:"";position:absolute;inset:1.5px;right:45%;background:#f5f5f7;border-radius:1px}
+  .battery i::after{content:"";position:absolute;right:-3.5px;top:2.5px;width:2px;height:4px;background:rgba(255,255,255,.75);border-radius:0 1px 1px 0}
+
+  .content{position:relative;z-index:3;padding-top:2px}
+  .heading{padding:0 20px}
+  .heading h1{font-size:32px;line-height:1.04;letter-spacing:-.8px;font-weight:700;margin:0;color:#f5f5f7}
+  .loc{margin-top:2px;font-size:29px;line-height:34px;letter-spacing:-.4px;font-weight:500;color:#b4b4be;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .screen.is-connected .loc{color:#f5f5f7}
+
+  .dial-wrap{position:relative;height:178px;display:flex;justify-content:center;align-items:center}
+  .dial{position:relative;width:178px;height:178px;display:grid;place-items:center}
+  .ring{position:absolute;border-radius:50%;border:1px solid rgba(255,255,255,.08)}
+  .ring.r1{width:172px;height:172px}
+  .ring.r2{width:142px;height:142px}
+  .ring.r3{width:110px;height:110px}
+  .dial-halo{position:absolute;width:132px;height:132px;border-radius:50%;background:radial-gradient(circle,rgba(var(--accent),.22),transparent 68%);filter:blur(10px);transition:background .5s}
+  .orb{
+    position:relative;width:66px;height:66px;border-radius:50%;display:grid;place-items:center;
+    background:radial-gradient(120% 90% at 50% 0%,rgba(255,255,255,.10),transparent 55%),linear-gradient(180deg,rgba(var(--accent),.26),rgba(var(--accent),.14)),#282830;
+    border:1.5px solid rgba(var(--accent),.42);
+    box-shadow:0 0 30px rgba(var(--accent),.30),0 8px 18px rgba(0,0,0,.35);
+    transition:background .45s,border-color .45s,box-shadow .45s;
+  }
+  .orb svg{width:30px;height:30px;color:#f5f5f7}
+  .orb .icon-check{display:none}
+  .screen.is-connected .orb{background:radial-gradient(120% 90% at 50% 0%,rgba(255,255,255,.22),transparent 55%),linear-gradient(180deg,#2fd39c,#0ea371);border-color:rgba(255,255,255,.28);box-shadow:0 0 48px rgba(16,185,129,.42),0 10px 24px rgba(0,0,0,.35)}
+  .screen.is-connected .orb .icon-power{display:none}
+  .screen.is-connected .orb .icon-check{display:block;color:#072016}
+
+  .status-row{padding:0 24px;display:flex;align-items:flex-end;justify-content:space-between}
+  .status-line{display:flex;align-items:center;gap:8px;font-size:13.5px;font-weight:500;color:#c4c4cc;height:19px;white-space:nowrap}
+  .dot{width:8px;height:8px;border-radius:50%;background:rgb(var(--accent));flex:0 0 auto;transition:background .4s}
+  .time-word{font-size:19px;font-weight:500;line-height:1.15;margin-top:1px}
+  .timer{font-family:var(--mono);font-weight:700;font-size:33px;letter-spacing:-1px;line-height:1.02;font-variant-numeric:tabular-nums}
+
+  /* slot + cards */
+  .slot{position:relative;height:212px;margin-top:10px;overflow:hidden}
+  .loc-card{
+    position:absolute;top:0;width:212px;height:212px;border-radius:28px;padding:16px 15px 15px;
+    display:flex;flex-direction:column;justify-content:space-between;
+    background:linear-gradient(180deg,#2f2f38,#26262e);border:1px solid rgba(255,255,255,.06);
+    box-shadow:0 14px 28px rgba(0,0,0,.30);
+  }
+  .loc-card.active{
+    left:50%;transform:translateX(-50%);z-index:2;
+    background:linear-gradient(135deg,#ffb07a 0%,#ff8f56 48%,#f0763d 100%);color:#1a0e06;
+    border-color:rgba(255,255,255,.14);box-shadow:0 18px 36px rgba(249,115,22,.18),0 0 34px rgba(249,115,22,.16);
+  }
+  .screen.is-connected .loc-card.active{
+    background:linear-gradient(135deg,#6ee7b7 0%,#34d399 48%,#10b981 100%);color:#04150d;
+    box-shadow:0 18px 36px rgba(16,185,129,.18),0 0 34px rgba(16,185,129,.16);
+  }
+  .loc-top{display:flex;align-items:flex-start;justify-content:space-between}
+  .flag{width:48px;height:32px;border-radius:10px;overflow:hidden;border:1px solid rgba(255,255,255,.16);box-shadow:0 4px 10px rgba(0,0,0,.30);flex:0 0 auto;background:#222}
+  .loc-card.active .flag{border-color:rgba(26,14,6,.18);background:rgba(255,255,255,.22);box-shadow:0 4px 10px rgba(26,14,6,.16)}
+  .flag svg{width:100%;height:100%;display:block}
+  .chip2{display:inline-flex;align-items:center;gap:6px;background:rgba(255,255,255,.10);color:#e6e6ee;border-radius:99px;padding:6px 10px;font-size:10.5px;font-weight:600;white-space:nowrap}
+  .loc-card.active .chip2{background:rgba(4,21,13,.15);color:#04150d}
+  .chip2 i{width:6px;height:6px;background:currentColor;border-radius:50%;display:inline-block}
+  .loc-bottom small{display:block;font-size:11px;font-weight:500;color:#9a9aa3;margin-bottom:2px}
+  .loc-card.active .loc-bottom small{color:rgba(4,21,13,.62)}
+  .loc-bottom b{display:block;font-size:27px;line-height:1.08;font-weight:700;letter-spacing:-.5px;color:#f5f5f7;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .loc-card.active .loc-bottom b{color:#04150d}
+  .loc-card.peek{opacity:.94;width:204px}
+  .loc-card.peek.left{left:-154px}
+  .loc-card.peek.right{right:-150px}
+  .loc-card.peek .loc-bottom b{font-size:23px;color:#f5f5f7}
+  .loc-card.peek .flag{width:44px;height:29px}
+  .loc-card.peek .chip2{display:none}
+
+  /* ============ NEW: traffic card, same 212 square ============ */
+  .traffic-card{
+    position:absolute;top:0;left:50%;transform:translateX(-50%);width:212px;height:212px;border-radius:28px;
+    padding:14px 13px 12px;display:flex;flex-direction:column;
+    background:
+      radial-gradient(60% 90% at 0% 100%, rgba(52,211,153,.10), transparent 62%),
+      radial-gradient(60% 90% at 100% 0%, rgba(249,115,22,.08), transparent 62%),
+      linear-gradient(180deg,#30303a,#26262e);
+    border:1px solid rgba(52,211,153,.22);
+    box-shadow:0 14px 28px rgba(0,0,0,.34),0 0 26px rgba(16,185,129,.12),inset 0 1px 0 rgba(255,255,255,.06);
+    opacity:0;visibility:hidden;
+  }
+  @keyframes trafficIn{
+    0%{opacity:0;transform:translateX(calc(-50% - 36px)) scale(.84)}
+    62%{opacity:1;transform:translateX(calc(-50% + 2px)) scale(1.005)}
+    100%{opacity:1;transform:translateX(-50%) scale(1)}
+  }
+  .slot.live .traffic-card{visibility:visible;opacity:1;z-index:3;animation:trafficIn 650ms cubic-bezier(.22,1,.36,1) both}
+  /* while the traffic card holds the centre, the winner card slides to the left peek */
+  .slot.live .loc-card.active{left:-104px;transform:none;width:204px;opacity:.94;z-index:1}
+  .slot.live .loc-card.active .loc-top{flex-direction:row-reverse;width:100%}
+  .slot.live .loc-card.active .loc-bottom{display:none}
+  .slot.live .loc-card.active .chip2{display:none}
+  .tc-head{display:flex;align-items:center;justify-content:space-between;height:18px;flex:0 0 auto}
+  .tc-cap{display:inline-flex;align-items:center;gap:5px;font-family:var(--mono);font-size:9.5px;font-weight:700;letter-spacing:1.15px;color:#8fe3c3;text-transform:uppercase;white-space:nowrap}
+  .tc-cap svg{width:10px;height:10px;color:#34d399}
+  .tc-pill{display:inline-flex;align-items:center;gap:4px;font-family:var(--mono);font-size:8px;font-weight:700;letter-spacing:.5px;padding:3px 6px;border-radius:99px;background:rgba(52,211,153,.12);border:1px solid rgba(52,211,153,.26);color:#8fe3c3;white-space:nowrap}
+  .tc-pill i{width:4px;height:4px;border-radius:50%;background:#34d399;box-shadow:0 0 6px rgba(52,211,153,.8)}
+  .tc-timer{flex:0 0 auto;margin-top:6px;display:flex;align-items:baseline;justify-content:space-between}
+  .tc-timer .cap{font-family:var(--mono);font-size:8px;font-weight:600;letter-spacing:1px;color:#8b8b97}
+  .tc-timer .val{font-family:var(--mono);font-size:20px;font-weight:700;letter-spacing:-.5px;color:#f5f5f7;font-variant-numeric:tabular-nums}
+  .tc-rule{height:1px;background:rgba(255,255,255,.075);margin:7px 0 6px;flex:0 0 auto}
+  .tc-metric{display:flex;flex-direction:column;justify-content:center;gap:1px;flex:1 1 0;min-height:0}
+  .tc-line1{display:flex;align-items:center;justify-content:space-between;gap:6px;height:18px}
+  .tc-dir{display:inline-flex;align-items:center;gap:5px;min-width:0}
+  .tc-arrow{width:17px;height:17px;border-radius:6px;display:grid;place-items:center;font-family:var(--mono);font-size:10.5px;font-weight:800;line-height:1;flex:0 0 auto}
+  .tc-metric.down .tc-arrow{background:rgba(52,211,153,.13);color:#34d399;border:1px solid rgba(52,211,153,.22)}
+  .tc-metric.up .tc-arrow{background:rgba(249,115,22,.13);color:#fb923c;border:1px solid rgba(253,151,80,.24)}
+  .tc-label{font-family:var(--mono);font-size:8.5px;font-weight:700;letter-spacing:.85px;color:#9a9aa6;text-transform:uppercase;white-space:nowrap}
+  .tc-speed{font-family:var(--mono);font-size:13px;font-weight:700;letter-spacing:-.2px;color:#f5f5f7;white-space:nowrap;font-variant-numeric:tabular-nums}
+  .tc-total{font-size:9.5px;font-weight:500;line-height:1.3;color:#8f8f9c;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;direction:ltr;text-align:left;padding-left:22px}
+  .tc-total b{font-family:var(--mono);font-weight:600;color:#c9c9d3}
+  .slot.live .traffic-card.is-error{border-color:rgba(239,68,68,.28);box-shadow:0 14px 28px rgba(0,0,0,.34),inset 0 1px 0 rgba(255,255,255,.06)}
+  .slot.live .traffic-card.is-error .tc-pill{background:rgba(239,68,68,.12);border-color:rgba(239,68,68,.26);color:#fca5a5}
+  .slot.live .traffic-card.is-error .tc-pill i{background:#f87171;box-shadow:none}
+  .tc-error{display:none;flex:1 1 auto;flex-direction:column;justify-content:center;align-items:center;gap:6px;text-align:center}
+  .tc-error svg{width:18px;height:18px;color:#9a9aa6}
+  .tc-error span{font-size:10.5px;line-height:1.45;color:#b9b9c4;padding:0 6px}
+  .slot.live .traffic-card.is-error .tc-metric{display:none}
+  .slot.live .traffic-card.is-error .tc-error{display:flex}
+
+  /* radar slot (demo only) */
+  .radar{position:absolute;inset:0;border-radius:28px;padding:13px 14px 11px;display:flex;flex-direction:column;
+    background:linear-gradient(160deg,rgba(245,158,11,.14),#2a2a33 45%,#24242c);
+    border:1px solid rgba(245,158,11,.28);box-shadow:0 14px 28px rgba(0,0,0,.32);
+    opacity:0;visibility:hidden;transition:opacity .25s ease}
+  .slot.radar-mode .radar{opacity:1;visibility:visible}
+  .route-head{display:flex;align-items:center;justify-content:space-between;height:18px;flex:0 0 auto}
+  .mono-cap{font-family:var(--mono);font-size:9.5px;font-weight:600;letter-spacing:1.15px;color:#c7c7d2;text-transform:uppercase}
+  .scan-pill{display:inline-flex;align-items:center;gap:5px;font-family:var(--mono);font-size:8.5px;font-weight:700;padding:3px 7px;border-radius:99px;background:rgba(245,158,11,.13);border:1px solid rgba(245,158,11,.24);color:#f6c177}
+  .scan-pill i{width:4px;height:4px;border-radius:50%;background:#f59e0b}
+  .nodes{display:grid;grid-template-columns:repeat(4,1fr);gap:7px;margin-top:9px;flex:1 1 auto;align-content:center}
+  .node{display:flex;flex-direction:column;align-items:center;gap:3px;opacity:.5}
+  .node .nf{width:36px;height:24px;border-radius:6px;overflow:hidden;border:1px solid rgba(255,255,255,.12)}
+  .node .nf svg{width:100%;height:100%;display:block}
+  .node b{font-family:var(--mono);font-size:9px;font-weight:500;color:#9a9aa6}
+  .route-foot{display:flex;align-items:center;gap:8px;height:16px;flex:0 0 auto}
+  .phase{display:inline-flex;align-items:center;gap:6px;font-size:10.5px;color:#b9b9c4;white-space:nowrap}
+  .phase-spark{width:5px;height:5px;border-radius:50%;background:#f6a723}
+  .bar{flex:1 1 auto;height:3px;border-radius:99px;background:rgba(255,255,255,.08);overflow:hidden;min-width:26px}
+  .bar i{display:block;height:100%;width:35%;border-radius:99px;background:linear-gradient(90deg,#f59e0b,#fbbf24);transition:width .4s linear}
+  .ranked{display:none;flex:1 1 auto;flex-direction:column;justify-content:center;gap:2px;margin-top:6px;min-height:0}
+  .slot.radar-mode.ranked-mode .nodes{display:none}
+  .slot.radar-mode.ranked-mode .ranked{display:flex}
+  .rank-row{display:flex;align-items:center;gap:8px;height:26px;padding:0 6px;border-radius:9px;border:1px solid transparent}
+  .rank-row .rk{width:17px;height:17px;border-radius:6px;display:grid;place-items:center;flex:0 0 auto;font-family:var(--mono);font-size:9.5px;font-weight:700;color:#a9a9b4;background:rgba(255,255,255,.06)}
+  .rank-row .flag-s{width:24px;height:16px;border-radius:4.5px;overflow:hidden;flex:0 0 auto}
+  .rank-row .flag-s svg{width:100%;height:100%;display:block}
+  .rank-row .name{font-size:11.5px;font-weight:600;color:#e9e9ee;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .rank-row .lat{font-family:var(--mono);font-size:10px;color:#c7d2cd;white-space:nowrap}
+  .rank-row.first{background:rgba(245,158,11,.13);border-color:rgba(245,158,11,.35)}
+  .rank-row.first .rk{background:#f59e0b;color:#1b1203}
+  .rank-row.first .lat{color:#ffd79a;font-weight:700}
+
+  .dock{position:absolute;left:14px;right:14px;bottom:22px;height:58px;border-radius:24px;background:rgba(20,20,24,.92);border:1px solid rgba(255,255,255,.07);display:flex;align-items:center;gap:6px;padding:5px;z-index:6}
+  .dock-item{height:48px;border-radius:20px;display:flex;align-items:center;justify-content:center;gap:8px;color:#9a9aa3;font-size:12.5px;font-weight:600;flex:1}
+  .dock-item svg{width:18px;height:18px}
+  .dock-item.active{background:#f4f4f4;color:#101014;flex:1.25}
+  .dock-item.icon-only{flex:0 0 48px;background:#32323c;border-radius:24px}
+  .homebar{position:absolute;left:0;right:0;bottom:10px;display:flex;justify-content:center;gap:44px;z-index:7;opacity:.8}
+  .homebar span{width:14px;height:14px;border:1.6px solid #c9c9d2;border-radius:3px}
+  .homebar span.circle{border-radius:50%}
+  .homebar span.chev{width:9px;height:9px;border:0;border-left:1.6px solid #c9c9d2;border-bottom:1.6px solid #c9c9d2;transform:rotate(45deg);margin-top:3px}
+
+  .progress-track{height:4px;border-radius:99px;background:rgba(255,255,255,.08);overflow:hidden;margin-top:6px;max-width:390px;width:100%}
+  .progress-track i{display:block;height:100%;width:0%;border-radius:99px;background:linear-gradient(90deg,#f59e0b,#fbbf24);transition:width .15s linear}
+  .progress-track.done i{background:linear-gradient(90deg,#34d399,#10b981)}
+  .timeline-status{display:flex;align-items:center;gap:8px;margin-top:8px;font-size:12px;color:var(--soft)}
+  .timeline-status .t-dot{width:7px;height:7px;border-radius:50%;background:#f59e0b;flex:0 0 auto}
+  .timeline-status .t-dot.green{background:#34d399;box-shadow:0 0 8px rgba(52,211,153,.6)}
+
+  @media (max-width:1000px){
+    .section{grid-template-columns:1fr;gap:26px}
+    .stage{position:static;order:-1}
+    .notes{order:2}
+  }
+  @media (max-width:460px){
+    .wrap{padding:20px 14px 32px}
+    .phone{transform:scale(.86);transform-origin:top center;margin-bottom:-110px}
+  }
+  @media (prefers-reduced-motion:reduce){
+    .screen *{transition:none!important;animation:none!important}
+  }
+</style>
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="f-de" viewBox="0 0 30 20"><rect width="30" height="6.67" fill="#111"/><rect y="6.67" width="30" height="6.66" fill="#DD0000"/><rect y="13.33" width="30" height="6.67" fill="#FFCE00"/></symbol>
+    <symbol id="f-it" viewBox="0 0 30 20"><rect width="10" height="20" fill="#009246"/><rect x="10" width="10" height="20" fill="#fff"/><rect x="20" width="10" height="20" fill="#CE2B37"/></symbol>
+    <symbol id="f-fr" viewBox="0 0 30 20"><rect width="10" height="20" fill="#0055A4"/><rect x="10" width="10" height="20" fill="#fff"/><rect x="20" width="10" height="20" fill="#EF4135"/></symbol>
+    <symbol id="f-uk" viewBox="0 0 30 20"><rect width="30" height="20" fill="#012169"/><path d="M0 0L30 20M30 0L0 20" stroke="#fff" stroke-width="4"/><path d="M0 0L30 20M30 0L0 20" stroke="#C8102E" stroke-width="2"/><path d="M15 0v20M0 10h30" stroke="#fff" stroke-width="6"/><path d="M15 0v20M0 10h30" stroke="#C8102E" stroke-width="3.4"/></symbol>
+    <symbol id="f-se" viewBox="0 0 30 20"><rect width="30" height="20" fill="#006AA7"/><rect x="8.5" width="5" height="20" fill="#FECC02"/><rect y="7.5" width="30" height="5" fill="#FECC02"/></symbol>
+    <symbol id="f-es" viewBox="0 0 30 20"><rect width="30" height="5" fill="#AA151B"/><rect y="5" width="30" height="10" fill="#F1BF00"/><rect y="15" width="30" height="5" fill="#AA151B"/></symbol>
+    <symbol id="f-nl" viewBox="0 0 30 20"><rect width="30" height="6.67" fill="#AE1C28"/><rect y="6.67" width="30" height="6.66" fill="#fff"/><rect y="13.33" width="30" height="6.67" fill="#21468B"/></symbol>
+    <symbol id="f-fi" viewBox="0 0 30 20"><rect width="30" height="20" fill="#fff"/><rect x="8.5" width="5" height="20" fill="#002F6C"/><rect y="7.5" width="30" height="5" fill="#002F6C"/></symbol>
+    <symbol id="f-auto" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="#1b1b21" stroke="#8f8f9c" stroke-width="1.6"/><path d="M3.4 12h17.2M12 3.2c2.6 2.4 4 5.5 4 8.8s-1.4 6.4-4 8.8c-2.6-2.4-4-5.5-4-8.8s1.4-6.4 4-8.8z" fill="none" stroke="#8f8f9c" stroke-width="1.4"/></symbol>
+  </defs>
+</svg>
+
+<div class="wrap">
+  <header class="page-head">
+    <div class="eyebrow">Brick VPN · Home · Traffic card concept</div>
+    <h1>ایدهٔ شما: همهٔ ترافیک در یک کارت، هم‌اندازهٔ بقیهٔ کارت‌های Home</h1>
+    <p class="lede">ترافیک از دو ردیف پایین صفحه بیرون می‌آید و در یک کارت ۲۱۲×۲۱۲ مثل کارت‌های کشور می‌نشیند. این کارت بعد از تمام شدن مرحلهٔ اتصال (اسکن رادار ← جدول رتبه‌بندی ← انتخاب سرور) با یک ترنزیشن ۶۵۰ میلی‌ثانیه‌ای وارد ردیف می‌شود و کنار کارت سرور می‌ایستد. فقط طراحی است؛ کدی از اپ تغییر نکرده.</p>
+  </header>
+
+  <section class="section">
+    <div class="notes">
+      <div>
+        <div class="sec-kicker">۰۲ · Traffic in the card row</div>
+        <h2 class="sec-title">کارت ترافیک: یک نگاه، چهار عدد</h2>
+        <p class="sec-lede">همان دادهٔ قبلی، بدون شلوغی: وضعیت، زمان نشست، سرعت لحظه‌ای و مجموع هر جهت. فقط یک کارت بازسازی می‌شود، نه کل صفحه.</p>
+      </div>
+
+      <article class="note">
+        <h3><span class="num">۱</span> چیدمان کارت</h3>
+        <p>بالای کارت برچسب <span class="code">TRAFFIC</span> و یک پیل سبز <span class="code">LIVE</span> است. زیرش یک خط تایمر نشست <span class="code">SESSION 00:00:23</span>. دو بلوک متقارن هم زیر هم می‌آیند: <b>Download</b> با لهجهٔ سبز و <b>Upload</b> با لهجهٔ نارنجی؛ هر کدام یک عدد سرعت بزرگ و یک خط مجموع از لحظهٔ اتصال.</p>
+        <div class="pill-row">
+          <span class="chip"><i></i>↓ Download · سرعت + مجموع</span>
+          <span class="chip warn"><i></i>↑ Upload · سرعت + مجموع</span>
+          <span class="chip cyan"><i></i>ریست در هر قطع/اتصال</span>
+        </div>
+      </article>
+
+      <article class="note">
+        <h3><span class="num">۲</span> ترنزیشن ورود</h3>
+        <p>کارت در حالت قطع در ردیف نیست. وقتی دکمهٔ اتصال زده می‌شود، اول رادار اسکن می‌کند، بعد جدول رتبه‌بندی ۴ ثانیه می‌ماند و کارت برنده وسط می‌آید؛ بعد از آن کارت ترافیک با fade + slide + scale در ۶۵۰ میلی‌ثانیه وارد می‌شود و وسط ردیف می‌ایستد، و کارت برنده به peek چپ می‌رود. با یک سوایپ می‌شود برگشت. با قطع اتصال هم کارت بیرون می‌رود و دفعهٔ بعد از صفر وارد می‌شود.</p>
+        <p>در پیاده‌سازی، کاروسل هم همان حرکت را می‌کند: کارت ترافیک دقیقاً یک بار وسط می‌آید و بقیهٔ کارت‌ها peek می‌شوند؛ بعد از آن کنترل کامل دست کاربر است و هیچ اسکرول خودکاری دوباره رخ نمی‌دهد.</p>
+        <small>با «پخش دمو» کل مسیر را ببینید؛ سه دکمهٔ بالا هم هر حالت را جدا نشان می‌دهند.</small>
+      </article>
+
+      <article class="note">
+        <h3><span class="num">۳</span> پرفورمنس و امنیت</h3>
+        <p>کارت یک ویجت برگ (leaf) است: فقط خودش با هر تیک آمار بازسازی می‌شود و صفحهٔ Home دست نمی‌خورد. اعداد با فونت مونو و <span class="code">tabular-nums</span> قفل می‌شوند تا با تغییر سرعت نلرزند. انیمیشن ورود فقط یک‌بار و روی transform/opacity است (بدون سایهٔ متحرک) و با «کاهش حرکت» سیستم خاموش می‌شود.</p>
+        <p>امنیتی: هیچ permission، درخواست شبکه یا منبع دادهٔ جدید لازم نیست. کارت همان اعداد محلی موتور VPN را نشان می‌دهد؛ IP، نام هاست و مسیر سرور نه ذخیره می‌شود نه جایی فرستاده می‌شود.</p>
+        <p>حذف می‌شود: ردیف‌های <span class="code">ThroughputReadout</span> و <span class="code">SessionInfoPanel</span> پایین صفحه، چون محتوایشان کامل به این کارت منتقل شده است.</p>
+      </article>
+
+      <p class="foot">فایل ماکاپ: <code>docs/design/traffic-card-carousel-mockup.html</code> · جای کارت در ردیف: بلافاصله بعد از کارت Smart Auto و قبل از کارت Top Routes.</p>
+    </div>
+
+    <div class="stage">
+      <div class="controls">
+        <div class="seg" role="group" aria-label="States">
+          <button type="button" data-state="live" class="on">وصل شد (کارت وارد)</button>
+          <button type="button" data-state="off">قطع</button>
+          <button type="button" data-state="error">خطای آمار</button>
+        </div>
+        <button type="button" class="btn" id="playDemo">پخش دمو</button>
+      </div>
+
+      <div class="phone">
+        <div class="screen" id="screen">
+          <div class="screen-backdrop"></div>
+
+          <div class="statusbar">
+            <span>3:06</span>
+            <span class="sb-right">
+              <svg viewBox="0 0 22 14" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><path d="M2 11l9-9 9 9"/><path d="M5 14l6-6 6 6" opacity=".55"/></svg>
+              <svg viewBox="0 0 18 14" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><path d="M1.5 5.5a11 11 0 0 1 15 0"/><path d="M4.5 8.5a6.6 6.6 0 0 1 9 0"/><circle cx="9" cy="11.6" r="1" fill="currentColor" stroke="none"/></svg>
+              <span class="battery">67% <i></i></span>
+            </span>
+          </div>
+
+          <div class="content">
+            <div class="heading">
+              <h1>Connect to<br>Network</h1>
+              <div class="loc" id="loc">Auto</div>
+            </div>
+
+            <div class="dial-wrap">
+              <div class="dial">
+                <span class="ring r1"></span><span class="ring r2"></span><span class="ring r3"></span>
+                <span class="dial-halo"></span>
+                <span class="orb" aria-hidden="true">
+                  <svg class="icon-power" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"><path d="M12 3.5v8"/><path d="M6.4 6.8a8 8 0 1 0 11.2 0"/></svg>
+                  <svg class="icon-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.8l7 2.8v5.6c0 4.4-2.9 7.7-7 9.2-4.1-1.5-7-4.8-7-9.2V5.6l7-2.8z"/><path d="M9 11.7l2.2 2.2 4-4.2"/></svg>
+                </span>
+              </div>
+            </div>
+
+            <div class="status-row">
+              <div>
+                <div class="status-line"><span class="dot"></span><span id="status">Connected</span></div>
+                <div class="time-word">Time</div>
+              </div>
+              <div class="timer" id="timer">00:00:23</div>
+            </div>
+
+            <div class="slot" id="slot">
+              <!-- radar (demo only) -->
+              <div class="radar">
+                <div class="route-head">
+                  <span class="mono-cap">Auto Route</span>
+                  <span class="scan-pill"><i></i><span id="scanCount">3 of 8</span></span>
+                </div>
+                <div class="nodes">
+                  <div class="node"><span class="nf"><svg><use href="#f-de"/></svg></span><b>1.07s</b></div>
+                  <div class="node"><span class="nf"><svg><use href="#f-uk"/></svg></span><b>1.10s</b></div>
+                  <div class="node"><span class="nf"><svg><use href="#f-se"/></svg></span><b>1.16s</b></div>
+                  <div class="node"><span class="nf"><svg><use href="#f-it"/></svg></span><b>1.16s</b></div>
+                  <div class="node"><span class="nf"><svg><use href="#f-nl"/></svg></span><b>···</b></div>
+                  <div class="node"><span class="nf"><svg><use href="#f-fr"/></svg></span><b>···</b></div>
+                  <div class="node"><span class="nf"><svg><use href="#f-es"/></svg></span><b>···</b></div>
+                  <div class="node"><span class="nf"><svg><use href="#f-fi"/></svg></span><b>···</b></div>
+                </div>
+                <div class="ranked">
+                  <div class="rank-row first"><span class="rk">1</span><span class="flag-s"><svg><use href="#f-de"/></svg></span><span class="name">Germany</span><span class="lat">1.07s</span></div>
+                  <div class="rank-row"><span class="rk">2</span><span class="flag-s"><svg><use href="#f-uk"/></svg></span><span class="name">United Kingdom</span><span class="lat">1.10s</span></div>
+                  <div class="rank-row"><span class="rk">3</span><span class="flag-s"><svg><use href="#f-se"/></svg></span><span class="name">Sweden</span><span class="lat">1.16s</span></div>
+                  <div class="rank-row"><span class="rk">4</span><span class="flag-s"><svg><use href="#f-it"/></svg></span><span class="name">Italy</span><span class="lat">1.16s</span></div>
+                </div>
+                <div class="route-foot">
+                  <span class="phase"><span class="phase-spark"></span><span id="phaseText">Testing 8 routes…</span></span>
+                  <span class="bar"><i id="barFill"></i></span>
+                </div>
+              </div>
+
+              <!-- NEW traffic card -->
+              <div class="traffic-card" id="trafficCard">
+                <div class="tc-head">
+                  <span class="tc-cap">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M4 18l4-5 3 2 4-6 5 3"/><path d="M3 21h18"/></svg>
+                    Traffic
+                  </span>
+                  <span class="tc-pill"><i></i>Live</span>
+                </div>
+                <div class="tc-timer">
+                  <span class="cap">SESSION</span>
+                  <span class="val" id="tcTimer">00:00:23</span>
+                </div>
+                <div class="tc-rule"></div>
+                <div class="tc-metric down">
+                  <div class="tc-line1">
+                    <span class="tc-dir"><span class="tc-arrow">↓</span><span class="tc-label">Download</span></span>
+                    <span class="tc-speed" id="tcDown">12.4 MiB/s</span>
+                  </div>
+                  <div class="tc-total"><b id="tcDownTotal">310.0 MiB</b> total</div>
+                </div>
+                <div class="tc-metric up">
+                  <div class="tc-line1">
+                    <span class="tc-dir"><span class="tc-arrow">↑</span><span class="tc-label">Upload</span></span>
+                    <span class="tc-speed" id="tcUp">2.1 MiB/s</span>
+                  </div>
+                  <div class="tc-total"><b id="tcUpTotal">42.1 MiB</b> total</div>
+                </div>
+                <div class="tc-error">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 4v9"/><circle cx="12" cy="18" r="1"/><circle cx="12" cy="12" r="9"/></svg>
+                  <span>Traffic stats unavailable</span>
+                </div>
+              </div>
+
+              <!-- location cards -->
+              <div class="loc-card active" id="activeCard">
+                <div class="loc-top">
+                  <span class="flag"><svg id="activeFlag" viewBox="0 0 30 20"><use href="#f-de"/></svg></span>
+                  <span class="chip2"><i></i><span id="activeChip">Connected</span></span>
+                </div>
+                <div class="loc-bottom"><small>Location</small><b id="activeName">Germany</b></div>
+              </div>
+              <div class="loc-card peek right">
+                <div class="loc-top"><span class="flag"><svg><use href="#f-fr"/></svg></span></div>
+                <div class="loc-bottom"><small>Location</small><b>France</b></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="dock">
+            <div class="dock-item active">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10.5L12 4l8 6.5V20h-5v-5.5h-6V20H4z"/></svg>
+              Home
+            </div>
+            <div class="dock-item">Servers</div>
+            <div class="dock-item icon-only">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v2.4M12 18.8v2.4M21.2 12h-2.4M5.2 12H2.8M18.5 5.5l-1.7 1.7M7.2 16.8l-1.7 1.7M18.5 18.5l-1.7-1.7M7.2 7.2L5.5 5.5" stroke-linecap="round"/></svg>
+            </div>
+          </div>
+          <div class="homebar"><span></span><span class="circle"></span><span class="chev"></span></div>
+        </div>
+      </div>
+
+      <div class="progress-track" id="progress"><i></i></div>
+      <div class="timeline-status"><span class="t-dot" id="tlDot"></span><span id="tlText">حالت وصل‌شده: کارت ترافیک کنار کارت سرور ایستاده است.</span></div>
+    </div>
+  </section>
+</div>
+
+<script>
+(function(){
+  const screen = document.getElementById('screen');
+  const slot = document.getElementById('slot');
+  const trafficCard = document.getElementById('trafficCard');
+  const statusEl = document.getElementById('status');
+  const timerEl = document.getElementById('timer');
+  const tcTimer = document.getElementById('tcTimer');
+  const loc = document.getElementById('loc');
+  const activeName = document.getElementById('activeName');
+  const activeFlagUse = document.querySelector('#activeFlag use');
+  const activeChip = document.getElementById('activeChip');
+  const progress = document.getElementById('progress');
+  const tlDot = document.getElementById('tlDot');
+  const tlText = document.getElementById('tlText');
+  const phaseText = document.getElementById('phaseText');
+  const scanCount = document.getElementById('scanCount');
+  const barFill = document.getElementById('barFill');
+
+  const segments = Array.from(document.querySelectorAll('.seg button[data-state]'));
+  const playBtn = document.getElementById('playDemo');
+  const demoTimers = [];
+  let seconds = 23;
+  let tick = null;
+  let running = false;
+
+  const DEBUG = new URLSearchParams(location.search).get('state');
+  const PHASE = new URLSearchParams(location.search).get('phase');
+
+  function fmt(total){
+    const h = String(Math.floor(total / 3600)).padStart(2,'0');
+    const m = String(Math.floor((total % 3600) / 60)).padStart(2,'0');
+    const s = String(total % 60).padStart(2,'0');
+    return h + ':' + m + ':' + s;
+  }
+
+  function stopTimer(){
+    if (tick) { clearInterval(tick); tick = null; }
+  }
+
+  function startTimer(initial){
+    stopTimer();
+    seconds = initial;
+    timerEl.textContent = fmt(seconds);
+    tcTimer.textContent = fmt(seconds);
+    tick = setInterval(function(){
+      seconds += 1;
+      timerEl.textContent = fmt(seconds);
+      tcTimer.textContent = fmt(seconds);
+    }, 1000);
+  }
+
+  function setRadar(mode){
+    slot.classList.toggle('radar-mode', mode === 'scan' || mode === 'ranked');
+    slot.classList.toggle('ranked-mode', mode === 'ranked');
+  }
+
+  function clearCardStyles(){
+    trafficCard.style.animation = 'none';
+    trafficCard.style.visibility = 'hidden';
+    trafficCard.style.opacity = '0';
+  }
+
+  function enterCard(){
+    trafficCard.style.visibility = 'visible';
+    trafficCard.style.opacity = '1';
+    trafficCard.style.animation = 'none';
+    void trafficCard.offsetWidth;
+    trafficCard.style.animation = '';
+  }
+
+  function resetTo(state){
+    stopTimer();
+    running = false;
+    slot.classList.remove('live','radar-mode','ranked-mode');
+    trafficCard.classList.remove('is-error');
+    clearCardStyles();
+    progress.classList.remove('done');
+    progress.firstElementChild.style.width = '0%';
+    tlDot.classList.remove('green');
+    loc.textContent = 'Auto';
+    activeName.textContent = 'Auto';
+    activeFlagUse.setAttribute('href', '#f-auto');
+    activeChip.textContent = 'Selected';
+
+    if (state === 'off') {
+      screen.classList.remove('is-connected');
+      statusEl.textContent = 'Disconnected';
+      timerEl.textContent = '00:00:00';
+      tlText.textContent = 'قطع: کارت ترافیک در ردیف نیست؛ با اتصال دوباره از صفر وارد می‌شود.';
+    } else if (state === 'live' || state === 'error') {
+      screen.classList.add('is-connected');
+      statusEl.textContent = 'Connected';
+      loc.textContent = 'Germany';
+      activeName.textContent = 'Germany';
+      activeFlagUse.setAttribute('href', '#f-de');
+      activeChip.textContent = 'Connected';
+      startTimer(23);
+      if (state === 'error') trafficCard.classList.add('is-error');
+      slot.classList.add('live');
+      enterCard();
+      tlDot.classList.add('green');
+      tlText.textContent = state === 'error'
+        ? 'خطای آمار: کارت با پیام کوتاه می‌ماند، وضعیت اتصال دست نمی‌خورد.'
+        : 'وصل‌شده: کارت ترافیک وارد شد و کنار کارت سرور ایستاد.';
+    }
+    segments.forEach(function(btn){
+      btn.classList.toggle('on', btn.dataset.state === state);
+    });
+  }
+
+  segments.forEach(function(btn){
+    btn.addEventListener('click', function(){ resetTo(btn.dataset.state); });
+  });
+
+  function clearTimers(){
+    demoTimers.forEach(clearTimeout);
+    demoTimers.length = 0;
+  }
+
+  function later(fn, ms){
+    demoTimers.push(setTimeout(fn, ms));
+  }
+
+  function playDemo(){
+    clearTimers();
+    resetTo('off');
+    running = true;
+    screen.classList.remove('is-connected');
+    statusEl.textContent = 'Connecting';
+    loc.textContent = 'Auto';
+    activeChip.textContent = 'Selected';
+    tlDot.classList.remove('green');
+    activeName.textContent = 'Auto';
+    activeFlagUse.setAttribute('href', '#f-auto');
+    setRadar('scan');
+    scanCount.textContent = '0 of 8';
+    barFill.style.width = '12%';
+    phaseText.textContent = 'Testing 8 routes…';
+    tlText.textContent = 'اتصال: اسکن ۸ مسیر شروع شد…';
+
+    later(function(){
+      scanCount.textContent = '4 of 8';
+      barFill.style.width = '52%';
+      phaseText.textContent = 'Testing 8 routes…';
+      tlText.textContent = 'اسکن مسیرها ادامه دارد…';
+    }, 700);
+
+    later(function(){
+      scanCount.textContent = '8 of 8';
+      barFill.style.width = '100%';
+      setRadar('ranked');
+      phaseText.textContent = 'Germany · 1st · 1.07s';
+      tlText.textContent = 'جدول رتبه‌بندی: ۴ ثانیه روی صفحه می‌ماند.';
+      progress.firstElementChild.style.width = '45%';
+    }, 1900);
+
+    later(function(){
+      progress.firstElementChild.style.width = '72%';
+      tlText.textContent = 'مکث جدول رتبه‌بندی…';
+    }, 4200);
+
+    later(function(){
+      setRadar('none');
+      screen.classList.add('is-connected');
+      statusEl.textContent = 'Connected';
+      loc.textContent = 'Germany';
+      activeName.textContent = 'Germany';
+      activeFlagUse.setAttribute('href', '#f-de');
+      activeChip.textContent = 'Connected';
+      startTimer(1);
+      tlText.textContent = 'کارت برنده وسط آمد؛ ترنزیشن به کارت ترافیک.';
+      progress.firstElementChild.style.width = '88%';
+    }, 5900);
+
+    later(function(){
+      slot.classList.add('live');
+      enterCard();
+      tlDot.classList.add('green');
+    }, 6050);
+
+    later(function(){
+      progress.firstElementChild.style.width = '100%';
+      progress.classList.add('done');
+      tlText.textContent = 'تمام: کارت ترافیک وارد شد و کنار کارت سرور ایستاد.';
+      running = false;
+    }, 6900);
+  }
+
+  playBtn.addEventListener('click', function(){
+    if (running) { clearTimers(); resetTo('off'); return; }
+    playDemo();
+  });
+
+  if (PHASE === 'ranked') {
+    screen.classList.add('is-connected');
+    statusEl.textContent = 'Connecting';
+    startTimer(0);
+    setRadar('ranked');
+    loc.textContent = 'Germany';
+    activeName.textContent = 'Germany';
+    activeFlagUse.setAttribute('href', '#f-de');
+    activeChip.textContent = 'Selected';
+    phaseText.textContent = 'Germany · 1st · 1.07s';
+    barFill.style.width = '100%';
+    tlText.textContent = 'جدول رتبه‌بندی روی صفحه است.';
+  } else if (PHASE === 'scan') {
+    screen.classList.remove('is-connected');
+    statusEl.textContent = 'Connecting';
+    startTimer(0);
+    setRadar('scan');
+    activeName.textContent = 'Auto';
+    activeFlagUse.setAttribute('href', '#f-auto');
+    activeChip.textContent = 'Selected';
+    tlText.textContent = 'در حال تست مسیرها…';
+  } else {
+    resetTo(DEBUG === 'off' ? 'off' : (DEBUG === 'error' ? 'error' : 'live'));
+  }
+})();
+</script>
+</body>
+</html>

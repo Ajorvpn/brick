@@ -34,7 +34,6 @@ Powered by the embedded, R8-hardened native Sing-box core engine:
 
 ### Server & Subscription Ingestion
 - **Manual URI Ingestion:** Paste standard share links (`vless://`, `vmess://`, `trojan://`, `ss://`, `hysteria2://`, `tuic://`, `wireguard://`, `amneziawg://`) with an $O(1)$ 8,256-character denial-of-service memory cap.
-- **Optical QR Code Scanning:** Fast, privacy-preserving in-memory optical QR scanning via Google ML Kit Barcode Scanning and CameraX (`mobile_scanner`). Frames are processed strictly in RAM and never written to disk or transmitted over the network.
 - **HTTPS-Only Subscription Feeds:** Fetch subscription configurations over TLS with redirect-downgrade blocking (HTTP downgrade prevention), 5 MiB stream size capping, resilient partial-success parsing, background refresh, and cascading deletion.
 
 ### Resilience & Leak Prevention
@@ -47,7 +46,7 @@ Powered by the embedded, R8-hardened native Sing-box core engine:
 ### Security Hardening & Zero-Leak Privacy Safeguards
 - **Hardware-Backed Keystore Encryption:** All sensitive profile fields (passwords, private keys, preshared keys, Reality public keys/short IDs, obfuscation credentials, and subscription URLs) are encrypted at rest with AES-256-GCM (`enc:v1:`) backed by the Android Keystore system.
 - **3-Surface Log Redaction:** Monorepo-wide `LogRedactor` sanitizes credentials, URIs, UUIDs, external IPv4/IPv6 addresses, and domain names across (1) Live UI viewer (`LiveLogsScreen`), (2) Clipboard export (`logs_copy_button` with non-dismissible confirmation dialog), and (3) On-disk diagnostic cache (`cache/brick_vpn_live.log` bounded to 1000 lines / 512 KB).
-- **ProGuard / R8 Hardening:** All release builds are minified and obfuscated with R8, retaining only required JNI entry points for gomobile, libbox, and ML Kit Barhopper.
+- **ProGuard / R8 Hardening:** All release builds are minified and obfuscated with R8, retaining only required JNI entry points for gomobile and libbox.
 
 ---
 
@@ -108,7 +107,7 @@ adb install -r app-arm64-v8a-release.apk
 
 ### Step 3: Grant System VPN Permission
 1. Open **Brick VPN**.
-2. Add your server profile (paste URI, scan QR code, or import subscription URL).
+2. Add your server profile (paste URI or import subscription URL).
 3. Tap **Connect**.
 4. When Android displays the system connection request dialog (`"Brick VPN wants to set up a VPN connection that allows it to monitor network traffic"`), tap **OK** / **Accept**. Android will display the key icon in the status bar indicating the secure tunnel is active.
 
