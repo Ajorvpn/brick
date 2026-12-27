@@ -601,7 +601,7 @@ void main() {
         overrides: _serversOverrides(serversEngine, _seedHierarchy()),
       );
       expect(
-        find.bySemanticsLabel(RegExp('Smart Auto')),
+        find.bySemanticsLabel(RegExp('Auto')),
         findsWidgets,
         reason: 'The Smart Auto location control must expose its name',
       );

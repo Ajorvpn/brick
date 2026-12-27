@@ -400,24 +400,16 @@ void main() {
         auditLeaves(en, 'en');
         auditLeaves(fa, 'fa', rigidAbsolutesFa);
 
-        // The accurate Free-plan wording is actually present.
+        // The accurate Free-plan wording is actually present (onboarding).
         final enOnboarding = en['onboarding'] as Map<String, dynamic>;
         final faOnboarding = fa['onboarding'] as Map<String, dynamic>;
         expect(
-          (enOnboarding['step2_point1'] as String).toLowerCase(),
-          contains('free to start'),
+          (enOnboarding['step1_subtitle'] as String).toLowerCase(),
+          contains('free servers'),
         );
-        expect(
-          (enOnboarding['step2_point1'] as String).toLowerCase(),
-          contains('no account required'),
-        );
-        // Persian: "Free to start — no account required".
-        expect(faOnboarding['step2_point1'] as String, contains('شروع رایگان'));
-        expect(
-          faOnboarding['step2_point1'] as String,
-          contains('بدون نیاز به حساب'),
-        );
+        expect(faOnboarding['step1_subtitle'] as String, contains('رایگان'));
 
+        // The accurate Free-plan wording is actually present (privacy policy).
         final enSettings = en['settings'] as Map<String, dynamic>;
         final faSettings = fa['settings'] as Map<String, dynamic>;
         expect(

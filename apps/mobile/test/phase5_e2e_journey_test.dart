@@ -149,7 +149,7 @@ void main() {
         find.byKey(const ValueKey<String>('home_location_card_proxy')),
         findsOneWidget,
       );
-      expect(find.text('Smart Auto'), findsWidgets);
+      expect(find.text('Auto'), findsWidgets);
 
       // =====================================================================
       // STEP 3: Add a second standalone server via manual URI paste

@@ -359,13 +359,13 @@ void main() {
       );
 
       // Disconnected: Smart Auto, no country claim.
-      expect(_activeLocationName(tester), 'Smart Auto');
+      expect(_activeLocationName(tester), 'Auto');
       expect(find.textContaining('Connected via'), findsNothing);
 
       engine.emit(const Connected());
       await _tick(tester);
       // Connected but no winner reported yet: still Smart Auto.
-      expect(_activeLocationName(tester), 'Smart Auto');
+      expect(_activeLocationName(tester), 'Auto');
 
       tagController.add('proxy-1');
       await _tick(tester);
@@ -384,7 +384,7 @@ void main() {
       await _tick(tester);
       await tester.pump(const Duration(milliseconds: 400));
       expect(find.textContaining('Connected via'), findsNothing);
-      expect(_activeLocationName(tester), 'Smart Auto');
+      expect(_activeLocationName(tester), 'Auto');
     });
 
     testWidgets('ServersScreen spotlight shows the resolved country', (

@@ -253,11 +253,11 @@ void main() {
         find.byKey(const ValueKey<String>('home_location_card_proxy')),
         findsOneWidget,
       );
-      expect(find.text('Smart Auto'), findsWidgets);
+      expect(find.text('Auto'), findsWidgets);
       final activeName = tester.widget<Text>(
         find.byKey(const ValueKey<String>('home_active_server_name')),
       );
-      expect(activeName.data, 'Smart Auto');
+      expect(activeName.data, 'Auto');
       expect(
         find.byKey(const ValueKey<String>('home_active_server_endpoint')),
         findsNothing,
@@ -874,7 +874,7 @@ void main() {
         final ukServer = servers[1];
 
         // Home starts on Smart Auto by default.
-        expect(find.text('Smart Auto'), findsWidgets);
+        expect(find.text('Auto'), findsWidgets);
 
         // Select United Kingdom on the Servers tab.
         await tester.tap(find.byKey(const ValueKey<String>('nav_tab_servers')));

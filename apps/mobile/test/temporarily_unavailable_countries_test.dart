@@ -134,7 +134,7 @@ void main() {
         expect(find.byType(SnackBar), findsOneWidget);
         final autoAction = find.descendant(
           of: find.byType(SnackBar),
-          matching: find.text('Smart Auto'),
+          matching: find.text('Auto'),
         );
         expect(autoAction, findsOneWidget);
 

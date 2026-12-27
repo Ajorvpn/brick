@@ -257,7 +257,7 @@ void main() {
     );
 
     // Smart Auto starts as the selected location; its title is visible.
-    expect(find.text('Smart Auto'), findsWidgets);
+    expect(find.text('Auto'), findsWidgets);
 
     // Tapping United States card switches selection cleanly without accordions.
     await tester.tap(find.byKey(const ValueKey<String>('country_header_US')));
