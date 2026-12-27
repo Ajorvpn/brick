@@ -1,0 +1,148 @@
+# Brick VPN release workflow
+# Builds signed Android artifacts on tag pushes and publishes a GitHub Release.
+
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v6
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: 3.47.4
+          cache: true
+          pub-cache: true
+
+      - name: Install Melos
+        run: |
+          dart pub global activate melos 8.7.0
+          echo "$HOME/.pub-cache/bin" >> "$GITHUB_PATH"
+
+      - name: Bootstrap workspace
+        run: melos bootstrap
+
+      - name: Analyze workspace
+        run: melos run analyze --no-select
+
+      - name: Test workspace
+        run: melos run test --no-select
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: '1.27.3'
+
+      - name: Install gomobile and gobind
+        run: |
+          go install github.com/sagernet/gomobile/cmd/gomobile@v0.1.13
+          go install github.com/sagernet/gomobile/cmd/gobind@v0.1.13
+          echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
+
+      - name: Install Android NDK 28.2.13676358
+        run: |
+          SDK_ROOT="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          echo "ANDROID_HOME=$SDK_ROOT" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$SDK_ROOT" >> "$GITHUB_ENV"
+          SDKMANAGER="$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager"
+          if [ ! -x "$SDKMANAGER" ]; then
+            SDKMANAGER="$(find "$SDK_ROOT/cmdline-tools" -type f -name sdkmanager | sort | tail -n 1)"
+          fi
+          test -x "$SDKMANAGER"
+          yes | "$SDKMANAGER" --licenses >/dev/null 2>&1 || true
+          "$SDKMANAGER" "ndk;28.2.13676358"
+          test -d "$SDK_ROOT/ndk/28.2.13676358"
+
+      - name: Provision release keystore from secrets
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          if [ -z "$ANDROID_KEYSTORE_BASE64" ] || [ -z "$ANDROID_KEYSTORE_PASSWORD" ] || [ -z "$ANDROID_KEY_ALIAS" ] || [ -z "$ANDROID_KEY_PASSWORD" ]; then
+            echo "Error: Release signing secrets are not configured in GitHub Actions." >&2
+            exit 1
+          fi
+          KEYSTORE_PATH="$RUNNER_TEMP/brickvpn-release.jks"
+          echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE_PATH"
+          test -s "$KEYSTORE_PATH"
+          chmod 600 "$KEYSTORE_PATH"
+          echo "BRICK_KEYSTORE_PATH=$KEYSTORE_PATH" >> "$GITHUB_ENV"
+          echo "BRICK_KEYSTORE_PASSWORD=$ANDROID_KEYSTORE_PASSWORD" >> "$GITHUB_ENV"
+          echo "BRICK_KEY_ALIAS=$ANDROID_KEY_ALIAS" >> "$GITHUB_ENV"
+          echo "BRICK_KEY_PASSWORD=$ANDROID_KEY_PASSWORD" >> "$GITHUB_ENV"
+
+      - name: Ensure libbox.aar native engine binary is built
+        run: |
+          packages/vpn_engine_android/scripts/build_libbox_aar.sh
+          test -s packages/vpn_engine_android/android/libs/libbox.aar
+
+      - name: Build release Split-ABI APKs, Universal APK, and App Bundle
+        run: |
+          cd apps/mobile
+          flutter build apk --release --split-per-abi
+          flutter build apk --release
+          flutter build appbundle --release
+          cp build/app/outputs/bundle/release/app-release.aab build/app/outputs/flutter-apk/app-release.aab
+
+      - name: Verify R8 seeds.txt and Dual-Distribution ABI packaging
+        env:
+          VERIFY_RELEASE_ARTIFACTS: 'true'
+        run: |
+          cd apps/mobile
+          flutter test --no-pub -r expanded test/proguard_r8_hardening_test.dart
+
+      - name: Verify release APK signature
+        run: |
+          APKSIGNER_BIN=$(find "${ANDROID_HOME:-${ANDROID_SDK_ROOT}}/build-tools" -name "apksigner" 2>/dev/null | sort -V | tail -n 1)
+          for apk in apps/mobile/build/app/outputs/flutter-apk/*.apk; do
+            echo "Verifying signature for $apk"
+            SIGNATURE_OUTPUT=$("$APKSIGNER_BIN" verify --print-certs -v "$apk")
+            echo "$SIGNATURE_OUTPUT"
+            echo "$SIGNATURE_OUTPUT" | grep -q "563daf7196c565ad432bf5800e2a9eaae0a10918b0489e7965e63d973827303b"
+          done
+          echo "Verifying signature for app-release.aab"
+          AAB_CERT=$(keytool -printcert -jarfile apps/mobile/build/app/outputs/bundle/release/app-release.aab)
+          echo "$AAB_CERT"
+          echo "$AAB_CERT" | grep -q "56:3D:AF:71:96:C5:65:AD:43:2B:F5:80:0E:2A:9E:AA:E0:A1:09:18:B0:48:9E:79:65:E6:3D:97:38:27:30:3B"
+
+      - name: Generate and verify release checksums
+        run: |
+          ./scripts/generate_and_verify_checksums.sh apps/mobile/build/app/outputs/flutter-apk
+
+      - name: Wipe ephemeral release keystore
+        if: always()
+        run: |
+          rm -f "$RUNNER_TEMP/brickvpn-release.jks"
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.ref_name }}
+          name: ${{ github.ref_name }}
+          generate_release_notes: true
+          fail_on_unmatched_files: true
+          files: |
+            apps/mobile/build/app/outputs/flutter-apk/*.apk
+            apps/mobile/build/app/outputs/flutter-apk/app-release.aab
+            apps/mobile/build/app/outputs/flutter-apk/SHA256SUMS.txt

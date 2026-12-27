@@ -39,8 +39,9 @@ import 'package:ui_theme/ui_theme.dart';
 /// Obsidian Glass consumer selector:
 /// 1. Reactive Riverpod integration via [groupedServerListProvider] and
 ///    [resolvedLocationTargetProvider].
-/// 2. Custom obsidian header bar with a play-compliant `Update Servers`
-///    action (disclosure sheet when no subscription feed exists).
+/// 2. Clean obsidian header bar (title only). Manual directory refresh
+///    lives in the pull-to-refresh gesture and the empty-state CTA, both via
+///    the play-compliant disclosure sheet when no subscription feed exists.
 /// 3. Instant search across `Smart Auto` and country names/codes.
 /// 4. Active location spotlight card.
 /// 5. Linked subscription feed strip with refresh and cascade-delete actions.
@@ -146,9 +147,6 @@ class _ServersScreenState extends ConsumerState<ServersScreen> {
 
   Widget _buildHeader(BuildContext context) {
     final theme = Theme.of(context);
-    final refreshingIds =
-        ref.watch(serverManagementControllerProvider).value ?? const <String>{};
-    final isRefreshing = refreshingIds.isNotEmpty;
 
     return Center(
       child: ConstrainedBox(
@@ -164,109 +162,15 @@ class _ServersScreenState extends ConsumerState<ServersScreen> {
           ),
           child: Row(
             children: [
-              const BrickEmblemPlaceholder(size: 26),
-              const SizedBox(width: 12),
               Expanded(
-                child: Row(
-                  children: [
-                    Flexible(
-                      child: Text(
-                        'servers.title'.tr(),
-                        style: theme.textTheme.titleLarge,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: BrickSpacing.xs),
-              // Flexible lets the pill shrink (label ellipsizes) instead of
-              // overflowing the header at 1.5x / 2.0x system font sizes.
-              Flexible(
-                // Rebuilds only when a directory sync starts or finishes, so a
-                // background refresh never rebuilds the whole header.
-                child: ListenableBuilder(
-                  listenable: ref.watch(builtInDirectorySyncControllerProvider),
-                  builder: (context, _) => _buildUpdateServersButton(
-                    context,
-                    isRefreshing:
-                        isRefreshing ||
-                        ref
-                            .read(builtInDirectorySyncControllerProvider)
-                            .isSyncing,
-                  ),
+                child: Text(
+                  'servers.title'.tr(),
+                  style: theme.textTheme.titleLarge,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                 ),
               ),
             ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildUpdateServersButton(
-    BuildContext context, {
-    required bool isRefreshing,
-  }) {
-    final colors = context.brickColors;
-
-    return ConstrainedBox(
-      constraints: const BoxConstraints(minHeight: BrickSpacing.minTouchTarget),
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          color: colors.brandBrickSoft,
-          borderRadius: BorderRadius.circular(BrickRadius.pill),
-          border: Border.all(color: colors.brandBrick.withValues(alpha: 0.35)),
-        ),
-        child: Material(
-          type: MaterialType.transparency,
-          child: InkWell(
-            key: const ValueKey<String>('servers_update_button'),
-            borderRadius: BorderRadius.circular(BrickRadius.pill),
-            onTap: isRefreshing ? null : () => _handleUpdateServers(context),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(
-                horizontal: BrickSpacing.sm,
-                vertical: BrickSpacing.xs,
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  if (isRefreshing)
-                    SizedBox(
-                      width: 14,
-                      height: 14,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2,
-                        color: colors.brandBrick,
-                      ),
-                    )
-                  else
-                    Icon(
-                      Icons.sync_rounded,
-                      size: 18,
-                      color: colors.brandBrick,
-                    ),
-                  const SizedBox(width: 6),
-                  Flexible(
-                    child: Text(
-                      isRefreshing
-                          ? 'servers.updating_servers'.tr()
-                          : 'servers.update_servers'.tr(),
-                      style: TextStyle(
-                        fontFamily: BrickTypography.primaryFontFamily,
-                        fontSize: BrickTypography.sizeLabel,
-                        fontWeight: FontWeight.w700,
-                        color: colors.brandBrick,
-                      ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ),
-                ],
-              ),
-            ),
           ),
         ),
       ),
@@ -565,7 +469,13 @@ class _ServersScreenState extends ConsumerState<ServersScreen> {
                     group.countryCode !=
                         ServerLocationParser.unknownCountryCode &&
                     group.countryCode.toLowerCase().contains(query);
-                return displayName.contains(query) || codeMatch;
+                // City/state match keeps search useful for remarks such as
+                // "Germany · Frankfurt" while the list stays country-grouped.
+                final cityMatch = group.cities.any(
+                  (city) =>
+                      (city.cityOrState ?? '').toLowerCase().contains(query),
+                );
+                return displayName.contains(query) || codeMatch || cityMatch;
               })
               .toList(growable: false)
         : allCountryGroups;
@@ -579,69 +489,81 @@ class _ServersScreenState extends ConsumerState<ServersScreen> {
         constraints: const BoxConstraints(
           maxWidth: BrickSpacing.maxReadableWidth,
         ),
-        child: ListView(
-          // `extendBody` floats the dock over the list, so the bottom inset
-          // carries the dock height + gesture area.
-          padding: EdgeInsets.fromLTRB(
-            BrickSpacing.md,
-            0,
-            BrickSpacing.md,
-            MediaQuery.paddingOf(context).bottom + BrickSpacing.xl,
-          ),
-          children: [
-            _buildSearchField(context),
-            if (allValidServers.isNotEmpty && !isSearching) ...[
-              const SizedBox(height: BrickSpacing.sm),
-              _buildActiveSpotlight(context, locationTarget, isConnected),
-            ],
-            if (userSubscriptions.isNotEmpty) ...[
-              const SizedBox(height: BrickSpacing.sm),
-              _buildSubscriptionFeeds(context, userSubscriptions),
-            ],
-            const SizedBox(height: BrickSpacing.sm),
-            if (isSearching && !showSmartAuto && filteredCountryGroups.isEmpty)
-              _buildNoMatchesState(context)
-            else ...[
-              if (showSmartAuto) ...[
-                _buildSmartAutoCard(
-                  context,
-                  isSelected: locationTarget is SmartAutoTarget,
-                  isConnected: isConnected,
-                ),
-                const SizedBox(height: BrickSpacing.xs),
+        child: RefreshIndicator(
+          color: context.brickColors.brandBrick,
+          backgroundColor: context.brickColors.surfaceElevated,
+          onRefresh: () => _handleUpdateServers(context),
+          child: ListView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            // `extendBody` floats the dock over the list, so the bottom inset
+            // carries the dock height + gesture area.
+            padding: EdgeInsets.fromLTRB(
+              BrickSpacing.md,
+              0,
+              BrickSpacing.md,
+              MediaQuery.paddingOf(context).bottom + BrickSpacing.xl,
+            ),
+            children: [
+              _buildSearchField(context),
+              if (userSubscriptions.isNotEmpty) ...[
+                const SizedBox(height: BrickSpacing.sm),
+                _buildSubscriptionFeeds(context, userSubscriptions),
               ],
-              for (final group in filteredCountryGroups) ...[
-                _buildCountryGroupCard(
-                  context,
-                  group,
-                  isSelected:
-                      locationTarget is CountryTarget &&
-                      locationTarget.countryCode == group.countryCode,
-                  isConnected: isConnected,
-                ),
-                const SizedBox(height: BrickSpacing.xs),
-              ],
-            ],
-            if (data.broken.isNotEmpty && !isSearching) ...[
-              const SizedBox(height: BrickSpacing.md),
-              BrickSectionHeader(
-                title: 'connection.broken_title'.tr(),
-                icon: Icons.warning_amber_rounded,
-                countLabel: '${data.broken.length}',
-              ),
-              const SizedBox(height: BrickSpacing.xs),
-              for (final broken in data.broken)
-                BrokenServerTile(
-                  server: broken,
-                  onDelete: () => _showConfirmDeleteDialog(
+              const SizedBox(height: BrickSpacing.sm),
+              if (isSearching &&
+                  !showSmartAuto &&
+                  filteredCountryGroups.isEmpty)
+                _buildNoMatchesState(context)
+              else ...[
+                if (showSmartAuto) ...[
+                  _buildSmartAutoCard(
                     context,
-                    title: 'servers.delete_server_title'.tr(),
-                    message: 'servers.delete_server_message'.tr(),
-                    onConfirm: () => _handleDeleteServer(context, broken.id),
+                    isSelected: locationTarget is SmartAutoTarget,
+                    isConnected: isConnected,
                   ),
+                  const SizedBox(height: BrickSpacing.xs),
+                ],
+                if (!isSearching && filteredCountryGroups.isNotEmpty) ...[
+                  const SizedBox(height: BrickSpacing.xs),
+                  BrickSectionHeader(
+                    title: 'servers.locations_title'.tr(),
+                    icon: Icons.public_rounded,
+                  ),
+                  const SizedBox(height: BrickSpacing.xxs),
+                ],
+                for (final group in filteredCountryGroups) ...[
+                  _buildCountryGroupCard(
+                    context,
+                    group,
+                    isSelected:
+                        locationTarget is CountryTarget &&
+                        locationTarget.countryCode == group.countryCode,
+                    isConnected: isConnected,
+                  ),
+                  const SizedBox(height: BrickSpacing.xs),
+                ],
+              ],
+              if (data.broken.isNotEmpty && !isSearching) ...[
+                const SizedBox(height: BrickSpacing.md),
+                BrickSectionHeader(
+                  title: 'connection.broken_title'.tr(),
+                  icon: Icons.warning_amber_rounded,
+                  countLabel: '${data.broken.length}',
                 ),
+                const SizedBox(height: BrickSpacing.xs),
+                for (final broken in data.broken)
+                  BrokenServerTile(
+                    server: broken,
+                    onDelete: () => _showConfirmDeleteDialog(
+                      context,
+                      title: 'servers.delete_server_title'.tr(),
+                      message: 'servers.delete_server_message'.tr(),
+                      onConfirm: () => _handleDeleteServer(context, broken.id),
+                    ),
+                  ),
+              ],
             ],
-          ],
+          ),
         ),
       ),
     );
@@ -650,6 +572,7 @@ class _ServersScreenState extends ConsumerState<ServersScreen> {
   static bool _matchesSmartAutoQuery(String normalizedQuery) {
     final localizedTitle = 'servers.smart_auto_title'.tr().toLowerCase();
     return localizedTitle.contains(normalizedQuery) ||
+        'auto'.contains(normalizedQuery) ||
         'smart auto'.contains(normalizedQuery) ||
         'automatic'.contains(normalizedQuery) ||
         'fastest'.contains(normalizedQuery) ||
@@ -695,108 +618,6 @@ class _ServersScreenState extends ConsumerState<ServersScreen> {
   void _clearSearch() {
     _searchController.clear();
     setState(() => _searchQuery = '');
-  }
-
-  Widget _buildActiveSpotlight(
-    BuildContext context,
-    ConnectionLocationTarget target,
-    bool isConnected,
-  ) {
-    final theme = Theme.of(context);
-    final colors = context.brickColors;
-    final accentColor = isConnected ? colors.stateConnected : colors.brandBrick;
-
-    final resolvedCountry = ref.watch(resolvedActiveCountryCodeProvider);
-
-    final String leadingGlyph;
-    final String title;
-    final String subtitle;
-    switch (target) {
-      case SmartAutoTarget():
-        leadingGlyph = '⚡';
-        title = 'servers.smart_auto_title'.tr();
-        // The winning country `urltest` actually selected, shown only while a
-        // `Smart Auto` session is connected and the winner is known.
-        subtitle = isConnected && resolvedCountry != null
-            ? 'servers.smart_auto_connected_country'.tr(
-                namedArgs: {'country': resolvedCountryLabel(resolvedCountry)},
-              )
-            : 'servers.smart_auto_subtitle'.tr();
-      case CountryTarget(:final countryCode):
-        leadingGlyph = ServerLocationParser.emojiForCountryCode(countryCode);
-        title = countryCode == ServerLocationParser.unknownCountryCode
-            ? 'servers.other_locations'.tr()
-            : ServerLocationParser.countryNameForCode(countryCode);
-        subtitle = 'servers.country_auto_clean_subtitle'.tr();
-    }
-
-    return BrickGlassCard(
-      key: const ValueKey<String>('servers_active_spotlight'),
-      isSelected: true,
-      elevated: true,
-      accentColor: accentColor,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Row(
-            children: [
-              BrickStatusDot(color: accentColor),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  'servers.active_spotlight_label'.tr().toUpperCase(),
-                  style: TextStyle(
-                    fontFamily: BrickTypography.primaryFontFamily,
-                    fontSize: BrickTypography.sizeLabel,
-                    fontWeight: FontWeight.w500,
-                    letterSpacing: 0.8,
-                    color: colors.textMuted,
-                  ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: BrickSpacing.xs),
-          Row(
-            children: [
-              Text(leadingGlyph, style: const TextStyle(fontSize: 20)),
-              const SizedBox(width: BrickSpacing.xs),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      title,
-                      style: theme.textTheme.bodyLarge?.copyWith(
-                        fontWeight: FontWeight.w700,
-                        color: colors.textPrimary,
-                      ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    Text(
-                      subtitle,
-                      style: TextStyle(
-                        fontFamily: BrickTypography.primaryFontFamily,
-                        fontSize: BrickTypography.sizeLabel,
-                        fontWeight: FontWeight.w400,
-                        color: colors.textSecondary,
-                      ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
   }
 
   Widget _buildSubscriptionFeeds(
@@ -997,8 +818,12 @@ class _ServersScreenState extends ConsumerState<ServersScreen> {
                       borderRadius: BorderRadius.circular(BrickRadius.md),
                       border: Border.all(color: colors.glassBorder),
                     ),
-                    child: const Center(
-                      child: Text('⚡', style: TextStyle(fontSize: 20)),
+                    child: Center(
+                      child: Icon(
+                        Icons.bolt_rounded,
+                        size: 20,
+                        color: isSelected ? accentColor : colors.brandBrick,
+                      ),
                     ),
                   ),
                   const SizedBox(width: 12),
@@ -1031,16 +856,16 @@ class _ServersScreenState extends ConsumerState<ServersScreen> {
                       ],
                     ),
                   ),
-                  if (isSelected) ...[
-                    const SizedBox(width: BrickSpacing.xs),
-                    BrickStatusDot(
-                      key: const ValueKey<String>(
-                        'server_location_auto_selected',
-                      ),
-                      color: accentColor,
-                      size: 7,
-                    ),
-                  ],
+                  const SizedBox(width: BrickSpacing.xs),
+                  _SelectionRing(
+                    isSelected: isSelected,
+                    accentColor: accentColor,
+                    dotKey: isSelected
+                        ? const ValueKey<String>(
+                            'server_location_auto_selected',
+                          )
+                        : null,
+                  ),
                 ],
               ),
             ),
@@ -1153,16 +978,16 @@ class _ServersScreenState extends ConsumerState<ServersScreen> {
                         ],
                       ),
                     ),
-                    if (isSelected) ...[
-                      const SizedBox(width: BrickSpacing.xs),
-                      BrickStatusDot(
-                        key: ValueKey<String>(
-                          'country_selected_${group.countryCode}',
-                        ),
-                        color: accentColor,
-                        size: 7,
-                      ),
-                    ],
+                    const SizedBox(width: BrickSpacing.xs),
+                    _SelectionRing(
+                      isSelected: isSelected,
+                      accentColor: accentColor,
+                      dotKey: isSelected
+                          ? ValueKey<String>(
+                              'country_selected_${group.countryCode}',
+                            )
+                          : null,
+                    ),
                   ],
                 ),
               ),
@@ -1318,6 +1143,46 @@ class _ServersScreenState extends ConsumerState<ServersScreen> {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// Radio-style selection indicator shared by the Smart Auto and country cards.
+class _SelectionRing extends StatelessWidget {
+  const _SelectionRing({
+    required this.isSelected,
+    required this.accentColor,
+    this.dotKey,
+  });
+
+  final bool isSelected;
+  final Color accentColor;
+  final Key? dotKey;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.brickColors;
+
+    return AnimatedContainer(
+      duration: BrickMotion.standard,
+      curve: BrickMotion.curveStandard,
+      width: 22,
+      height: 22,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        color: isSelected
+            ? accentColor.withValues(alpha: 0.14)
+            : Colors.transparent,
+        border: Border.all(
+          color: isSelected ? accentColor : colors.glassBorder,
+          width: 1.5,
+        ),
+      ),
+      child: isSelected
+          ? Center(
+              child: BrickStatusDot(key: dotKey, color: accentColor, size: 7),
+            )
+          : null,
     );
   }
 }

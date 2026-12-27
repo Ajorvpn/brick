@@ -601,9 +601,9 @@ void main() {
         overrides: _serversOverrides(serversEngine, _seedHierarchy()),
       );
       expect(
-        find.bySemanticsLabel(RegExp('Update Servers')),
+        find.bySemanticsLabel(RegExp('Smart Auto')),
         findsWidgets,
-        reason: 'The refresh control must expose its action name',
+        reason: 'The Smart Auto location control must expose its name',
       );
 
       await tester.pumpWidget(const SizedBox.shrink());
@@ -680,7 +680,7 @@ void main() {
         overrides: _preferenceOverrides(),
       );
       expect(find.bySemanticsLabel(RegExp('Skip')), findsWidgets);
-      expect(find.bySemanticsLabel(RegExp('Next')), findsWidgets);
+      expect(find.bySemanticsLabel(RegExp('Continue')), findsWidgets);
 
       await tester.tap(find.byKey(_nextKey));
       await tester.pumpAndSettle();
@@ -688,7 +688,7 @@ void main() {
 
       await tester.tap(find.byKey(_nextKey));
       await tester.pumpAndSettle();
-      expect(find.bySemanticsLabel(RegExp('Get Started')), findsWidgets);
+      expect(find.bySemanticsLabel(RegExp('Start using Brick')), findsWidgets);
 
       expect(tester.takeException(), isNull);
       handle.dispose();

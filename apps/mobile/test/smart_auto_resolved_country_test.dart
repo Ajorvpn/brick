@@ -318,6 +318,11 @@ void main() {
         ],
       );
 
+      // The selected country card joins the row once the session is connected.
+      engine.emit(const Connected());
+      await _tick(tester);
+      await tester.pump(const Duration(milliseconds: 400));
+
       expect(
         find.descendant(
           of: find.byKey(const ValueKey<String>('home_active_server_card')),

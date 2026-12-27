@@ -205,7 +205,7 @@ void main() {
       await _pumpHome(tester, engine: engine, dataSource: dataSource);
 
       expect(
-        find.byKey(const ValueKey<String>('home_active_server_card')),
+        find.byKey(const ValueKey<String>('home_active_server_name')),
         findsOneWidget,
       );
       expect(find.byKey(_toggleKey), findsOneWidget);
@@ -367,12 +367,11 @@ void main() {
     await _pumpHome(tester, engine: seededEngine, dataSource: dataSource);
 
     expect(
-      find.byKey(const ValueKey<String>('home_active_server_card')),
+      find.byKey(const ValueKey<String>('home_active_server_name')),
       findsOneWidget,
     );
-    expect(find.text('Smart Auto'), findsWidgets);
     expect(
-      find.byKey(const ValueKey<String>('home_active_server_name')),
+      find.byKey(const ValueKey<String>('home_location_card_proxy')),
       findsOneWidget,
     );
     expect(
@@ -390,10 +389,10 @@ void main() {
       findsNothing,
     );
 
-    // Tapping the active card stays on Home (selection is a no-op for the
-    // already-active target).
+    // The active location heading is not interactive: tapping it stays on
+    // Home.
     await tester.tap(
-      find.byKey(const ValueKey<String>('home_active_server_card')),
+      find.byKey(const ValueKey<String>('home_active_server_name')),
     );
     await tester.pumpAndSettle();
     expect(find.byType(HomeScreen), findsOneWidget);

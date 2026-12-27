@@ -298,13 +298,13 @@ void main() {
           findsAtLeastNWidgets(2),
         );
 
-        expect(find.text('Step 1 of 3'), findsOneWidget);
+        expect(find.text('01 / 03'), findsOneWidget);
 
         await tester.tap(find.byKey(_nextKey));
         // `jumpToPage` (not `animateToPage`) means the next step is already
         // current after a single frame rather than a 250 ms slide.
         await tester.pump();
-        expect(find.text('Step 2 of 3'), findsOneWidget);
+        expect(find.text('02 / 03'), findsOneWidget);
         expect(tester.takeException(), isNull);
 
         await tester.pumpWidget(const SizedBox.shrink());

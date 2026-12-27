@@ -146,7 +146,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(
-        find.byKey(const ValueKey<String>('home_active_server_card')),
+        find.byKey(const ValueKey<String>('home_location_card_proxy')),
         findsOneWidget,
       );
       expect(find.text('Smart Auto'), findsWidgets);
@@ -382,8 +382,16 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 100));
 
-      expect(find.textContaining('1.0 MiB'), findsOneWidget);
-      expect(find.textContaining('2.0 MiB'), findsOneWidget);
+      // The selected country card is centred; the Traffic card sits right
+      // before the Proxy card, just off-screen to the left.
+      expect(
+        find.textContaining('1.0 MiB', skipOffstage: false),
+        findsOneWidget,
+      );
+      expect(
+        find.textContaining('2.0 MiB', skipOffstage: false),
+        findsOneWidget,
+      );
 
       // Tap Disconnect toggle button
       await tester.tap(connectToggle);

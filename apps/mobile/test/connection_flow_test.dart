@@ -246,10 +246,11 @@ void main() {
         dataSource: dataSource,
       );
 
-      // The redesigned dashboard shows Smart Auto in its active-location card
-      // without leaking raw node endpoints or 0ms metrics.
+      // The redesigned dashboard shows Smart Auto in the heading and the
+      // simple Proxy placeholder card, without leaking raw node endpoints or
+      // 0ms metrics.
       expect(
-        find.byKey(const ValueKey<String>('home_active_server_card')),
+        find.byKey(const ValueKey<String>('home_location_card_proxy')),
         findsOneWidget,
       );
       expect(find.text('Smart Auto'), findsWidgets);

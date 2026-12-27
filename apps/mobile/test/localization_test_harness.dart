@@ -566,30 +566,69 @@ Map<String, dynamic> testEnglishTranslations() => const {
   'onboarding': {
     'skip': 'Skip',
     'back': 'Back',
-    'next': 'Next',
-    'get_started': 'Get Started',
-    'step_indicator': 'Step {current} of {total}',
-    'step1_title': 'Private by Design',
-    'open_source_privacy': 'Open-source privacy',
-    'step1_body':
-        'Brick VPN is open-source, free of ads and trackers, and keeps your '
-        'server profiles encrypted locally on your phone.',
-    'step1_point1': 'Zero traffic logs; anonymous diagnostics off by default',
-    'step1_point2': 'Android Keystore encryption for saved profiles',
-    'step2_title': 'Your Servers, Your Control',
-    'step2_body':
-        'Brick VPN downloads its official free server directory '
-        'automatically over HTTPS. Browse servers by country and city, and '
-        'updates happen on their own — no account required.',
-    'step2_point1': 'Free to start — no account required',
-    'step2_point2': 'Supports modern encrypted tunnel protocols',
-    'step3_title': 'Android VPN Permission',
-    'step3_body':
-        'The first time you tap Connect, Android will ask for permission to '
-        'create a VPN connection. This lets Brick VPN route your traffic '
-        'through an encrypted tunnel.',
-    'step3_point1': 'Shown by Android once for your protection',
-    'step3_point2': 'You can disconnect or revoke access anytime',
+    'next': 'Continue',
+    'get_started': 'Start using Brick',
+    'step_indicator': '{current} / {total}',
+    'step1_kicker': 'Open-source privacy',
+    'step1_title_line1': 'Privacy built',
+    'step1_title_line2': 'brick by brick.',
+    'step1_subtitle':
+        'Free servers to explore. Your profiles stay encrypted on this phone.',
+    'badge_open_source': 'OPEN SOURCE',
+    'badge_privacy': 'PRIVACY',
+    'badge_free_servers': 'FREE SERVERS',
+    'language_label': 'Language',
+    'language_hint': 'APPLIES INSTANTLY',
+    'lang_en': 'English',
+    'lang_fa': 'فارسی',
+    'step1_note': 'SKIP STARTS WITH SMART DEFAULTS · CHANGE ANYTIME',
+    'step2_kicker': 'Appearance & privacy',
+    'step2_title': 'Make it feel right.',
+    'step2_subtitle':
+        'Pick a look. System follows your device. Brick updates instantly '
+        'and remembers it on this phone.',
+    'theme_label': 'Theme',
+    'theme_system': 'System',
+    'theme_system_sub': 'Follows device',
+    'theme_dark': 'Dark',
+    'theme_dark_sub': 'Obsidian',
+    'theme_light': 'Light',
+    'theme_light_sub': 'Ceramic',
+    'privacy_label': 'Privacy',
+    'privacy_health_title': 'Anonymous server health',
+    'optional_badge': 'OPTIONAL',
+    'privacy_health_body':
+        'Share coarse server reachability and latency. Never browsing, IP, '
+        'or device IDs.',
+    'privacy_policy_link': 'Privacy policy',
+    'health_off': 'OFF BY DEFAULT · NO DATA SENT',
+    'health_on': 'ON · ANONYMOUS DATA ONLY',
+    'step2_note': 'YOUR LOOK IS SAVED LOCALLY',
+    'step3_kicker': 'Privacy & readiness',
+    'step3_title': 'Privacy, on your terms.',
+    'step3_subtitle':
+        'Two optional choices. Brick works without either — and nothing is '
+        'preselected.',
+    'vpn_title': 'VPN connection permission',
+    'one_time_badge': 'ONE-TIME',
+    'vpn_body':
+        'Android asks the first time you tap Connect. Grant it to create '
+        'the VPN tunnel; you can cancel.',
+    'vpn_foot': 'ASKED ON FIRST CONNECT · SAFE TO SKIP',
+    'vpn_allow': 'Allow VPN',
+    'vpn_allowed': 'Allowed',
+    'battery_title': 'Keep Brick connected',
+    'battery_body':
+        'Android may pause background connections. Allow unrestricted '
+        'battery use for reliable reconnects.',
+    'battery_foot': 'OPENS ANDROID SETTINGS · TAP ONLY',
+    'battery_open': 'Open settings',
+    'battery_allowed': 'Allowed',
+    'perm_note_bold': 'VPN permission comes later.',
+    'perm_note_body':
+        'Android asks when you tap Connect for the first time. You can '
+        'cancel then.',
+    'step3_note': 'NO PRESELECTED CONSENT · CHANGE ANYTIME',
   },
   'navigation': {
     'home': 'Home',
@@ -632,14 +671,15 @@ Map<String, dynamic> testEnglishTranslations() => const {
         'Subscription servers are read-only. Duplicate as standalone to edit.',
     'update_servers': 'Update Servers',
     'updating_servers': 'Updating...',
-    'search_hint': 'Search location or Smart Auto...',
-    'smart_auto_title': 'Smart Auto',
-    'smart_auto_subtitle': 'Best available server across all locations',
+    'search_hint': 'Search location or Auto...',
+    'smart_auto_title': 'Auto',
+    'smart_auto_subtitle': 'Based on your network',
     'country_auto_clean_subtitle': 'Auto-selects best server',
     'smart_auto_connected_country': 'Connected via {country}',
     'no_matches_title': 'No matching servers',
     'clear_search': 'Clear search',
     'active_spotlight_label': 'Active Server',
+    'locations_title': 'Locations',
     'other_locations': 'Other Locations',
     'location_available': 'Available',
     'disclosure_title': 'Sync Server Directory',
@@ -678,6 +718,8 @@ Map<String, dynamic> testEnglishTranslations() => const {
     'time_label': 'Time',
     'chip_connect': 'Connect',
     'location_label': 'Location',
+    'proxy_title': 'Proxy',
+    'proxy_coming_soon': 'Coming Soon',
     'go_to_settings': 'Go to Settings',
     'active_server': 'Active Server',
     'active_server_prefix': 'Active: {name}',

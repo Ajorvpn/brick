@@ -238,8 +238,13 @@ void main() {
           findsOneWidget,
         );
         expect(find.textContaining('Other Locations'), findsWidgets);
+        // The selected Other Locations card is centred; the Traffic card sits
+        // left of the Proxy card, just off-screen.
         expect(
-          find.byKey(const ValueKey<String>('home_session_traffic_card')),
+          find.byKey(
+            const ValueKey<String>('home_session_traffic_card'),
+            skipOffstage: false,
+          ),
           findsOneWidget,
         );
 

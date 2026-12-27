@@ -98,11 +98,15 @@ void main() {
       expect(find.byType(ServersScreen), findsOneWidget);
       expect(
         find.byKey(const ValueKey<String>('servers_update_button')),
-        findsOneWidget,
+        findsNothing,
       );
       expect(find.text('Servers'), findsOneWidget);
-      // Header pill + empty-state CTA both render the same localized label
-      expect(find.text('Update Servers'), findsNWidgets(2));
+      // Only the empty-state CTA renders the localized update label now.
+      expect(find.text('Update Servers'), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey<String>('servers_empty_update_button')),
+        findsOneWidget,
+      );
       expect(find.text('No servers added yet'), findsOneWidget);
       expect(find.text('servers.title'), findsNothing);
       expect(find.text('servers.update_servers'), findsNothing);
@@ -270,7 +274,7 @@ void main() {
       // ServersScreen renders its title in a custom header, not an AppBar.
       expect(find.text('سرورها'), findsOneWidget);
       expect(find.text('هنوز سروری اضافه نشده است'), findsOneWidget);
-      expect(find.text('به‌روزرسانی سرورها'), findsNWidgets(2));
+      expect(find.text('به‌روزرسانی سرورها'), findsOneWidget);
       expect(find.text('Servers'), findsNothing);
       expect(find.text('servers.title'), findsNothing);
       expect(find.text('servers.empty_title'), findsNothing);

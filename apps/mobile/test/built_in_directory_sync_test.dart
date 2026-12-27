@@ -652,8 +652,13 @@ void main() {
         ],
       );
 
-      await tester.tap(
-        find.byKey(const ValueKey<String>('servers_update_button')),
+      // Manual refresh starts from pull-to-refresh now; drive the same sync
+      // controller the gesture calls.
+      final container = ProviderScope.containerOf(
+        tester.element(find.byType(ServersScreen)),
+      );
+      unawaited(
+        container.read(builtInDirectorySyncControllerProvider).forceSync(),
       );
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 16));

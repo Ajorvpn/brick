@@ -126,35 +126,33 @@ void main() {
         findsNothing,
         reason: 'A first-run user must never land on HomeScreen',
       );
-      expect(
-        find.text('Privacy built\nbrick by brick.', findRichText: true),
-        findsOneWidget,
-      );
-      expect(find.text('Step 1 of 3'), findsOneWidget);
+      expect(find.text('Privacy built'), findsOneWidget);
+      expect(find.text('brick by brick.'), findsOneWidget);
+      expect(find.text('01 / 03'), findsOneWidget);
       expect(find.byKey(_backKey), findsNothing);
 
       // Step 1 -> 2 -> 3.
       await tester.tap(find.byKey(_nextKey));
       await tester.pumpAndSettle();
-      expect(find.text('Your Servers, Your Control'), findsOneWidget);
-      expect(find.text('Step 2 of 3'), findsOneWidget);
+      expect(find.text('Make it feel right.'), findsOneWidget);
+      expect(find.text('02 / 03'), findsOneWidget);
       expect(find.byKey(_backKey), findsOneWidget);
 
       await tester.tap(find.byKey(_nextKey));
       await tester.pumpAndSettle();
-      expect(find.text('Android VPN Permission'), findsOneWidget);
-      expect(find.text('Step 3 of 3'), findsOneWidget);
+      expect(find.text('Privacy, on your terms.'), findsOneWidget);
+      expect(find.text('03 / 03'), findsOneWidget);
       expect(find.byKey(_finishKey), findsOneWidget);
       expect(find.byKey(_nextKey), findsNothing);
 
       // Back 3 -> 2 -> 3.
       await tester.tap(find.byKey(_backKey));
       await tester.pumpAndSettle();
-      expect(find.text('Your Servers, Your Control'), findsOneWidget);
+      expect(find.text('Make it feel right.'), findsOneWidget);
 
       await tester.tap(find.byKey(_nextKey));
       await tester.pumpAndSettle();
-      expect(find.text('Android VPN Permission'), findsOneWidget);
+      expect(find.text('Privacy, on your terms.'), findsOneWidget);
 
       expect(repo.hasCompletedOnboarding(), isFalse);
       await tester.tap(find.byKey(_finishKey));
@@ -279,7 +277,7 @@ void main() {
                   '${size.width.toInt()}x${size.height.toInt()} in $themeMode',
             );
             expect(
-              find.text('Step ${step + 1} of 3'),
+              find.text('0${step + 1} / 03'),
               findsOneWidget,
               reason:
                   'Wrong step rendered at ${size.width.toInt()}x'
@@ -333,13 +331,11 @@ void main() {
       startLocale: const Locale('fa'),
     );
 
-    expect(
-      find.text('حریم خصوصی\nbrick به brick ساخته شده.', findRichText: true),
-      findsOneWidget,
-    );
-    expect(find.text('گام 1 از 3'), findsOneWidget);
+    expect(find.text('حریم خصوصی،'), findsOneWidget);
+    expect(find.text('آجر به آجر.'), findsOneWidget);
+    expect(find.text('01 / 03'), findsOneWidget);
     expect(find.text('رد کردن'), findsOneWidget);
-    expect(find.text('بعدی'), findsOneWidget);
+    expect(find.text('ادامه'), findsOneWidget);
     expect(
       _rawOnboardingKeyLeak(tester.widgetList<Text>(find.byType(Text))),
       isNull,
@@ -348,13 +344,13 @@ void main() {
 
     await tester.tap(find.byKey(_nextKey));
     await tester.pumpAndSettle();
-    expect(find.text('سرورهای شما، کنترل شما'), findsOneWidget);
-    expect(find.text('بازگشت'), findsOneWidget);
+    expect(find.text('همان‌طور که باید باشد.'), findsOneWidget);
+    expect(find.byTooltip('بازگشت'), findsOneWidget);
 
     await tester.tap(find.byKey(_nextKey));
     await tester.pumpAndSettle();
-    expect(find.text('مجوز VPN اندروید'), findsOneWidget);
-    expect(find.text('شروع کنید'), findsOneWidget);
+    expect(find.text('حریم خصوصی، به شرط شما.'), findsOneWidget);
+    expect(find.text('شروع با Brick'), findsOneWidget);
 
     expect(tester.takeException(), isNull);
   });

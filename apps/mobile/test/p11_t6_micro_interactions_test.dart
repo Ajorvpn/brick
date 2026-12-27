@@ -538,7 +538,7 @@ void main() {
             await tester.pump(const Duration(milliseconds: 300));
             expect(tester.takeException(), isNull, reason: reason);
 
-            // Populated Home with the active-server card.
+            // Populated Home with the Proxy placeholder card.
             await tester.pumpWidget(const SizedBox.shrink());
             await tester.pump();
             await _pumpLoadingScreen(
@@ -550,7 +550,7 @@ void main() {
               themeMode: mode,
             );
             expect(
-              find.byKey(const ValueKey<String>('home_active_server_card')),
+              find.byKey(const ValueKey<String>('home_location_card_proxy')),
               findsOneWidget,
               reason: reason,
             );

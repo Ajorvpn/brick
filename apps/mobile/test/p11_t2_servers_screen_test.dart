@@ -178,7 +178,7 @@ void main() {
 
       // No subscription feed exists -> Play-compliant disclosure sheet.
       await tester.tap(
-        find.byKey(const ValueKey<String>('servers_update_button')),
+        find.byKey(const ValueKey<String>('servers_empty_update_button')),
       );
       await tester.pumpAndSettle();
 
@@ -390,11 +390,6 @@ void main() {
         find.byKey(const ValueKey<String>('country_group_DE')),
         findsOneWidget,
       );
-
-      final updateButtonSize = tester.getSize(
-        find.byKey(const ValueKey<String>('servers_update_button')),
-      );
-      expect(updateButtonSize.height, greaterThanOrEqualTo(48.0));
 
       final textWidgets = tester.widgetList<Text>(
         find.descendant(

@@ -195,7 +195,7 @@ void main() {
         expect(find.byType(ServersScreen), findsOneWidget);
         expect(
           find.byKey(const ValueKey<String>('servers_update_button')),
-          findsOneWidget,
+          findsNothing,
         );
         expect(find.byType(HomeScreen), findsNothing);
 

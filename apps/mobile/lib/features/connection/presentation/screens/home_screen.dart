@@ -2,6 +2,7 @@
 
 import 'dart:async';
 import 'dart:math' as math;
+import 'dart:ui' show ImageFilter;
 
 import 'package:core_domain/core_domain.dart'
     show Connected, Connecting, ConnectionState, Disconnecting, PlatformError;
@@ -29,7 +30,6 @@ import 'package:mobile/features/connection/presentation/providers/kill_switch_pr
 import 'package:mobile/features/connection/presentation/providers/saved_servers_provider.dart';
 import 'package:mobile/features/connection/presentation/providers/session_duration_provider.dart';
 import 'package:mobile/features/connection/presentation/providers/url_test_results_provider.dart';
-import 'package:mobile/features/connection/presentation/widgets/home_auto_card.dart';
 import 'package:mobile/features/connection/presentation/widgets/route_radar_card.dart';
 import 'package:mobile/features/connection/presentation/widgets/session_info_panel.dart';
 import 'package:mobile/features/connection/presentation/widgets/session_traffic_card.dart';
@@ -233,6 +233,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     } else if (killSwitch is KillSwitchBlocking || isConnectedOrConnecting) {
       orbOnTap = () => unawaited(_disconnect(context, ref));
     } else if (activeServer != null) {
+      // Smart Auto is the default mode: the power button connects with the
+      // current target, which is Auto unless the user explicitly picked a
+      // country on the Servers screen or from a country card.
       orbOnTap = () => unawaited(_connect(context, ref, locationTarget));
     } else {
       orbOnTap = () => context.go('/servers');
@@ -258,21 +261,18 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       isConnected: isConnected,
       resolvedCountryCode: resolvedActiveCountryCode,
     );
-    final smartAutoCountryCode = isSmartAutoTarget && isConnected
-        ? resolvedActiveCountryCode
-        : null;
-    final autoCandidate = _findCandidateForCountry(
-      displayRadarCandidates,
-      smartAutoCountryCode,
-    );
-
-    final homeLocations = _buildHomeLocations(
-      rankedCandidates: displayRadarCandidates,
-    );
-    if (!homeLocations.any(
-      (view) => view.countryCode == activeLocation.countryCode,
-    )) {
-      homeLocations.insert(1, activeLocation);
+    final homeLocations = isConnected
+        ? _buildHomeLocations(rankedCandidates: displayRadarCandidates)
+        : <_HomeLocationView>[];
+    // Connected only: the selected server card sits right after the Proxy
+    // card, followed by the suggested routes. While disconnected the row keeps
+    // only Traffic and Proxy; the rest join once the tunnel is up.
+    if (isConnected &&
+        activeLocation.countryCode.isNotEmpty &&
+        !homeLocations.any(
+          (view) => view.countryCode == activeLocation.countryCode,
+        )) {
+      homeLocations.insert(0, activeLocation);
     }
 
     return Scaffold(
@@ -373,14 +373,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                         showTraffic: true,
                         trafficFocusDue: _trafficFocusDue,
                         isConnected: isConnected,
-                        orbState: orbViewModel.state,
-                        autoCountryCode: smartAutoCountryCode ?? '',
-                        autoCountryName: smartAutoCountryCode == null
-                            ? 'servers.smart_auto_title'.tr()
-                            : ServerLocationParser.countryNameForCode(
-                                smartAutoCountryCode,
-                              ),
-                        autoCandidate: autoCandidate,
                         onSelect: (location) => unawaited(
                           _selectHomeLocation(ref, location.countryCode),
                         ),
@@ -410,9 +402,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     );
   }
 
-  /// Location area: one horizontally scrolling row of typed cards. Smart Auto
-  /// is always first, Top Routes follows it while an Auto test is active, the
-  /// live Traffic card is third while connected, and country cards follow.
+  /// Location area: one horizontally scrolling row of typed cards. Top Routes
+  /// is first while an Auto test is active, the live Traffic card follows, then
+  /// the simple Proxy card, then country cards.
   Widget _buildLocationSlot(
     BuildContext context, {
     required List<_HomeLocationView> locations,
@@ -423,10 +415,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     required bool showTraffic,
     required bool trafficFocusDue,
     required bool isConnected,
-    required BrickOrbState orbState,
-    required String autoCountryCode,
-    required String autoCountryName,
-    required RouteRadarCandidate? autoCandidate,
     required ValueChanged<_HomeLocationView> onSelect,
   }) {
     return _LocationCarousel(
@@ -441,10 +429,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       showTraffic: showTraffic,
       trafficFocusDue: trafficFocusDue,
       isConnected: isConnected,
-      orbState: orbState,
-      autoCountryCode: autoCountryCode,
-      autoCountryName: autoCountryName,
-      autoCandidate: autoCandidate,
       onSelect: onSelect,
     );
   }
@@ -672,30 +656,14 @@ _HomeLocationView _resolveActiveLocation({
   }
 }
 
-/// Finds the route candidate matching [countryCode], when present.
-RouteRadarCandidate? _findCandidateForCountry(
-  List<RouteRadarCandidate>? candidates,
-  String? countryCode,
-) {
-  if (candidates == null || countryCode == null || countryCode.isEmpty) {
-    return null;
-  }
-  for (final candidate in candidates) {
-    if (candidate.countryCode == countryCode) return candidate;
-  }
-  return null;
-}
-
-/// Builds the Home carousel list: Smart Auto, then only the fastest routes
-/// found by the last Auto test (winner plus at most two backups). Saved
-/// countries are never dumped here; the user opens the Servers screen when a
-/// different location is needed.
+/// Builds the Home carousel country list: only the fastest routes found by the
+/// last Auto test (winner plus at most two backups). Saved countries are never
+/// dumped here; the user opens the Servers screen when a different location is
+/// needed.
 List<_HomeLocationView> _buildHomeLocations({
   required List<RouteRadarCandidate>? rankedCandidates,
 }) {
-  final views = <_HomeLocationView>[
-    _HomeLocationView(countryCode: '', name: 'servers.smart_auto_title'.tr()),
-  ];
+  final views = <_HomeLocationView>[];
   if (rankedCandidates != null) {
     final reachable =
         rankedCandidates.where((candidate) => candidate.isReachable).toList()
@@ -736,6 +704,153 @@ final class _TrafficEntry extends _CarouselEntry {
   const _TrafficEntry();
 }
 
+final class _ProxyEntry extends _CarouselEntry {
+  const _ProxyEntry();
+}
+
+/// Simple placeholder card for the future Proxy feature: a frosted-glass
+/// surface with a blurred backdrop and a "Coming Soon" badge.
+class _HomeProxyCard extends StatelessWidget {
+  const _HomeProxyCard({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.brickColors;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final radius = BorderRadius.circular(BrickRadius.heroCard);
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        borderRadius: radius,
+        boxShadow: [
+          BoxShadow(
+            color: colors.tintedShadow,
+            blurRadius: 16,
+            offset: const Offset(0, 6),
+          ),
+        ],
+      ),
+      child: ClipRRect(
+        borderRadius: radius,
+        child: BackdropFilter(
+          filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              borderRadius: radius,
+              gradient: LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [
+                  colors.surface.withValues(alpha: isDark ? 0.55 : 0.62),
+                  colors.surfaceElevated.withValues(
+                    alpha: isDark ? 0.42 : 0.55,
+                  ),
+                ],
+              ),
+              border: Border.all(color: colors.glassBorder),
+            ),
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                // Soft blurred colour blobs give the glass depth.
+                Positioned(
+                  top: -26,
+                  right: -18,
+                  child: ImageFiltered(
+                    imageFilter: ImageFilter.blur(sigmaX: 22, sigmaY: 22),
+                    child: Container(
+                      width: 110,
+                      height: 110,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: colors.brandBrick.withValues(
+                          alpha: isDark ? 0.34 : 0.22,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                Positioned(
+                  bottom: -30,
+                  left: -22,
+                  child: ImageFiltered(
+                    imageFilter: ImageFilter.blur(sigmaX: 24, sigmaY: 24),
+                    child: Container(
+                      width: 120,
+                      height: 120,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: colors.stateConnected.withValues(
+                          alpha: isDark ? 0.18 : 0.14,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Center(
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            'home.proxy_title'.tr(),
+                            key: const ValueKey<String>('home_proxy_title'),
+                            textAlign: TextAlign.center,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: BrickTypography.uiStyle(
+                              fontSize: 20,
+                              fontWeight: FontWeight.w700,
+                              color: colors.textPrimary,
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 5,
+                            ),
+                            decoration: BoxDecoration(
+                              color: colors.brandBrick.withValues(alpha: 0.14),
+                              borderRadius: BorderRadius.circular(
+                                BrickRadius.pill,
+                              ),
+                              border: Border.all(
+                                color: colors.brandBrick.withValues(
+                                  alpha: 0.32,
+                                ),
+                              ),
+                            ),
+                            child: Text(
+                              'home.proxy_coming_soon'.tr(),
+                              key: const ValueKey<String>(
+                                'home_proxy_coming_soon',
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: BrickTypography.uiStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w700,
+                                color: colors.brandBrick,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 /// Fades, scales and slides the session traffic card in once when it is
 /// inserted after the tunnel comes up. `TweenAnimationBuilder` runs the same
 /// 650 ms entrance every time the card mounts and does nothing afterwards, so
@@ -766,10 +881,9 @@ class _TrafficCardEntrance extends StatelessWidget {
 
 /// Horizontally scrolling location cards.
 ///
-/// Smart Auto stays first and countries stay in alphabetical order. Two extra
-/// cards can appear: Top Routes right after Smart Auto, and the session traffic
-/// card right after the active server card while the tunnel is up. Selecting a
-/// card smoothly scrolls it to the centre and fades its selected styling in
+/// Top Routes comes first while an Auto test is active, then the live Traffic
+/// card, then the simple Proxy card, and finally the country cards. Selecting
+/// a card smoothly scrolls it to the centre and fades its selected styling in
 /// place, so nothing jumps around.
 class _LocationCarousel extends StatefulWidget {
   const _LocationCarousel({
@@ -782,10 +896,6 @@ class _LocationCarousel extends StatefulWidget {
     required this.showTraffic,
     required this.trafficFocusDue,
     required this.isConnected,
-    required this.orbState,
-    required this.autoCountryCode,
-    required this.autoCountryName,
-    required this.autoCandidate,
     required this.onSelect,
   });
 
@@ -794,8 +904,8 @@ class _LocationCarousel extends StatefulWidget {
   final BrickStateVisual visual;
   final String chipLabel;
 
-  /// Latest Auto ranking, shown as a card right after Smart Auto until the
-  /// next test replaces it. `null` hides the card.
+  /// Latest Auto ranking, shown as the first card until the next test replaces
+  /// it. `null` hides the card.
   final List<RouteRadarCandidate>? topRoutes;
 
   /// Whether the live session traffic card belongs in the row. It is present
@@ -810,30 +920,68 @@ class _LocationCarousel extends StatefulWidget {
   /// Routes card green once the test has completed.
   final bool isConnected;
 
-  /// Authoritative orb state for the Smart Auto card accent.
-  final BrickOrbState orbState;
-
-  /// Resolved Smart Auto country, or empty when Auto has no country yet.
-  final String autoCountryCode;
-
-  /// Localized Smart Auto country name, or the Auto title when unresolved.
-  final String autoCountryName;
-
-  /// Measured route for [autoCountryCode], when available.
-  final RouteRadarCandidate? autoCandidate;
-
   final ValueChanged<_HomeLocationView> onSelect;
 
   @override
   State<_LocationCarousel> createState() => _LocationCarouselState();
 }
 
-class _LocationCarouselState extends State<_LocationCarousel> {
+/// One rendered card slot with its own entrance/exit animation controller.
+class _CarouselSlot {
+  _CarouselSlot({
+    required this.key,
+    required this.entry,
+    required this.controller,
+  });
+
+  final String key;
+  _CarouselEntry entry;
+  final AnimationController controller;
+  bool leaving = false;
+}
+
+/// Fades and scales a card in when it joins the row and out when it leaves.
+class _SlotTransition extends StatelessWidget {
+  const _SlotTransition({
+    super.key,
+    required this.controller,
+    required this.child,
+  });
+
+  final AnimationController controller;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: controller,
+      builder: (context, child) {
+        final t = Curves.easeOutCubic.transform(
+          controller.value.clamp(0.0, 1.0),
+        );
+        return Opacity(
+          opacity: t,
+          child: Transform.scale(scale: 0.92 + 0.08 * t, child: child),
+        );
+      },
+      child: child,
+    );
+  }
+}
+
+class _LocationCarouselState extends State<_LocationCarousel>
+    with TickerProviderStateMixin {
   static const double _gap = 12;
+  static const Duration _enterDuration = Duration(milliseconds: 280);
+  static const Duration _exitDuration = Duration(milliseconds: 180);
+  static const String _topRoutesKey = 'top_routes';
+  static const String _trafficKey = 'traffic';
+  static const String _proxyKey = 'proxy';
 
   ScrollController? _controller;
   double _cardWidth = 212;
   int? _centeredIndex;
+  String? _centeredKey;
 
   /// True once the row has already glided to the traffic card for this
   /// session, so the card is focused exactly once and never fights the user.
@@ -847,10 +995,158 @@ class _LocationCarouselState extends State<_LocationCarousel> {
   /// user changes location or when session cards leave after a disconnect.
   int? _lastSelectedIndex;
 
+  /// Last Traffic index, so removing Top Routes after a disconnect glides the
+  /// row back to the Traffic card instead of leaving a neighbour centred.
+  int? _lastTrafficIndex;
+
+  /// Rendered slots, including cards that are currently fading out.
+  final List<_CarouselSlot> _slots = <_CarouselSlot>[];
+
+  /// Entries requested while an exit animation is still running.
+  List<_CarouselEntry>? _pendingEntries;
+  Timer? _exitTimer;
+  bool _exiting = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _applyEntries(_entriesFromWidget(), animateNew: false);
+  }
+
+  @override
+  void didUpdateWidget(covariant _LocationCarousel oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    _syncEntries(_entriesFromWidget());
+  }
+
   @override
   void dispose() {
+    _exitTimer?.cancel();
+    for (final slot in _slots) {
+      slot.controller.dispose();
+    }
     _controller?.dispose();
     super.dispose();
+  }
+
+  String _entryKey(_CarouselEntry entry) {
+    return switch (entry) {
+      _TopRoutesEntry() => _topRoutesKey,
+      _TrafficEntry() => _trafficKey,
+      _ProxyEntry() => _proxyKey,
+      _LocationEntry(:final view) => 'country:${view.countryCode}',
+    };
+  }
+
+  List<_CarouselEntry> _entriesFromWidget() {
+    final locations = widget.locations;
+    // The selected country always sits directly after the Proxy card; the
+    // remaining suggested routes stay ordered by their ping ranking.
+    _HomeLocationView? selectedCountryView;
+    final remainingCountries = <_HomeLocationView>[];
+    for (final view in locations) {
+      if (view.countryCode == widget.selectedCountryCode) {
+        selectedCountryView = view;
+      } else {
+        remainingCountries.add(view);
+      }
+    }
+    final orderedCountries = <_HomeLocationView>[
+      ?selectedCountryView,
+      ...remainingCountries,
+    ];
+    final topRoutes = widget.topRoutes;
+    return <_CarouselEntry>[
+      if (topRoutes != null && topRoutes.isNotEmpty) _TopRoutesEntry(topRoutes),
+      if (widget.showTraffic) const _TrafficEntry(),
+      const _ProxyEntry(),
+      for (final view in orderedCountries) _LocationEntry(view),
+    ];
+  }
+
+  _CarouselSlot _createSlot(
+    String key,
+    _CarouselEntry entry, {
+    required bool animate,
+  }) {
+    final shouldAnimate = animate && !MediaQuery.disableAnimationsOf(context);
+    final controller = AnimationController(
+      vsync: this,
+      duration: _enterDuration,
+      value: shouldAnimate ? 0 : 1,
+    );
+    if (shouldAnimate) controller.forward();
+    return _CarouselSlot(key: key, entry: entry, controller: controller);
+  }
+
+  void _applyEntries(List<_CarouselEntry> entries, {bool animateNew = true}) {
+    final oldByKey = <String, _CarouselSlot>{
+      for (final slot in _slots) slot.key: slot,
+    };
+    final nextSlots = <_CarouselSlot>[];
+    for (final entry in entries) {
+      final key = _entryKey(entry);
+      final existing = oldByKey.remove(key);
+      if (existing != null) {
+        existing.entry = entry;
+        nextSlots.add(existing);
+      } else {
+        nextSlots.add(_createSlot(key, entry, animate: animateNew));
+      }
+    }
+    for (final slot in oldByKey.values) {
+      slot.controller.dispose();
+    }
+    _slots
+      ..clear()
+      ..addAll(nextSlots);
+  }
+
+  /// Reconciles the rendered slots with [next]. Removed cards fade out first;
+  /// anything requested during that fade is applied when it finishes.
+  void _syncEntries(List<_CarouselEntry> next) {
+    if (_exiting) {
+      _pendingEntries = next;
+      return;
+    }
+    final nextKeys = next.map(_entryKey).toSet();
+    final leaving = _slots
+        .where((slot) => !nextKeys.contains(slot.key))
+        .toList(growable: false);
+    if (leaving.isNotEmpty && !MediaQuery.disableAnimationsOf(context)) {
+      for (final slot in leaving) {
+        slot.leaving = true;
+        slot.controller.reverse();
+      }
+      _exiting = true;
+      _pendingEntries = next;
+      _exitTimer?.cancel();
+      _exitTimer = Timer(_exitDuration, _finishExit);
+      return;
+    }
+    _applyEntries(next);
+  }
+
+  void _finishExit() {
+    if (!mounted) return;
+    final leaving = _slots
+        .where((slot) => slot.leaving)
+        .toList(growable: false);
+    final pending = _pendingEntries;
+    setState(() {
+      for (final slot in leaving) {
+        _slots.remove(slot);
+        slot.controller.dispose();
+      }
+      _exiting = false;
+      _pendingEntries = null;
+      _applyEntries(pending ?? _entriesFromWidget());
+    });
+  }
+
+  void _markFocused(String key) {
+    if (key == _trafficKey) _trafficFocused = true;
+    if (key == _topRoutesKey) _topRoutesFocused = true;
   }
 
   double _offsetFor(int index) => index * (_cardWidth + _gap);
@@ -872,79 +1168,111 @@ class _LocationCarouselState extends State<_LocationCarousel> {
     );
   }
 
+  void _focusOnSlot(_CarouselSlot slot) {
+    final index = _slots.indexOf(slot);
+    if (index < 0) return;
+    _centeredKey = slot.key;
+    _centeredIndex = index;
+    _animateToIndex(index);
+  }
+
+  Widget _buildCard(
+    BuildContext context,
+    _CarouselSlot slot, {
+    required String? selectedKey,
+  }) {
+    final entry = slot.entry;
+    switch (entry) {
+      case _ProxyEntry():
+        return const _HomeProxyCard(
+          key: ValueKey<String>('home_location_card_proxy'),
+        );
+      case _TrafficEntry():
+        return const _TrafficCardEntrance(
+          key: ValueKey<String>('home_session_traffic_card'),
+        );
+      case _TopRoutesEntry(:final candidates):
+        return BrickTopRoutesCard(
+          key: const ValueKey<String>('home_top_routes_card'),
+          candidates: candidates,
+          isConnected: widget.isConnected,
+          selectedCountryCode: widget.selectedCountryCode,
+        );
+      case _LocationEntry(:final view):
+        final active = slot.key == selectedKey;
+        return BrickLocationCard(
+          key: ValueKey<String>('home_location_card_${view.countryCode}'),
+          activeKey: const ValueKey<String>('home_active_server_card'),
+          flagCode: view.countryCode,
+          label: 'home.location_label'.tr(),
+          name: view.name,
+          selected: active,
+          visual: widget.visual,
+          chipLabel: active ? widget.chipLabel : null,
+          semanticLabel: view.name,
+          onTap: () {
+            if (active) return;
+            _focusOnSlot(slot);
+            widget.onSelect(view);
+          },
+        );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
-    final locations = widget.locations;
-    var selectedLocationIndex = locations.indexWhere(
-      (location) => location.countryCode == widget.selectedCountryCode,
+    final entries = _entriesFromWidget();
+    final selectedKey = widget.selectedCountryCode.isEmpty
+        ? null
+        : 'country:${widget.selectedCountryCode}';
+    final selectedIndex = entries.indexWhere(
+      (entry) => _entryKey(entry) == selectedKey,
     );
-    if (selectedLocationIndex < 0) selectedLocationIndex = 0;
+    final hasTopRoutes = entries.any((entry) => entry is _TopRoutesEntry);
+    final trafficIndex = entries.indexWhere((entry) => entry is _TrafficEntry);
+    final hasTraffic = trafficIndex >= 0;
 
-    // Country cards: the selected country always sits directly to the right
-    // of Traffic; the remaining routes stay ordered by their ping ranking.
-    _HomeLocationView? selectedCountryView;
-    final remainingCountries = <_HomeLocationView>[];
-    for (final view in locations.skip(1)) {
-      if (view.countryCode == widget.selectedCountryCode) {
-        selectedCountryView = view;
-      } else {
-        remainingCountries.add(view);
+    String? focusKey;
+    if (!_exiting) {
+      // Keep each one-shot focus marker honest so the next appearance can take
+      // focus again.
+      if (!hasTopRoutes) _topRoutesFocused = false;
+      if (!hasTraffic || !widget.trafficFocusDue) _trafficFocused = false;
+
+      final trafficIndexChanged =
+          _lastTrafficIndex != null && _lastTrafficIndex != trafficIndex;
+      _lastTrafficIndex = trafficIndex;
+      final selectionChanged =
+          _lastSelectedIndex != null && _lastSelectedIndex != selectedIndex;
+      _lastSelectedIndex = selectedIndex;
+
+      // Focus order:
+      // - Two seconds after the Auto session turns green (`trafficFocusDue`),
+      //   the row glides once to the Traffic card and stays there.
+      // - Top Routes is focused once as soon as it appears (the user taps
+      //   Connect and lands on the live ranking, first in the row).
+      // - A selected country session glides to the selected server card once
+      //   that card joins the row.
+      // - When the selected card or Top Routes leaves the row, the row glides
+      //   back to the Traffic card so a neighbour is not left centred.
+      // - After these hand-offs the row stays fully under user control.
+      if (hasTraffic && widget.trafficFocusDue && !_trafficFocused) {
+        focusKey = _trafficKey;
+      } else if (hasTopRoutes && !_topRoutesFocused) {
+        focusKey = _topRoutesKey;
+      } else if (!hasTopRoutes && selectionChanged && selectedKey != null) {
+        focusKey = selectedKey;
+      } else if (selectionChanged && selectedKey == null && hasTraffic) {
+        focusKey = _trafficKey;
+      } else if (trafficIndexChanged && selectedKey == null && hasTraffic) {
+        focusKey = _trafficKey;
+      } else if (_centeredKey == null && entries.isNotEmpty) {
+        focusKey = selectedKey ?? _entryKey(entries.first);
       }
     }
-    final orderedCountries = <_HomeLocationView>[
-      ?selectedCountryView,
-      ...remainingCountries,
-    ];
-
-    // Every card is a typed entry, so card order can never be inferred wrongly
-    // from raw list indexes:
-    // 1. Smart Auto stays first, always.
-    // 2. Top Routes is second while an Auto test is active.
-    // 3. The live Traffic card is third while the tunnel is up.
-    // 4. The selected country follows directly after Traffic, then the rest of
-    //    the ranked routes in ping order.
-    final topRoutes = widget.topRoutes;
-    final entries = <_CarouselEntry>[
-      _LocationEntry(locations.first),
-      if (topRoutes != null && topRoutes.isNotEmpty) _TopRoutesEntry(topRoutes),
-      if (widget.showTraffic) const _TrafficEntry(),
-      for (final view in orderedCountries) _LocationEntry(view),
-    ];
-    final selectedIndex = entries.indexWhere(
-      (entry) =>
-          entry is _LocationEntry &&
-          entry.view.countryCode == widget.selectedCountryCode,
-    );
-    final topRoutesIndex = entries.indexWhere((e) => e is _TopRoutesEntry);
-    final trafficIndex = entries.indexWhere((e) => e is _TrafficEntry);
-
-    // Keep each one-shot focus marker honest: when a card leaves the row the
-    // next appearance can take focus again.
-    if (topRoutesIndex < 0) _topRoutesFocused = false;
-    if (trafficIndex < 0) _trafficFocused = false;
-
-    // Auto focus order:
-    // - Top Routes is focused once as soon as it appears (the user taps
-    //   Connect and lands on the live ranking, second after Auto).
-    // - Two seconds after the Auto session turns green (`trafficFocusDue`),
-    //   the row glides once to the Traffic card and stays there.
-    // - After both one-shot hand-offs the row stays fully under user control.
-    final selectionChanged =
-        _lastSelectedIndex != null && _lastSelectedIndex != selectedIndex;
-    int? autoFocusIndex;
-    if (trafficIndex >= 0 && widget.trafficFocusDue && !_trafficFocused) {
-      autoFocusIndex = trafficIndex;
-    } else if (topRoutesIndex >= 0 && !_topRoutesFocused) {
-      autoFocusIndex = topRoutesIndex;
-    } else if (topRoutesIndex < 0 &&
-        trafficIndex < 0 &&
-        selectionChanged &&
-        selectedIndex >= 0) {
-      autoFocusIndex = selectedIndex;
-    }
-    final initialFocusIndex =
-        autoFocusIndex ?? (selectedIndex >= 0 ? selectedIndex : 0);
-    _lastSelectedIndex = selectedIndex;
+    final focusIndex = focusKey == null
+        ? -1
+        : entries.indexWhere((entry) => _entryKey(entry) == focusKey);
 
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -952,24 +1280,68 @@ class _LocationCarouselState extends State<_LocationCarousel> {
         _cardWidth = math.min<double>(212, maxWidth * 0.56);
         final sidePadding = math.max<double>(20, (maxWidth - _cardWidth) / 2);
 
-        final pendingFocusIndex = autoFocusIndex;
-        if (_controller == null) {
+        final controller = _controller;
+        if (controller == null) {
+          final initialIndex = focusIndex >= 0 ? focusIndex : 0;
           _controller = ScrollController(
-            initialScrollOffset: _offsetFor(initialFocusIndex),
+            initialScrollOffset: _offsetFor(initialIndex),
           );
-          _centeredIndex = initialFocusIndex;
-        } else if (pendingFocusIndex != null &&
-            _centeredIndex != pendingFocusIndex) {
-          // A one-shot hand-off: glide the target card to the centre so the
-          // change reads as a smooth transition, not a cut.
-          _centeredIndex = pendingFocusIndex;
-          WidgetsBinding.instance.addPostFrameCallback((_) {
-            if (mounted) _animateToIndex(pendingFocusIndex);
-          });
-        }
-        if (pendingFocusIndex != null) {
-          if (pendingFocusIndex == trafficIndex) _trafficFocused = true;
-          if (pendingFocusIndex == topRoutesIndex) _topRoutesFocused = true;
+          _centeredIndex = initialIndex;
+          _centeredKey = entries.isEmpty
+              ? null
+              : _entryKey(
+                  entries[initialIndex >= entries.length ? 0 : initialIndex],
+                );
+        } else if (!_exiting && focusKey != null && focusIndex >= 0) {
+          if (focusKey != _centeredKey) {
+            // If the previously centred card is still in the row at a new
+            // index (e.g. Top Routes inserted in front of Traffic), re-anchor
+            // the scroll to it first and then glide, so the row reads as a
+            // smooth slide instead of a jump.
+            final anchorIndex = _centeredKey == null
+                ? -1
+                : entries.indexWhere(
+                    (entry) => _entryKey(entry) == _centeredKey,
+                  );
+            final oldCenteredIndex = _centeredIndex;
+            if (anchorIndex >= 0 &&
+                oldCenteredIndex != null &&
+                controller.hasClients &&
+                (controller.offset - _offsetFor(oldCenteredIndex)).abs() < 24) {
+              final anchorOffset = _offsetFor(anchorIndex)
+                  .clamp(0.0, controller.position.maxScrollExtent);
+              if ((controller.offset - anchorOffset).abs() > 0.5) {
+                controller.jumpTo(anchorOffset);
+              }
+            }
+            _centeredKey = focusKey;
+            _centeredIndex = focusIndex;
+            _markFocused(focusKey);
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              if (mounted) _animateToIndex(focusIndex);
+            });
+          } else {
+            final previous = _centeredIndex;
+            _centeredIndex = focusIndex;
+            _markFocused(focusKey);
+            // The centred card's index may have shifted after a removal: glide
+            // back when the row was resting on it and is not already there.
+            final needsGlide =
+                controller.hasClients &&
+                (controller.offset - _offsetFor(focusIndex)).abs() > 0.5 &&
+                (previous == null ||
+                    (controller.offset - _offsetFor(previous)).abs() < 24);
+            if (needsGlide) {
+              WidgetsBinding.instance.addPostFrameCallback((_) {
+                if (mounted) _animateToIndex(focusIndex);
+              });
+            }
+          }
+        } else if (!_exiting && _centeredKey != null) {
+          final centeredIndex = entries.indexWhere(
+            (entry) => _entryKey(entry) == _centeredKey,
+          );
+          if (centeredIndex >= 0) _centeredIndex = centeredIndex;
         }
 
         return SizedBox(
@@ -978,80 +1350,21 @@ class _LocationCarouselState extends State<_LocationCarousel> {
             controller: _controller,
             scrollDirection: Axis.horizontal,
             padding: EdgeInsets.symmetric(horizontal: sidePadding),
-            itemCount: entries.length,
+            itemCount: _slots.length,
             separatorBuilder: (_, _) => const SizedBox(width: _gap),
             itemBuilder: (context, index) {
-              final entry = entries[index];
-              switch (entry) {
-                case _TrafficEntry():
-                  return SizedBox(
-                    width: _cardWidth,
-                    child: const _TrafficCardEntrance(
-                      key: ValueKey<String>('home_session_traffic_card'),
-                    ),
-                  );
-                case _TopRoutesEntry(:final candidates):
-                  return SizedBox(
-                    width: _cardWidth,
-                    child: BrickTopRoutesCard(
-                      key: const ValueKey<String>('home_top_routes_card'),
-                      candidates: candidates,
-                      isConnected: widget.isConnected,
-                      selectedCountryCode: widget.selectedCountryCode,
-                    ),
-                  );
-                case _LocationEntry(:final view):
-                  final active = index == selectedIndex;
-                  final codeKey = view.countryCode.isEmpty
-                      ? 'auto'
-                      : view.countryCode;
-                  if (view.countryCode.isEmpty) {
-                    return SizedBox(
-                      width: _cardWidth,
-                      child: HomeAutoCard(
-                        key: const ValueKey<String>('home_location_card_auto'),
-                        activeKey: const ValueKey<String>(
-                          'home_active_server_card',
-                        ),
-                        state: widget.orbState,
-                        countryCode: widget.autoCountryCode,
-                        countryName: widget.autoCountryName,
-                        candidate: widget.autoCandidate,
-                        badgeLabel: widget.chipLabel,
-                        selected: active,
-                        semanticLabel: widget.autoCountryName,
-                        onTap: () {
-                          if (active) return;
-                          _centeredIndex = index;
-                          _animateToIndex(index);
-                          widget.onSelect(view);
-                        },
-                      ),
-                    );
-                  }
-                  return SizedBox(
-                    width: _cardWidth,
-                    child: BrickLocationCard(
-                      key: ValueKey<String>('home_location_card_$codeKey'),
-                      activeKey: const ValueKey<String>(
-                        'home_active_server_card',
-                      ),
-                      flagCode: view.countryCode,
-                      label: 'home.location_label'.tr(),
-                      name: view.name,
-                      selected: active,
-                      visual: widget.visual,
-                      chipLabel: active ? widget.chipLabel : null,
-                      semanticLabel: view.name,
-                      onTap: () {
-                        if (active) return;
-                        _centeredIndex = index;
-                        _animateToIndex(index);
-                        widget.onSelect(view);
-                      },
-                    ),
-                  );
-              }
+              final slot = _slots[index];
+              return SizedBox(
+                width: _cardWidth,
+                child: IgnorePointer(
+                  ignoring: slot.leaving,
+                  child: _SlotTransition(
+                    key: ValueKey<String>('home_carousel_slot_${slot.key}'),
+                    controller: slot.controller,
+                    child: _buildCard(context, slot, selectedKey: selectedKey),
+                  ),
+                ),
+              );
             },
           ),
         );
