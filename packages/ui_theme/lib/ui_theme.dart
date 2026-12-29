@@ -4,6 +4,7 @@
 library ui_theme;
 
 export 'src/brick_colors.dart';
+export 'src/brick_elevation.dart';
 export 'src/brick_flags.dart';
 export 'src/brick_icons.dart';
 export 'src/brick_theme.dart';
@@ -21,6 +22,8 @@ export 'src/widgets/brick_protocol_pill.dart';
 export 'src/widgets/brick_scene_background.dart';
 export 'src/widgets/brick_search_field.dart';
 export 'src/widgets/brick_section_header.dart';
+export 'src/widgets/brick_sheet.dart';
+export 'src/widgets/brick_surface_card.dart';
 export 'src/widgets/brick_skeleton_box.dart';
 export 'src/widgets/brick_smart_auto_card.dart';
 export 'src/widgets/brick_status_dot.dart';
