@@ -581,7 +581,6 @@ Map<String, dynamic> testEnglishTranslations() => const {
     'language_hint': 'APPLIES INSTANTLY',
     'lang_en': 'English',
     'lang_fa': 'فارسی',
-    'step1_note': 'SKIP STARTS WITH SMART DEFAULTS · CHANGE ANYTIME',
     'step2_kicker': 'Appearance & privacy',
     'step2_title': 'Make it feel right.',
     'step2_subtitle':
@@ -598,12 +597,12 @@ Map<String, dynamic> testEnglishTranslations() => const {
     'privacy_health_title': 'Anonymous server health',
     'optional_badge': 'OPTIONAL',
     'privacy_health_body':
-        'Share coarse server reachability and latency. Never browsing, IP, '
-        'or device IDs.',
+        'Off by default — no data sent. When you turn it on, Brick shares '
+        'anonymous server reachability and latency to help us keep servers '
+        'fast and reliable. Never browsing, IP, or device IDs.',
     'privacy_policy_link': 'Privacy policy',
-    'health_off': 'OFF BY DEFAULT · NO DATA SENT',
-    'health_on': 'ON · ANONYMOUS DATA ONLY',
-    'step2_note': 'YOUR LOOK IS SAVED LOCALLY',
+    'health_off': 'TURN ON TO HELP IMPROVE SERVERS',
+    'health_on': 'ON · HELPING IMPROVE SERVERS',
     'step3_kicker': 'Privacy & readiness',
     'step3_title': 'Privacy, on your terms.',
     'step3_subtitle':
@@ -628,7 +627,6 @@ Map<String, dynamic> testEnglishTranslations() => const {
     'perm_note_body':
         'Android asks when you tap Connect for the first time. You can '
         'cancel then.',
-    'step3_note': 'NO PRESELECTED CONSENT · CHANGE ANYTIME',
   },
   'navigation': {
     'home': 'Home',

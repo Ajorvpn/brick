@@ -344,13 +344,13 @@ void main() {
 
     await tester.tap(find.byKey(_nextKey));
     await tester.pumpAndSettle();
-    expect(find.text('همان‌طور که باید باشد.'), findsOneWidget);
+    expect(find.text('ظاهر، دلخواه شما.'), findsOneWidget);
     expect(find.byTooltip('بازگشت'), findsOneWidget);
 
     await tester.tap(find.byKey(_nextKey));
     await tester.pumpAndSettle();
-    expect(find.text('حریم خصوصی، به شرط شما.'), findsOneWidget);
-    expect(find.text('شروع با Brick'), findsOneWidget);
+    expect(find.text('حریم خصوصی، به انتخاب شما.'), findsOneWidget);
+    expect(find.text('شروع کار با Brick'), findsOneWidget);
 
     expect(tester.takeException(), isNull);
   });
