@@ -350,15 +350,15 @@ New keys under `updater.*` in both `apps/mobile/assets/translations/en.json` and
 
 #### U0-T1 — Release tag/version guard, stable-only release, concurrency
 
-- **Status:** Not Started
+- **Status:** Ready for Human Review
 - **Depends On:** —
 - **Objective:** `release.yml` rejects tags that are not stable `vX.Y.Z` or do not match the app version, serializes runs, and publishes releases as non-prerelease.
 - **Scope:** Included: `.github/workflows/release.yml`. Excluded: any Dart/Kotlin code, `ci.yml`.
 - **Acceptance Criteria:**
-  - [ ] A step fails fast when `GITHUB_REF_NAME` does not match `^v[0-9]+\.[0-9]+\.[0-9]+$` or its `X.Y.Z` differs from `apps/mobile/pubspec.yaml` `version:` (before `+`).
-  - [ ] `softprops/action-gh-release@v2` gets `prerelease: false`.
-  - [ ] `fetch-depth: 0` on checkout and `concurrency` group for the release workflow.
-  - [ ] Workflow remains valid YAML and all existing steps keep their behavior.
+  - [x] A step fails fast when `GITHUB_REF_NAME` does not match `^v[0-9]+\.[0-9]+\.[0-9]+$` or its `X.Y.Z` differs from `apps/mobile/pubspec.yaml` `version:` (before `+`). (Guard also rejects non-positive build numbers; tested locally against `v0.4.2`, `v0.4.2-beta`, `v0.4.3`, `v1.0.0`, `v0.4.2+5`.)
+  - [x] `softprops/action-gh-release@v2` gets `prerelease: false`.
+  - [x] `fetch-depth: 0` on checkout and `concurrency` group for the release workflow.
+  - [x] Workflow remains valid YAML and all existing steps keep their behavior.
 - **Notes for Agent:** Do not add secrets; `permissions: contents: write` already exists. Keep `v0.4.2` untouched.
 
 #### U0-T2 — `update.json` generator script

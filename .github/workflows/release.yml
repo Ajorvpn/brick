@@ -11,6 +11,12 @@ on:
 permissions:
   contents: write
 
+# Re-runs for the same tag are serialized; different tags may still run in
+# parallel (the manifest publish step uses --force-with-lease to detect that).
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
   release:
     runs-on: ubuntu-latest
@@ -18,6 +24,35 @@ jobs:
     steps:
       - name: Check out repository
         uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+
+      - name: Guard stable release tag and app version
+        run: |
+          set -euo pipefail
+          TAG="${GITHUB_REF_NAME}"
+          if ! [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "ERROR: Release tags must be stable vX.Y.Z (got '$TAG')." >&2
+            exit 1
+          fi
+          TAG_VERSION="${TAG#v}"
+          PUBSPEC_VERSION_LINE="$(grep -E '^version:[[:space:]]*[0-9]+\.[0-9]+\.[0-9]+\+[0-9]+[[:space:]]*$' apps/mobile/pubspec.yaml | head -n 1 || true)"
+          if [ -z "$PUBSPEC_VERSION_LINE" ]; then
+            echo "ERROR: apps/mobile/pubspec.yaml must declare 'version: X.Y.Z+B'." >&2
+            exit 1
+          fi
+          PUBSPEC_VERSION="$(printf '%s\n' "$PUBSPEC_VERSION_LINE" | sed -E 's/^version:[[:space:]]*//; s/[[:space:]]*$//')"
+          APP_VERSION="${PUBSPEC_VERSION%%+*}"
+          APP_BUILD="${PUBSPEC_VERSION#*+}"
+          if [ "$APP_VERSION" != "$TAG_VERSION" ]; then
+            echo "ERROR: Tag $TAG does not match apps/mobile/pubspec.yaml version $APP_VERSION." >&2
+            exit 1
+          fi
+          if [ "$((10#$APP_BUILD))" -le 0 ]; then
+            echo "ERROR: apps/mobile/pubspec.yaml build number must be positive (got $APP_BUILD)." >&2
+            exit 1
+          fi
+          echo "Release tag $TAG matches apps/mobile/pubspec.yaml version $PUBSPEC_VERSION."
 
       - name: Set up Flutter
         uses: subosito/flutter-action@v2
@@ -141,6 +176,7 @@ jobs:
           tag_name: ${{ github.ref_name }}
           name: ${{ github.ref_name }}
           generate_release_notes: true
+          prerelease: false
           fail_on_unmatched_files: true
           files: |
             apps/mobile/build/app/outputs/flutter-apk/*.apk
