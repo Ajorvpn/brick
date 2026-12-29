@@ -12,7 +12,10 @@ import '../defensive_parser_utils.dart' show maxSubscriptionLength;
 import 'subscription_parser.dart';
 
 /// Default `User-Agent` sent with every subscription request.
-const String defaultSubscriptionUserAgent = 'BrickVPN/1.0';
+///
+/// Version-agnostic on purpose: the subscription fetcher is also used for
+/// built-in directory feeds and should not advertise a stale app version.
+const String defaultSubscriptionUserAgent = 'BrickVPN';
 
 /// Default deadline for a whole subscription fetch, including redirects.
 ///

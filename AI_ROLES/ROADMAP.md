@@ -3774,6 +3774,7 @@ Ensure users can verify the authenticity and integrity of Brick VPN releases/upd
   - Investigate and document (even if full implementation is deferred to Phase 10 or later) the feasibility of reproducible builds for this specific project's toolchain (Flutter + Go/gomobile), given the reproducible-builds precedent noted from Signal/Tor Browser/F-Droid — an honest "not yet fully reproducible, here's what would be needed" documentation is an acceptable outcome if full reproducibility isn't achievable at this stage.
 - Excluded:
   - Building a full auto-update-with-signature-verification mechanism inside the app itself — out of scope; users are expected to obtain updates via GitHub Releases or an app store (Phase 10), which have their own respective integrity guarantees (Play Store's own signing verification, or manual checksum verification for direct APK).
+    **Amendment (2026-12-29):** the human maintainer approved an in-app updater for direct GitHub Release APKs (stable channel only, user-confirmed install). This historical exclusion remains as the Phase 8 record; the approved updater scope, design, and tasks U0–U4 are tracked in [UPDATER_ROADMAP.md](UPDATER_ROADMAP.md) on branch `feat/in-app-updater`, and P8-T4's `Completed` status is unchanged.
 
 **Acceptance Criteria:**
 - [x] Release signing key existence/security is verified or explicitly flagged as not-yet-established (cross-referencing Phase 10 if that's where full signing work belongs).
@@ -4945,6 +4946,14 @@ written when the project actually approaches it (after Phase 11–13), and are g
 explicit human go/no-go decision, mirroring Phase 13's structure (a single P14-T1 feasibility/
 architecture-decoupling assessment task, followed by contingent unscoped tasks). This phase must
 never degrade the free-tier client, per the standing project constraint.
+
+---
+
+## Phase U — In-App Updater (feature branch `feat/in-app-updater`)
+
+**Status:** Planning complete (revision 2, 2026-12-29); implementation in progress on `feat/in-app-updater` (not merged to `master`).
+
+The human maintainer approved an in-app updater for direct GitHub Release APKs on 2026-12-29 (stable channel only, user-confirmed install, no Play Store dependency, no paid infrastructure). The full specification, task breakdown (U0–U4), security model, and verification matrix live in [UPDATER_ROADMAP.md](UPDATER_ROADMAP.md). This phase runs outside the numbered roadmap sequence and does not change the status of Phases 0–14; `master` stays untouched until the human reviews and merges the feature PR.
 
 ---
 

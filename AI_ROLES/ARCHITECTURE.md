@@ -1929,7 +1929,7 @@ The direct-distribution release bundle publishes 5 distinct artifacts to support
 - **Production Certificate Fingerprint:** All artifacts are anchored to the immutable SHA-256 certificate digest:
   `563daf7196c565ad432bf5800e2a9eaae0a10918b0489e7965e63d973827303b`
   (`56:3D:AF:71:96:C5:65:AD:43:2B:F5:80:0E:2A:9E:AA:E0:A1:09:18:B0:48:9E:79:65:E6:3D:97:38:27:30:3B`).
-- **Release Automation Script:** `scripts/prepare_github_release_bundle.sh` automates full bundle integrity verification, checking artifact sizes, checksum validity, certificate digests, and compiled binary manifest attributes (`android:label="Brick VPN"`, `versionName="1.0.0"`, `versionCode="2001"`).
+- **Release Automation Script:** `scripts/prepare_github_release_bundle.sh` automates full bundle integrity verification, checking artifact sizes, checksum validity, certificate digests, and compiled binary manifest attributes (`android:label="Brick VPN"`, plus `versionName`/`versionCode` derived from `apps/mobile/pubspec.yaml`: `X.Y.Z` and `2000 + build` for the arm64-v8a split APK).
 
 #### Architectural Invariants
 - **Invariant 33 (Release Artifact Cryptographic Traceability):** Every distributed release artifact must be traceable to the canonical `SHA256SUMS.txt` manifest and verifiable against the official production signing certificate fingerprint.

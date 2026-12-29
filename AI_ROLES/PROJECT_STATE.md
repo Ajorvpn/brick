@@ -14,11 +14,18 @@
 > was established after an agent made three unauthorized (though low-risk,
 > docs-only, factually accurate) commits during a Phase 0 closeout task
 > without stopping to ask first.
+>
+> **Scoped exception (2026-12-29):** for the in-app updater feature on branch
+> `feat/in-app-updater`, the human maintainer explicitly authorized the coding
+> agent to commit and push to that branch only. `master`, tags, and releases
+> remain human-only. See `AI_ROLES/UPDATER_ROADMAP.md` §0.
 
 > This file reflects the CURRENT state of the project only. It is not a
 > history log (task-by-task history lives in Git commit history and each
 > task's final report). Every AI agent must read this file first, before
 > `ARCHITECTURE.md` or `ROADMAP.md`, to get immediate situational awareness.
+
+**Last updated**: 2026-12-30 — In-app updater U0-T0 version single-source cleanup (`Ready for Human Review`: `packages/config_parser` subscription `User-Agent` is now version-agnostic `'BrickVPN'`; `scripts/prepare_github_release_bundle.sh` derives expected `versionName`, arm64-v8a split `versionCode` (`2000 + build`), tag, and optional notes file from `apps/mobile/pubspec.yaml` instead of hardcoded `1.0.0`/`2001`/`v1.0.0`; `README.md` now presents GitHub Releases as the current distribution channel and marks the v1.0.0 notes as historical while keeping every substring required by `github_release_readiness_test.dart`; `AI_ROLES/ROADMAP.md` records the human-approved P8-T4 scope amendment (2026-12-29) and a Phase U pointer to `AI_ROLES/UPDATER_ROADMAP.md`; `AI_ROLES/ARCHITECTURE.md` no longer claims the bundle script hardcodes versionName/versionCode. Verified: `dart run melos exec -- flutter analyze .` clean; `packages/config_parser` `subscription_fetcher_test.dart` 32/32; `github_release_readiness_test.dart`, `phase10_mvp_milestone_closeout_test.dart`, `release_signing_security_test.dart`, `phase11_ui_ux_closeout_test.dart` pass; `bash -n scripts/prepare_github_release_bundle.sh` OK. Feature work lives on `feat/in-app-updater`; `master` untouched).
 
 **Last updated**: 2026-12-25 — Android release signing setup (apps/mobile) (`Blocked`: `apps/mobile/android/app/build.gradle.kts` now loads `apps/mobile/android/key.properties`, uses a separate `release` signingConfig, fails release builds without valid signing instead of falling back to the debug key, and keeps the existing CI environment-variable signing only on GitHub Actions; a placeholder `apps/mobile/android/key.properties` was created for the human to fill; `flutter build apk --debug` and `release_signing_security_test.dart` pass; the release APK build and `apksigner` certificate check await the human filling the placeholder credentials).
 

@@ -337,16 +337,16 @@ New keys under `updater.*` in both `apps/mobile/assets/translations/en.json` and
 
 #### U0-T0 — Version single-source audit cleanup + P8-T4 scope record
 
-- **Status:** Not Started
+- **Status:** Ready for Human Review
 - **Depends On:** —
 - **Objective:** Remove every stale hardcoded version/claim found in §2 (except `_appVersion`, owned by U3-T1) and record the approved P8-T4 scope amendment in the project governance docs.
 - **Scope:** Included: `packages/config_parser/lib/src/subscription/subscription_fetcher.dart` + `packages/config_parser/test/subscription_fetcher_test.dart` (UA `'BrickVPN/1.0'` → version-agnostic `'BrickVPN'`); `scripts/prepare_github_release_bundle.sh` (derive expected versionName/versionCode/tag from `apps/mobile/pubspec.yaml` instead of `1.0.0`/`2001`/`v1.0.0`); `README.md` (current status + link to releases page; keep required test substrings); `AI_ROLES/ROADMAP.md` (add a short "Phase U — In-App Updater" pointer to this file and amend P8-T4's Excluded line with a dated note that the human approved in-app self-update on 2026-12-29); `AI_ROLES/PROJECT_STATE.md` (current snapshot entry). Excluded: `apps/mobile/lib/**` (U3-T1), asset-size tables in `docs/verifying-releases.md` (U0-T4), historical `docs/release/*v1.0.0*` files.
 - **Acceptance Criteria:**
-  - [ ] No stale hardcoded version literal remains in code/scripts owned by this task (`rg "BrickVPN/1\.0|versionName=\"1\.0\.0\"|versionCode=\"2001\"|v1\.0\.0"` returns only historical docs).
-  - [ ] `scripts/prepare_github_release_bundle.sh` computes expected version/tag from pubspec and still passes the `github_release_readiness_test.dart` contract (update the test only if the doc/script contract deliberately changes).
-  - [ ] `README.md` reflects the actual latest release (`v0.4.x`) while keeping all substrings required by `github_release_readiness_test.dart`.
-  - [ ] `ROADMAP.md` records the P8-T4 amendment and links this file; `PROJECT_STATE.md` updated.
-  - [ ] `melos run analyze --no-select` and affected package tests pass.
+  - [x] No stale hardcoded version literal remains in code/scripts owned by this task (`rg "BrickVPN/1\.0|versionName=\"1\.0\.0\"|versionCode=\"2001\"|v1\.0\.0"` returns only historical docs; the signing-doc example is fixed in U0-T4).
+  - [x] `scripts/prepare_github_release_bundle.sh` computes expected version/tag from pubspec and still passes the `github_release_readiness_test.dart` contract (update the test only if the doc/script contract deliberately changes).
+  - [x] `README.md` reflects the actual latest release (`v0.4.x`) while keeping all substrings required by `github_release_readiness_test.dart`.
+  - [x] `ROADMAP.md` records the P8-T4 amendment and links this file; `PROJECT_STATE.md` updated.
+  - [x] `melos run analyze --no-select` and affected package tests pass. (`dart run melos exec -- flutter analyze .` — all packages clean; `packages/config_parser` `dart test test/subscription_fetcher_test.dart` 32/32; `github_release_readiness_test.dart`, `phase10_mvp_milestone_closeout_test.dart`, `release_signing_security_test.dart`, `phase11_ui_ux_closeout_test.dart` all pass.)
 
 #### U0-T1 — Release tag/version guard, stable-only release, concurrency
 

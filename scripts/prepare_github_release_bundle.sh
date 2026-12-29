@@ -22,8 +22,40 @@ fi
 
 APK_DIR="apps/mobile/build/app/outputs/flutter-apk"
 AAB_DIR="apps/mobile/build/app/outputs/bundle/release"
-RELEASE_NOTES="docs/release/github-release-v1.0.0.md"
+PUBSPEC_FILE="apps/mobile/pubspec.yaml"
 EXPECTED_CERT_FINGERPRINT="563daf7196c565ad432bf5800e2a9eaae0a10918b0489e7965e63d973827303b"
+
+if [ ! -f "$PUBSPEC_FILE" ]; then
+  echo "ERROR: Missing app pubspec: $PUBSPEC_FILE" >&2
+  exit 1
+fi
+
+# Single source of truth for the release version: apps/mobile/pubspec.yaml
+# (version: X.Y.Z+B). Flutter maps build B to split-ABI versionCodes
+# 1000+B (armeabi-v7a), 2000+B (arm64-v8a), 4000+B (x86_64); universal is B.
+PUBSPEC_VERSION_LINE="$(grep -E '^version:[[:space:]]*[0-9]+\.[0-9]+\.[0-9]+\+[0-9]+[[:space:]]*$' "$PUBSPEC_FILE" | head -n 1 || true)"
+if [ -z "$PUBSPEC_VERSION_LINE" ]; then
+  echo "ERROR: $PUBSPEC_FILE must declare 'version: X.Y.Z+B'." >&2
+  exit 1
+fi
+PUBSPEC_VERSION="$(printf '%s\n' "$PUBSPEC_VERSION_LINE" | sed -E 's/^version:[[:space:]]*//; s/[[:space:]]*$//')"
+EXPECTED_VERSION_NAME="${PUBSPEC_VERSION%%+*}"
+BUILD_NUMBER="${PUBSPEC_VERSION#*+}"
+BUILD_NUMBER_DEC=$((10#$BUILD_NUMBER))
+if [ "$BUILD_NUMBER_DEC" -le 0 ]; then
+  echo "ERROR: $PUBSPEC_FILE build number must be positive (got $BUILD_NUMBER)." >&2
+  exit 1
+fi
+EXPECTED_VERSION_CODE=$((2000 + BUILD_NUMBER_DEC))
+EXPECTED_TAG="v${EXPECTED_VERSION_NAME}"
+
+# Optional release notes: root RELEASE_NOTES.md first, then a per-tag note.
+RELEASE_NOTES=""
+if [ -f "RELEASE_NOTES.md" ]; then
+  RELEASE_NOTES="RELEASE_NOTES.md"
+elif [ -f "docs/release/github-release-${EXPECTED_TAG}.md" ]; then
+  RELEASE_NOTES="docs/release/github-release-${EXPECTED_TAG}.md"
+fi
 
 echo "=== BRICK VPN RELEASE BUNDLE STAGING & VERIFICATION ==="
 
@@ -35,8 +67,10 @@ REQUIRED_ARTIFACTS=(
   "$APK_DIR/app-release.apk"
   "$APK_DIR/app-release.aab"
   "$APK_DIR/SHA256SUMS.txt"
-  "$RELEASE_NOTES"
 )
+if [ -n "$RELEASE_NOTES" ]; then
+  REQUIRED_ARTIFACTS+=("$RELEASE_NOTES")
+fi
 
 echo "[1/5] Verifying release artifact presence and sizes..."
 for artifact in "${REQUIRED_ARTIFACTS[@]}"; do
@@ -115,29 +149,37 @@ if echo "$manifest_out" | grep -q 'android:label="mobile"'; then
   exit 1
 fi
 
-if ! echo "$manifest_out" | grep -q 'android:versionName="1.0.0"'; then
-  echo "ERROR: Compiled manifest does not contain android:versionName=\"1.0.0\"!" >&2
+if ! echo "$manifest_out" | grep -qF "android:versionName=\"${EXPECTED_VERSION_NAME}\""; then
+  echo "ERROR: Compiled manifest does not contain android:versionName=\"${EXPECTED_VERSION_NAME}\"!" >&2
   exit 1
 fi
 
-if ! echo "$manifest_out" | grep -q 'android:versionCode="2001"'; then
-  echo "ERROR: Compiled manifest does not contain android:versionCode=\"2001\"!" >&2
+if ! echo "$manifest_out" | grep -qF "android:versionCode=\"${EXPECTED_VERSION_CODE}\""; then
+  echo "ERROR: Compiled manifest does not contain android:versionCode=\"${EXPECTED_VERSION_CODE}\"!" >&2
   exit 1
 fi
-echo "    -> Verified android:label=\"Brick VPN\", versionName=\"1.0.0\", versionCode=\"2001\""
+echo "    -> Verified android:label=\"Brick VPN\", versionName=\"${EXPECTED_VERSION_NAME}\", versionCode=\"${EXPECTED_VERSION_CODE}\""
 
 # Step 5: Print commands for human release manager
 echo "[5/5] Release bundle successfully verified! Ready for publication."
 echo ""
 echo "================================================================================"
-echo "HUMAN ACTION: Commands to create Git tag and publish GitHub Release v1.0.0:"
+echo "HUMAN ACTION: Publish Brick VPN ${EXPECTED_TAG} (versionName ${EXPECTED_VERSION_NAME}, versionCode ${EXPECTED_VERSION_CODE}):"
 echo "--------------------------------------------------------------------------------"
-echo "git tag -a v1.0.0 -m \"Release v1.0.0 - Android MVP Release\""
-echo "git push origin v1.0.0"
+echo "git tag -a ${EXPECTED_TAG} -m \"Release ${EXPECTED_TAG}\""
+echo "git push origin ${EXPECTED_TAG}"
 echo ""
-echo "gh release create v1.0.0 \\"
-echo "  --title \"Brick VPN v1.0.0 - Android MVP Release\" \\"
-echo "  --notes-file \"$RELEASE_NOTES\" \\"
+echo "Pushing the tag triggers .github/workflows/release.yml, which rebuilds, signs,"
+echo "and publishes the GitHub Release with SHA256SUMS.txt and update.json."
+echo ""
+echo "Manual fallback (only if Actions is unavailable):"
+echo "gh release create ${EXPECTED_TAG} \\"
+echo "  --title \"Brick VPN ${EXPECTED_TAG}\" \\"
+if [ -n "$RELEASE_NOTES" ]; then
+  echo "  --notes-file \"$RELEASE_NOTES\" \\"
+else
+  echo "  --generate-notes \\"
+fi
 echo "  \"$APK_DIR/app-arm64-v8a-release.apk#app-arm64-v8a-release.apk (arm64-v8a, Recommended)\" \\"
 echo "  \"$APK_DIR/app-armeabi-v7a-release.apk#app-armeabi-v7a-release.apk (armeabi-v7a)\" \\"
 echo "  \"$APK_DIR/app-x86_64-release.apk#app-x86_64-release.apk (x86_64)\" \\"

@@ -397,7 +397,7 @@ void main() {
       final transport = FakeTransport.ok(_vless('a.com'));
       await SubscriptionFetcher(transport: transport)
           .fetchSubscription(Uri.parse('https://sub.example.com/list'));
-      expect(transport.sentHeaders.single['user-agent'], 'BrickVPN/1.0');
+      expect(transport.sentHeaders.single['user-agent'], 'BrickVPN');
     });
 
     test('a caller-supplied User-Agent overrides the default', () async {
@@ -543,7 +543,7 @@ void main() {
       addTearDown(transport.close);
       final response = await transport.send(
         Uri.parse('http://127.0.0.1:${server.port}/'),
-        const {'user-agent': 'BrickVPN/1.0'},
+        const {'user-agent': 'BrickVPN'},
       );
 
       expect(response.statusCode, 200);

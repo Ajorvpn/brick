@@ -5,11 +5,15 @@ Android VPN client powered by the Sing-box (`v1.14.4`) core engine. Operating on
 a strict "Bring Your Own Server" (BYOS) self-hosted architecture, Brick VPN
 provides zero ads, zero trackers, and zero telemetry.
 
-## Current Status: Android MVP Release (v1.0.0)
+## Current Status: Android Release (v0.4.x)
 
-Phase 10 (Android MVP Release Prep) is complete. The application is packaged,
-cryptographically signed with an official 4096-bit RSA release key, R8-minified,
-and available for direct APK download or Play Store testing.
+Brick VPN for Android is distributed as signed direct APKs through
+[GitHub Releases](https://github.com/Ajorvpn/brick/releases). The latest
+published release is **v0.4.2**; check the releases page for the current
+version, release notes, and checksums.
+
+Each release is built by CI, cryptographically signed with an official
+4096-bit RSA release key, and R8-minified.
 
 Supported protocols include:
 - **VLESS** (with XTLS-Reality, Vision, WebSocket, gRPC, HTTP, HttpUpgrade)
@@ -38,10 +42,11 @@ Pre-compiled, signed Android release packages are published on GitHub Releases:
 | `app-release.apk` | Universal (all ABIs bundled) | ~132 MB | Fallback if device ABI architecture is unknown. |
 | `app-release.aab` | Android App Bundle | ~108 MB | Official Google Play Console distribution format. |
 
-For detailed release notes, changelog, and known limitations, refer to:
-- [GitHub Release v1.0.0 Notes](docs/release/github-release-v1.0.0.md)
+For release notes, changelogs, and known limitations, refer to:
+- [GitHub Releases](https://github.com/Ajorvpn/brick/releases) (current release notes)
 - [Official Release Verification Guide](docs/verifying-releases.md)
 - [Privacy Policy](docs/privacy-policy.md)
+- [Historical v1.0.0 MVP Release Notes](docs/release/github-release-v1.0.0.md) (archived Phase 10 record)
 
 ---
 
