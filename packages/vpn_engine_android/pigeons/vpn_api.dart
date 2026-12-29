@@ -210,6 +210,23 @@ abstract class VpnEngineHostApi {
   @async
   VpnCommandOutcome stop();
 
+  /// Applies a proxy-sharing change to the running session without dropping
+  /// the tunnel.
+  ///
+  /// [proxySharing] is the wire shape of `ProxySharingConfig.toJson()`
+  /// (`enabled`, `port`, `allowLan`, optional `username`/`password`). Native
+  /// rebuilds the sing-box config and hot-reloads it through libbox
+  /// (`startOrReloadService`) when a session is running; when no session is
+  /// running the call is a no-op because the next [start] carries the config
+  /// in its `profileJson`.
+  ///
+  /// Returns `accepted` when the config was applied (or stored for the next
+  /// start) and `failed` when a live reload was rejected — for example the
+  /// requested port is already in use — leaving the previous configuration in
+  /// effect.
+  @async
+  VpnCommandOutcome updateProxySharing(Map<String, Object?> proxySharing);
+
   /// Point-in-time state read for callers that are not subscribed (e.g. after
   /// a process restart, before the UI settles on an initial display).
   VpnStateEvent getStatus();

@@ -9,10 +9,15 @@ import io.flutter.embedding.engine.plugins.activity.ActivityPluginBinding
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import android.net.VpnService
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import org.json.JSONArray
 import org.json.JSONObject
 import java.net.InetAddress
+import java.net.InetSocketAddress
 import java.net.ServerSocket
 import java.security.SecureRandom
 
@@ -43,7 +48,51 @@ class PigeonVpnApiImpl(
         act.startActivityForResult(intent, requestCode)
     },
     private val probeConfigFactory: () -> LoopbackProbeConfig = ::defaultLoopbackProbeConfig,
+    private val configReloader: suspend (String) -> Boolean = { configJson ->
+        BrickVpnService.current?.engine?.reloadConfig(configJson) ?: false
+    },
 ) : VpnEngineHostApi, ActivityAware {
+
+    /**
+     * Inputs of the most recent accepted [start], kept so a proxy-sharing
+     * change can rebuild the exact same sing-box config and hot-reload it.
+     */
+    private data class StartSnapshot(
+        val outbound: Map<*, *>,
+        val isBlock: Boolean,
+        val candidates: List<*>?,
+        val probeConfig: LoopbackProbeConfig?,
+    )
+
+    /** Parsed `proxySharing` wire shape (`ProxySharingConfig.toJson()`). */
+    private data class ProxySharingSpec(
+        val enabled: Boolean,
+        val port: Int,
+        val allowLan: Boolean,
+        val requireAuth: Boolean,
+        val username: String,
+        val password: String,
+    ) {
+        val hasCredentials: Boolean
+            get() = username.isNotEmpty() && password.isNotEmpty()
+
+        val exposesLan: Boolean
+            get() = allowLan && (!requireAuth || hasCredentials)
+    }
+
+    @Volatile
+    private var lastStartSnapshot: StartSnapshot? = null
+
+    /** Proxy-sharing map most recently accepted by a live reload. */
+    @Volatile
+    private var lastAppliedProxySharing: Map<*, *>? = null
+
+    /** Newest proxy-sharing map requested while a reload was in flight. */
+    @Volatile
+    private var latestProxySharing: Map<*, *>? = null
+
+    /** Serializes live reloads so the newest requested config always wins. */
+    private val proxyReloadMutex = Mutex()
 
     @Volatile
     private var activity: Activity? = activityProvider()
@@ -140,7 +189,8 @@ class PigeonVpnApiImpl(
         if (prepareChecker(appContext) != null) return VpnCommandOutcome.REJECTED_PERMISSION_DENIED
 
         val probeConfig = if (isBlock) null else probeConfigFactory()
-        val configJson = buildConfigJson(effectiveOutbound, isBlock, candidates, probeConfig)
+        val proxySharing = profileJson["proxySharing"] as? Map<*, *>
+        val configJson = buildConfigJson(effectiveOutbound, isBlock, candidates, probeConfig, proxySharing)
 
         val outcome = coordinator.run(CommandKind.START) {
             PendingConfigHolder.put(configJson, probeConfig)
@@ -153,8 +203,101 @@ class PigeonVpnApiImpl(
         }
         if (outcome != VpnCommandOutcome.ACCEPTED) {
             PendingConfigHolder.clearIfMatches(configJson)
+        } else {
+            lastStartSnapshot = StartSnapshot(effectiveOutbound, isBlock, candidates, probeConfig)
+            lastAppliedProxySharing = proxySharing
+            latestProxySharing = proxySharing
         }
         return outcome
+    }
+
+    /**
+     * Applies a proxy-sharing change to the running session without dropping
+     * the tunnel.
+     *
+     * When no session is running the call is a no-op: the next [start] carries
+     * the config in its `profileJson`. While a session is starting it waits
+     * (bounded) for `Running` and then reloads, so a toggle during the
+     * connecting window is not lost. A reload is rejected — leaving the
+     * previous configuration in effect — when the port is invalid, collides
+     * with the loopback probe port, or is already bound by another process.
+     */
+    override suspend fun updateProxySharing(proxySharing: Map<String, Any?>): VpnCommandOutcome {
+        latestProxySharing = proxySharing
+        val snapshot = lastStartSnapshot ?: return VpnCommandOutcome.ACCEPTED
+        return proxyReloadMutex.withLock {
+            val desired = latestProxySharing ?: proxySharing
+            if (!awaitRunningSession()) return VpnCommandOutcome.ACCEPTED
+            val spec = parseProxySharing(desired)
+            if (spec != null && spec.enabled) {
+                if (spec.port !in PROXY_SHARING_MIN_PORT..PROXY_SHARING_MAX_PORT) {
+                    return VpnCommandOutcome.FAILED
+                }
+                if (snapshot.probeConfig?.port == spec.port) {
+                    return VpnCommandOutcome.FAILED
+                }
+                val previous = parseProxySharing(lastAppliedProxySharing)
+                val portChanged = previous?.enabled != true || previous.port != spec.port
+                if (portChanged && !isProxyPortAvailable(spec.port, spec.exposesLan)) {
+                    return VpnCommandOutcome.FAILED
+                }
+            }
+            val configJson = buildConfigJson(
+                snapshot.outbound,
+                snapshot.isBlock,
+                snapshot.candidates,
+                snapshot.probeConfig,
+                desired,
+            )
+            if (configReloader(configJson)) {
+                lastAppliedProxySharing = desired
+                VpnCommandOutcome.ACCEPTED
+            } else {
+                VpnCommandOutcome.FAILED
+            }
+        }
+    }
+
+    /** True when a session is running, waiting (bounded) through a start. */
+    private suspend fun awaitRunningSession(): Boolean {
+        val machine = BrickVpnService.current?.stateMachine
+        val state = machine?.currentState ?: stateProvider()
+        return when (state) {
+            VpnState.Running -> true
+            VpnState.Preparing, VpnState.Starting -> {
+                if (machine == null) return false
+                val reached = withTimeoutOrNull(PROXY_RELOAD_WAIT_TIMEOUT_MS) {
+                    machine.state.first { it !is VpnState.Preparing && it !is VpnState.Starting }
+                }
+                reached is VpnState.Running
+            }
+            else -> false
+        }
+    }
+
+    /** True when [port] can be bound on the interface the listener will use. */
+    private fun isProxyPortAvailable(port: Int, exposeLan: Boolean): Boolean {
+        return try {
+            ServerSocket().use { socket ->
+                socket.reuseAddress = false
+                socket.bind(InetSocketAddress(if (exposeLan) "0.0.0.0" else "127.0.0.1", port))
+            }
+            true
+        } catch (_: Throwable) {
+            false
+        }
+    }
+
+    private fun parseProxySharing(raw: Map<*, *>?): ProxySharingSpec? {
+        if (raw == null) return null
+        return ProxySharingSpec(
+            enabled = raw["enabled"] as? Boolean ?: false,
+            port = (raw["port"] as? Number)?.toInt() ?: DEFAULT_PROXY_SHARING_PORT,
+            allowLan = raw["allowLan"] as? Boolean ?: false,
+            requireAuth = raw["requireAuth"] as? Boolean ?: true,
+            username = (raw["username"] as? String)?.trim().orEmpty(),
+            password = (raw["password"] as? String).orEmpty(),
+        )
     }
 
     internal fun buildConfigJson(
@@ -162,6 +305,7 @@ class PigeonVpnApiImpl(
         isBlock: Boolean,
         candidates: List<*>? = null,
         probeConfig: LoopbackProbeConfig? = null,
+        proxySharing: Map<*, *>? = null,
     ): String {
         val root = JSONObject()
         root.put("log", JSONObject().put("level", "info").put("timestamp", false))
@@ -212,6 +356,35 @@ class PigeonVpnApiImpl(
                         ),
                     ),
             )
+        }
+        if (!isBlock) {
+            val spec = parseProxySharing(proxySharing)
+            // `mixed` speaks SOCKS4/4a/5 and HTTP on one port. Loopback by
+            // default; LAN exposure asks for credentials unless the user turned
+            // authentication off, and a port that collides with the probe
+            // listener is skipped so sing-box can always bind both inbounds.
+            if (spec != null &&
+                spec.enabled &&
+                spec.port in PROXY_SHARING_MIN_PORT..PROXY_SHARING_MAX_PORT &&
+                spec.port != probeConfig?.port
+            ) {
+                val inbound = JSONObject()
+                    .put("type", "mixed")
+                    .put("tag", PROXY_SHARING_INBOUND_TAG)
+                    .put("listen", if (spec.exposesLan) "0.0.0.0" else "127.0.0.1")
+                    .put("listen_port", spec.port)
+                if (spec.exposesLan && spec.requireAuth) {
+                    inbound.put(
+                        "users",
+                        JSONArray().put(
+                            JSONObject()
+                                .put("username", spec.username)
+                                .put("password", spec.password),
+                        ),
+                    )
+                }
+                inbounds.put(inbound)
+            }
         }
         root.put("inbounds", inbounds)
         val outbounds = JSONArray()
@@ -474,6 +647,11 @@ class PigeonVpnApiImpl(
 
     internal companion object {
         const val MAX_URLTEST_CANDIDATES = 10
+        const val PROXY_SHARING_INBOUND_TAG = "proxy-sharing-in"
+        const val DEFAULT_PROXY_SHARING_PORT = 10808
+        const val PROXY_SHARING_MIN_PORT = 1024
+        const val PROXY_SHARING_MAX_PORT = 65535
+        const val PROXY_RELOAD_WAIT_TIMEOUT_MS = 20_000L
         const val URLTEST_CONNECT_TIMEOUT = "3s"
         // Strict urltest health check: a domain blocked inside Iran. A
         // candidate only counts as healthy when it can actually reach blocked

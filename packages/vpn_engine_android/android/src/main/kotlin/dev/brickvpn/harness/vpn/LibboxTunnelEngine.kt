@@ -65,6 +65,15 @@ class LibboxTunnelEngine(
     private val running = AtomicBoolean(false)
 
     /**
+     * Config most recently accepted by libbox, kept so a failed reload can
+     * restore it. `startOrReloadService` closes the previous instance before
+     * starting the new one, so a rejected config would otherwise leave the
+     * tunnel down.
+     */
+    @Volatile
+    private var lastAppliedConfig: String? = null
+
+    /**
      * Last tag handed to [onActiveOutboundTag], plus whether anything was ever
      * published. Together they dedupe `urltest` telemetry so a stable winner
      * emits nothing and a real switch (`proxy-1` -> `proxy-0`) emits once.
@@ -126,6 +135,7 @@ class LibboxTunnelEngine(
             commandServer = server
             withContext(Dispatchers.IO) { server.start() }
             withContext(Dispatchers.IO) { server.startOrReloadService(config, OverrideOptions()) }
+            lastAppliedConfig = config
             running.set(true)
             Log.i(tag, "libbox service started; needWIFIState=${server.needWIFIState()}")
 
@@ -166,6 +176,43 @@ class LibboxTunnelEngine(
         }
     }
 
+    /**
+     * Hot-reloads the running service with [configJson] (proxy sharing).
+     *
+     * libbox's `startOrReloadService` closes the previous instance and starts
+     * a new one on the same borrowed TUN descriptor (libbox dups the fd it
+     * gets from `openTun`, so the service-owned descriptor stays valid). If
+     * the new config is rejected, the last accepted config is restored so a
+     * bad proxy-sharing change can never take the tunnel offline.
+     */
+    override suspend fun reloadConfig(configJson: String): Boolean {
+        val server = commandServer ?: return false
+        if (!running.get()) return false
+        return try {
+            withContext(Dispatchers.IO) { server.startOrReloadService(configJson, OverrideOptions()) }
+            lastAppliedConfig = configJson
+            Log.i(tag, "libbox service reloaded with updated config")
+            true
+        } catch (t: Throwable) {
+            Log.e(tag, "libbox reload failed: ${t.javaClass.simpleName}: ${t.message}")
+            val previous = lastAppliedConfig
+            if (previous != null && previous != configJson) {
+                runCatching {
+                    withContext(Dispatchers.IO) {
+                        server.startOrReloadService(previous, OverrideOptions())
+                    }
+                }.onFailure { restoreError ->
+                    Log.e(
+                        tag,
+                        "libbox restore after failed reload failed: " +
+                            "${restoreError.javaClass.simpleName}: ${restoreError.message}",
+                    )
+                }
+            }
+            false
+        }
+    }
+
     override suspend fun stop() {
         val toDisconnect = logClient
         val toClose = commandServer
@@ -173,6 +220,7 @@ class LibboxTunnelEngine(
         commandServer = null
         platformInterface = null
         lentFd = null
+        lastAppliedConfig = null
         if (toClose == null && toDisconnect == null) {
             Log.i(tag, "stop(): no libbox service to close (already stopped)")
             return

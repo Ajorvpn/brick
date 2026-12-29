@@ -4,6 +4,7 @@ import 'dart:async';
 
 import 'package:core_domain/core_domain.dart';
 
+import 'proxy_sharing.dart';
 import 'vpn_command_result.dart';
 import 'vpn_engine.dart';
 
@@ -55,7 +56,7 @@ import 'vpn_engine.dart';
 /// class and the engine performs no logging at all — profiles and configs
 /// carry credentials (SECURITY.md). [start] deliberately neither retains
 /// nor inspects its [profile] argument.
-final class MockVpnEngine implements VpnEngine {
+final class MockVpnEngine implements VpnEngine, ProxySharingEngine {
   /// The hard watchdog ceiling mandated by ARCHITECTURE.md Section 3.5.
   ///
   /// A real engine may not exceed this. [stopWatchdogTimeout] is
@@ -304,6 +305,29 @@ final class MockVpnEngine implements VpnEngine {
   Future<VpnCommandResult> prepare() async {
     _assertNotDisposed();
     return const VpnCommandAccepted();
+  }
+
+  /// Last proxy-sharing configuration applied through [setProxySharing].
+  ///
+  /// Exposed for tests; the mock performs no networking, so this only records
+  /// what a real engine would have received.
+  ProxySharingConfig get lastProxySharingConfig => _proxySharingConfig;
+
+  ProxySharingConfig _proxySharingConfig = const ProxySharingConfig();
+
+  /// Records [config] as the active proxy-sharing configuration.
+  ///
+  /// The mock has no listener to reload, so every valid config is accepted.
+  /// A port outside the unprivileged range is rejected exactly like the
+  /// native builder would refuse to emit it.
+  @override
+  Future<bool> setProxySharing(ProxySharingConfig config) async {
+    _assertNotDisposed();
+    if (config.enabled && !config.hasValidPort) {
+      return false;
+    }
+    _proxySharingConfig = config;
+    return true;
   }
 
   /// Releases the engine: cancels pending timers and closes both streams.

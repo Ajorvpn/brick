@@ -19,6 +19,11 @@ class FakeVpnEngineHostApi implements VpnEngineHostApi {
   VpnCommandOutcome? stopResult;
   Object? stopError;
 
+  VpnCommandOutcome? updateProxySharingResult;
+  Object? updateProxySharingError;
+  Map<String, Object?>? lastProxySharingPayload;
+  int updateProxySharingCalls = 0;
+
   VpnStateEvent? getStatusResult;
   Object? getStatusError;
 
@@ -45,6 +50,16 @@ class FakeVpnEngineHostApi implements VpnEngineHostApi {
   Future<VpnCommandOutcome> stop() async {
     if (stopError != null) throw stopError!;
     return stopResult ?? VpnCommandOutcome.accepted;
+  }
+
+  @override
+  Future<VpnCommandOutcome> updateProxySharing(
+    Map<String, Object?> proxySharing,
+  ) async {
+    updateProxySharingCalls++;
+    lastProxySharingPayload = proxySharing;
+    if (updateProxySharingError != null) throw updateProxySharingError!;
+    return updateProxySharingResult ?? VpnCommandOutcome.accepted;
   }
 
   @override
@@ -896,5 +911,117 @@ void main() {
         expect(candidates[2]['server'], '203.0.113.20');
       },
     );
+  });
+
+  group('proxy sharing', () {
+    const lanConfig = ProxySharingConfig(
+      enabled: true,
+      port: 10808,
+      allowLan: true,
+      username: 'brick',
+      password: 'k7Xm2Qp9',
+    );
+
+    test('setProxySharing forwards the wire map and accepts on accepted',
+        () async {
+      final ok = await engine.setProxySharing(lanConfig);
+      expect(ok, isTrue);
+      expect(fakeHostApi.updateProxySharingCalls, 1);
+      expect(fakeHostApi.lastProxySharingPayload, <String, Object?>{
+        'enabled': true,
+        'port': 10808,
+        'allowLan': true,
+        'requireAuth': true,
+        'username': 'brick',
+        'password': 'k7Xm2Qp9',
+      });
+      expect(engine.proxySharing.port, 10808);
+    });
+
+    test('setProxySharing forwards requireAuth false for open LAN sharing',
+        () async {
+      const openConfig = ProxySharingConfig(
+        enabled: true,
+        port: 10808,
+        allowLan: true,
+        requireAuth: false,
+        username: 'brick',
+        password: 'k7Xm2Qp9',
+      );
+      final ok = await engine.setProxySharing(openConfig);
+      expect(ok, isTrue);
+      expect(fakeHostApi.lastProxySharingPayload, <String, Object?>{
+        'enabled': true,
+        'port': 10808,
+        'allowLan': true,
+        'requireAuth': false,
+        'username': 'brick',
+        'password': 'k7Xm2Qp9',
+      });
+      expect(engine.proxySharing.requireAuth, isFalse);
+      expect(engine.proxySharing.exposesLan, isTrue);
+    });
+
+    test('setProxySharing returns false when native rejects the reload',
+        () async {
+      fakeHostApi.updateProxySharingResult = VpnCommandOutcome.failed;
+      final ok = await engine.setProxySharing(lanConfig);
+      expect(ok, isFalse);
+    });
+
+    test('setProxySharing returns false on a platform exception', () async {
+      fakeHostApi.updateProxySharingError = PlatformException(
+        code: 'FAILED',
+      );
+      final ok = await engine.setProxySharing(lanConfig);
+      expect(ok, isFalse);
+    });
+
+    test('start() carries proxySharing only while enabled', () async {
+      await engine.start(testProfile);
+      expect(
+        fakeHostApi.lastStartPayload!.containsKey('proxySharing'),
+        isFalse,
+      );
+
+      await engine.setProxySharing(lanConfig);
+      await engine.start(testProfile);
+      final payload = fakeHostApi.lastStartPayload!;
+      expect(payload['proxySharing'], <String, Object?>{
+        'enabled': true,
+        'port': 10808,
+        'allowLan': true,
+        'requireAuth': true,
+        'username': 'brick',
+        'password': 'k7Xm2Qp9',
+      });
+
+      await engine.setProxySharing(
+        const ProxySharingConfig(enabled: false, port: 10808),
+      );
+      await engine.start(testProfile);
+      expect(
+        fakeHostApi.lastStartPayload!.containsKey('proxySharing'),
+        isFalse,
+      );
+    });
+
+    test('startPool() carries proxySharing while enabled', () async {
+      await engine.setProxySharing(
+        const ProxySharingConfig(enabled: true, port: 10809),
+      );
+      final result = await engine.startPool(
+        testProfile,
+        [testProfile, testProfile],
+      );
+      expect(result, const VpnCommandAccepted());
+      final payload = fakeHostApi.lastStartPayload!;
+      expect(payload['proxySharing'], <String, Object?>{
+        'enabled': true,
+        'port': 10809,
+        'allowLan': false,
+        'requireAuth': true,
+      });
+    });
   });
 }
