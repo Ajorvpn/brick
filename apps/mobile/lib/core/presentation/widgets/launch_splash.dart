@@ -197,7 +197,7 @@ class _BackdropPainter extends CustomPainter {
         ..shader =
             RadialGradient(
               colors: [
-                const Color(0xFFF97316).withValues(alpha: 0.16),
+                const Color(0xFFE67457).withValues(alpha: 0.16),
                 const Color(0xFFF59E0B).withValues(alpha: 0.05),
                 Colors.transparent,
               ],
@@ -282,7 +282,7 @@ class _EmblemPainter extends CustomPainter {
       Paint()
         ..shader = RadialGradient(
           colors: [
-            const Color(0xFFF97316).withValues(alpha: 0.22 + 0.06 * pulse),
+            const Color(0xFFE67457).withValues(alpha: 0.22 + 0.06 * pulse),
             const Color(0xFFF59E0B).withValues(alpha: 0.08),
             Colors.transparent,
           ],
@@ -321,7 +321,7 @@ class _EmblemPainter extends CustomPainter {
         ..style = PaintingStyle.stroke
         ..strokeWidth = 2.4
         ..strokeCap = StrokeCap.round
-        ..color = const Color(0xFFF97316),
+        ..color = const Color(0xFFE67457),
     );
     final emberEnd =
         Offset(math.cos(emberArcStart + 1.15), math.sin(emberArcStart + 1.15)) *
@@ -330,9 +330,9 @@ class _EmblemPainter extends CustomPainter {
       ..drawCircle(
         emberEnd,
         8,
-        Paint()..color = const Color(0xFFF97316).withValues(alpha: 0.18),
+        Paint()..color = const Color(0xFFE67457).withValues(alpha: 0.18),
       )
-      ..drawCircle(emberEnd, 3, Paint()..color = const Color(0xFFFFB07A));
+      ..drawCircle(emberEnd, 3, Paint()..color = const Color(0xFFF2B6A3));
 
     final cyanArcStart = math.pi / 2 - phase;
     final cyanRect = Rect.fromCircle(center: Offset.zero, radius: 80);
@@ -394,7 +394,7 @@ class _EmblemPainter extends CustomPainter {
           ..shader = const LinearGradient(
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
-            colors: [Color(0x99F97316), Color(0x26FFFFFF), Color(0x4D7DD3FC)],
+            colors: [Color(0x99E67457), Color(0x26FFFFFF), Color(0x4D7DD3FC)],
             stops: [0, 0.5, 1],
           ).createShader(bounds),
       );
@@ -422,7 +422,7 @@ class _EmblemPainter extends CustomPainter {
         );
         final fill = Color.lerp(
           const Color(0x1F7DD3FC),
-          const Color(0xFFF97316),
+          const Color(0xFFE67457),
           intensity,
         )!;
         canvas
@@ -503,7 +503,7 @@ class _BrickPulsePainter extends CustomPainter {
       );
       final color = Color.lerp(
         const Color(0xFF7DD3FC),
-        const Color(0xFFF97316),
+        const Color(0xFFE67457),
         wave,
       )!;
       canvas

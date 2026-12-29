@@ -7,9 +7,9 @@ import 'package:flutter/material.dart';
 abstract final class BrickPalette {
   // Dark mode constants.
   static const Color darkBackground = Color(0xFF16161A);
-  static const Color darkScreenTop = Color(0xFF212128);
-  static const Color darkScreenMid = Color(0xFF1B1B21);
-  static const Color darkScreenBottom = Color(0xFF18181D);
+  static const Color darkScreenTop = Color(0xFF25252F);
+  static const Color darkScreenMid = Color(0xFF1D1D24);
+  static const Color darkScreenBottom = Color(0xFF16161A);
   static const Color darkSurface = Color(0xFF282830);
   static const Color darkSurfaceElevated = Color(0xFF2B2B33);
   static const Color darkControlSurface = Color(0xFF2F2F38);
@@ -23,9 +23,9 @@ abstract final class BrickPalette {
   static const Color darkTextPrimary = Color(0xFFF5F5F7);
   static const Color darkTextSecondary = Color(0xFFC4C4CC);
   static const Color darkTextMuted = Color(0xFF9A9AA3);
-  static const Color darkBrandBrick = Color(0xFFF97316);
-  static const Color darkBrandBrickSoft = Color(0x24F97316);
-  static const Color darkStateDisconnected = Color(0xFFF97316);
+  static const Color darkBrandBrick = Color(0xFFE67457);
+  static const Color darkBrandBrickSoft = Color(0x24E67457);
+  static const Color darkStateDisconnected = Color(0xFFE67457);
   static const Color darkStateConnecting = Color(0xFFF59E0B);
   static const Color darkStateConnected = Color(0xFF10B981);
   static const Color darkStateConnectedGlow = Color(0x3310B981);
@@ -34,13 +34,13 @@ abstract final class BrickPalette {
   static const Color darkStateError = Color(0xFFEF4444);
   static const Color darkKillSwitchActive = Color(0xFFEF4444);
   static const Color darkTintedShadow = Color(0x99000000);
-  static const Color darkOnAccent = Color(0xFF120B05);
+  static const Color darkOnAccent = Color(0xFF1B0A05);
 
   // Light mode constants.
   static const Color lightBackground = Color(0xFFF4F5F7);
-  static const Color lightScreenTop = Color(0xFFFBFBFD);
-  static const Color lightScreenMid = Color(0xFFF1F2F5);
-  static const Color lightScreenBottom = Color(0xFFEBEDF1);
+  static const Color lightScreenTop = Color(0xFFFFFFFF);
+  static const Color lightScreenMid = Color(0xFFF8F9FC);
+  static const Color lightScreenBottom = Color(0xFFF4F5F7);
   static const Color lightSurface = Color(0xFFFFFFFF);
   static const Color lightSurfaceElevated = Color(0xFFF1F2F5);
   static const Color lightControlSurface = Color(0xFFECEDF2);
@@ -54,9 +54,9 @@ abstract final class BrickPalette {
   static const Color lightTextPrimary = Color(0xFF101014);
   static const Color lightTextSecondary = Color(0xFF3C3C44);
   static const Color lightTextMuted = Color(0xFF5B5B64);
-  static const Color lightBrandBrick = Color(0xFFC2410C);
-  static const Color lightBrandBrickSoft = Color(0x1FC2410C);
-  static const Color lightStateDisconnected = Color(0xFFB45309);
+  static const Color lightBrandBrick = Color(0xFFB5432A);
+  static const Color lightBrandBrickSoft = Color(0x1FB5432A);
+  static const Color lightStateDisconnected = Color(0xFFB5432A);
   static const Color lightStateConnecting = Color(0xFFB45309);
   static const Color lightStateConnected = Color(0xFF047857);
   static const Color lightStateConnectedGlow = Color(0x2E047857);
@@ -140,16 +140,16 @@ class BrickStateVisual {
     colors: <Color>[tintStart, tintMid, tintEnd],
   );
 
-  /// Idle / disconnected: ember orange.
+  /// Idle / disconnected: brick ember.
   static const BrickStateVisual idle = BrickStateVisual(
-    accent: Color(0xFFF97316),
-    glow: Color(0xFFFF8F56),
-    tintStart: Color(0xFFFFB07A),
-    tintMid: Color(0xFFFF8F56),
-    tintEnd: Color(0xFFF0763D),
-    ink: Color(0xFF1A0E06),
-    inkSoft: Color(0xB31A0E06),
-    chipBg: Color(0x261A0E06),
+    accent: Color(0xFFE67457),
+    glow: Color(0xFFEE8668),
+    tintStart: Color(0xFFF2B6A3),
+    tintMid: Color(0xFFEC9A80),
+    tintEnd: Color(0xFFE67457),
+    ink: Color(0xFF1B0A05),
+    inkSoft: Color(0xB31B0A05),
+    chipBg: Color(0x261B0A05),
   );
 
   /// Connecting / reconnecting: amber.

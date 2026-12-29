@@ -31,12 +31,12 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
   static const int _pageCount = 3;
 
   static const List<Color> _darkAccents = <Color>[
-    Color(0xFFF97316),
+    Color(0xFFE67457),
     Color(0xFFF59E0B),
     Color(0xFF10B981),
   ];
   static const List<Color> _lightAccents = <Color>[
-    Color(0xFFC2410C),
+    Color(0xFFB5432A),
     Color(0xFFB45309),
     Color(0xFF047857),
   ];
