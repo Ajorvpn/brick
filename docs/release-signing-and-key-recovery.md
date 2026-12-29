@@ -57,13 +57,15 @@ Navigate to **GitHub Repository > Settings > Secrets and variables > Actions > N
    - **Value:** The password protecting the release key entry (recorded in `/home/bellard/.brickvpn-keystore/keystore.env`).
 
 ### CI Workflow Operation
-When a release tag is pushed (e.g. `git tag v1.0.0 && git push origin v1.0.0`), `.github/workflows/ci.yml`:
-1. Decodes `ANDROID_KEYSTORE_BASE64` into an ephemeral file located at `$RUNNER_TEMP/brickvpn-release.jks`.
-2. Sets file permissions to `chmod 600`.
-3. Exports environment variables (`BRICK_KEYSTORE_PATH`, `BRICK_KEYSTORE_PASSWORD`, `BRICK_KEY_ALIAS`, `BRICK_KEY_PASSWORD`).
-4. Invokes `flutter build apk --release` and `flutter build appbundle --release`.
-5. Verifies the APK signature with `apksigner verify --print-certs -v` and computes SHA-256 checksums.
-6. Automatically and unconditionally wipes `$RUNNER_TEMP/brickvpn-release.jks` upon job completion via `always()`.
+When a stable release tag is pushed (e.g. `git tag vX.Y.Z && git push origin vX.Y.Z`), `.github/workflows/release.yml`:
+1. Verifies the tag is a stable `vX.Y.Z` matching `apps/mobile/pubspec.yaml` (prerelease or mismatched tags fail fast).
+2. Decodes `ANDROID_KEYSTORE_BASE64` into an ephemeral file located at `$RUNNER_TEMP/brickvpn-release.jks`.
+3. Sets file permissions to `chmod 600`.
+4. Exports environment variables (`BRICK_KEYSTORE_PATH`, `BRICK_KEYSTORE_PASSWORD`, `BRICK_KEY_ALIAS`, `BRICK_KEY_PASSWORD`).
+5. Invokes `flutter build apk --release --split-per-abi`, `flutter build apk --release`, and `flutter build appbundle --release`.
+6. Verifies the APK/AAB signatures with `apksigner verify --print-certs -v` / `keytool`, generates and verifies `SHA256SUMS.txt`, and generates the `update.json` manifest.
+7. Automatically and unconditionally wipes `$RUNNER_TEMP/brickvpn-release.jks` upon job completion via `always()`.
+8. Publishes the non-prerelease GitHub Release with the APKs, AAB, `SHA256SUMS.txt`, and `update.json`, then pushes `update.json` to the orphan `updates` branch.
 
 ---
 

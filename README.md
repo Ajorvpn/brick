@@ -34,13 +34,16 @@ Pre-compiled, signed Android release packages are published on GitHub Releases:
 
 ### Direct-Distribution APK Selection Guide
 
-| Package Artifact | Target Architecture / Device Type | File Size | Recommended Use Case |
+| Package Artifact | Target Architecture / Device Type | File Size (v0.4.2) | Recommended Use Case |
 | :--- | :--- | :--- | :--- |
-| `app-arm64-v8a-release.apk` | 64-bit ARM (`arm64-v8a`) | ~47 MB | **Recommended Default:** Modern Android smartphones & tablets (Android 7.0+). |
-| `app-armeabi-v7a-release.apk` | 32-bit ARM (`armeabi-v7a`) | ~42 MB | Legacy 32-bit Android smartphones. |
-| `app-x86_64-release.apk` | 64-bit x86 (`x86_64`) | ~51 MB | Android emulators, ChromeOS devices, Chromebooks. |
-| `app-release.apk` | Universal (all ABIs bundled) | ~132 MB | Fallback if device ABI architecture is unknown. |
-| `app-release.aab` | Android App Bundle | ~108 MB | Official Google Play Console distribution format. |
+| `app-arm64-v8a-release.apk` | 64-bit ARM (`arm64-v8a`) | ~78 MB | **Recommended Default:** Modern Android smartphones & tablets (Android 7.0+). |
+| `app-armeabi-v7a-release.apk` | 32-bit ARM (`armeabi-v7a`) | ~73 MB | Legacy 32-bit Android smartphones. |
+| `app-x86_64-release.apk` | 64-bit x86 (`x86_64`) | ~83 MB | Android emulators, ChromeOS devices, Chromebooks. |
+| `app-release.apk` | Universal (all ABIs bundled) | ~228 MB | Fallback if device ABI architecture is unknown. |
+| `app-release.aab` | Android App Bundle | ~169 MB | Official Google Play Console distribution format. |
+
+Sizes are approximate values from release `v0.4.2` and vary by release; exact
+sizes and SHA-256 hashes are published in `SHA256SUMS.txt` and `update.json`.
 
 For release notes, changelogs, and known limitations, refer to:
 - [GitHub Releases](https://github.com/Ajorvpn/brick/releases) (current release notes)

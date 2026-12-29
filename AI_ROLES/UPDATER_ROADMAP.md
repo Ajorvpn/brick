@@ -1,6 +1,6 @@
 # UPDATER_ROADMAP.md — In-App Updater (Android, GitHub Releases)
 
-> **Status:** Planning complete (revision 2, 2026-12-29 after multi-agent review); implementation not started.
+> **Status:** Planning complete (revision 2, 2026-12-29 after multi-agent review); Phase U0 (release pipeline, audit, docs) is `Ready for Human Review` (2026-12-30). Phases U1–U4 are Not Started.
 > **Feature branch:** `feat/in-app-updater` (all work happens here; `master` stays untouched until the final PR).
 > **Scope:** Android direct-APK distribution via GitHub Releases only. No Google Play, no beta channel, no paid mirror/CDN.
 > **Related:** `AI_ROLES/AGENTS.md`, `AI_ROLES/SECURITY.md` §8, `AI_ROLES/ARCHITECTURE.md` §3.5 (Pigeon-only channels) and §10.4 (P8-T4), `AI_ROLES/CODING_STANDARDS.md` §9, `AI_ROLES/DEFINITION_OF_DONE.md`.
@@ -390,15 +390,15 @@ New keys under `updater.*` in both `apps/mobile/assets/translations/en.json` and
 
 #### U0-T4 — Release/verification docs update
 
-- **Status:** Not Started
+- **Status:** Ready for Human Review
 - **Depends On:** U0-T3
 - **Objective:** `docs/verifying-releases.md` and the signing doc reflect reality: manifest URLs, actual artifact sizes, and `release.yml` (not `ci.yml`).
 - **Scope:** Included: `docs/verifying-releases.md` (manifest URLs, how the app verifies hash + signature, updated sizes from §2), `docs/release-signing-and-key-recovery.md:60` (`ci.yml` → `release.yml`, generic tag example), `AI_ROLES/UPDATER_ROADMAP.md`. Excluded: other docs (U4-T2).
 - **Acceptance Criteria:**
-  - [ ] Documents the three manifest URLs and the verification chain (SHA-256 + pinned signer cert).
-  - [ ] Artifact size table matches the actual v0.4.2 sizes (or clearly says "approx., varies by release").
-  - [ ] `docs/release-signing-and-key-recovery.md` points to `release.yml`.
-  - [ ] `AI_ROLES/UPDATER_ROADMAP.md` statuses reflect completed U0 tasks.
+  - [x] Documents the three manifest URLs and the verification chain (SHA-256 + pinned signer cert). (`docs/verifying-releases.md` §4 covers the three fetch URLs, manifest fields, the five in-app verification steps, and manual manifest verification.)
+  - [x] Artifact size table matches the actual v0.4.2 sizes (or clearly says "approx., varies by release"). (Both `docs/verifying-releases.md` and `README.md` show v0.4.2 sizes: ~78/73/83/228/169 MB with the "approx., varies by release" note.)
+  - [x] `docs/release-signing-and-key-recovery.md` points to `release.yml`.
+  - [x] `AI_ROLES/UPDATER_ROADMAP.md` statuses reflect completed U0 tasks. (U0-T0..U0-T4 are `Ready for Human Review`; the agent never marks `Completed`.)
 
 ### Phase U1 — Native plugin `packages/app_updater_android`
 
