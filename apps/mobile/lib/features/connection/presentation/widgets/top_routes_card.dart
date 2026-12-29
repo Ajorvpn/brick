@@ -8,11 +8,12 @@ import 'package:ui_theme/ui_theme.dart';
 /// Compact "Top Routes" card that sits in the Home carousel next to the
 /// location cards.
 ///
-/// It uses the same dark surface language as the Traffic card: the accent is
-/// amber while the Auto test is still running and green once the test has
-/// completed on a connected session. The selected country is pinned to the
-/// top with a check marker. A reachable route that is faster than the selected
-/// one gets its own "faster" marker, so live ranking changes are easy to read.
+/// It uses the same dark surface language as the Traffic and Proxy cards: the
+/// surface stays neutral while the session is not connected and turns green
+/// once the session is connected, matching the Traffic card. The selected
+/// country is pinned to the top with a check marker. A reachable route that is
+/// faster than the selected one gets its own "faster" marker, so live ranking
+/// changes are easy to read.
 /// Rendering only reads the view model it is given — no timers, no network and
 /// no engine access.
 class BrickTopRoutesCard extends StatelessWidget {
@@ -27,8 +28,8 @@ class BrickTopRoutesCard extends StatelessWidget {
   /// Countries of the last completed (or partial) Auto test.
   final List<RouteRadarCandidate> candidates;
 
-  /// Whether the Auto session is currently connected. When true and every
-  /// candidate has been tested, the card switches to the green accent.
+  /// Whether the Auto session is currently connected. When true the card
+  /// switches to the green accent, matching the Traffic card.
   final bool isConnected;
 
   /// ISO-3166 country code currently selected by Smart Auto, if resolved.
@@ -39,7 +40,7 @@ class BrickTopRoutesCard extends StatelessWidget {
     final colors = context.brickColors;
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final reduceMotion = MediaQuery.disableAnimationsOf(context);
-    final radius = BorderRadius.circular(BrickRadius.heroCard);
+    final radius = BorderRadius.circular(BrickRadius.carouselCard);
 
     final reachable = candidates.where((c) => c.isReachable).toList()
       ..sort((a, b) {
@@ -50,8 +51,20 @@ class BrickTopRoutesCard extends StatelessWidget {
     final timeouts = candidates.where((c) => c.timedOut).toList();
     final testedCount = candidates.where((c) => c.isTested).length;
     final allTested = pending.isEmpty && candidates.isNotEmpty;
-    final isGreen = isConnected && allTested;
-    final accent = isGreen ? colors.stateConnected : colors.stateConnecting;
+    // A connected session always wears the same green accent as the Traffic
+    // card, even while a slow candidate is still being tested.
+    final isGreen = isConnected;
+    final targetAccent = isGreen ? colors.stateConnected : colors.textMuted;
+    final badgeLabel = isConnected
+        ? 'servers.route_radar_badge_active'.tr()
+        : !allTested
+        ? 'servers.route_radar_tested_count'.tr(
+            namedArgs: {
+              'done': '$testedCount',
+              'total': '${candidates.length}',
+            },
+          )
+        : 'servers.route_radar_badge_saved'.tr();
 
     RouteRadarCandidate? selected;
     if (selectedCountryCode.isNotEmpty) {
@@ -95,152 +108,162 @@ class BrickTopRoutesCard extends StatelessWidget {
         .join('|');
 
     return SizedBox.expand(
-      child: DecoratedBox(
-        key: const ValueKey<String>('home_top_routes_surface'),
-        decoration: BoxDecoration(
-          borderRadius: radius,
-          gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [
-              Color.lerp(colors.surface, accent, isDark ? 0.10 : 0.06)!,
-              colors.surfaceElevated,
-            ],
-          ),
-          border: Border.all(
-            color: accent.withValues(alpha: isDark ? 0.28 : 0.32),
-          ),
-          boxShadow: [
-            BoxShadow(
-              color: colors.tintedShadow,
-              blurRadius: 16,
-              offset: const Offset(0, 6),
+      child: TweenAnimationBuilder<Color?>(
+        tween: ColorTween(end: targetAccent),
+        duration: reduceMotion ? Duration.zero : BrickMotion.accent,
+        curve: BrickMotion.curveStandard,
+        builder: (context, animatedAccent, _) {
+          final accent = animatedAccent ?? targetAccent;
+          return DecoratedBox(
+            key: const ValueKey<String>('home_top_routes_surface'),
+            decoration: BoxDecoration(
+              borderRadius: radius,
+              gradient: LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [
+                  Color.lerp(colors.surface, accent, isDark ? 0.10 : 0.06)!,
+                  colors.surfaceElevated,
+                ],
+              ),
+              border: Border.all(
+                color: accent.withValues(alpha: isDark ? 0.34 : 0.28),
+              ),
+              boxShadow: brickCardShadow(
+                colors: colors,
+                accent: accent,
+                active: isGreen,
+                isDark: isDark,
+              ),
             ),
-          ],
-        ),
-        child: ClipRRect(
-          borderRadius: radius,
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(13, 14, 13, 11),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                SizedBox(
-                  height: 18,
-                  child: Row(
-                    children: [
-                      BrickIcon(BrickGlyphs.signal, size: 12, color: accent),
-                      const SizedBox(width: 5),
-                      Expanded(
-                        child: Text(
-                          'servers.top_routes_title'.tr(),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: BrickTypography.monoCaption(color: accent)
-                              .copyWith(
-                                fontSize: 10,
-                                letterSpacing: 1.15,
-                                fontWeight: FontWeight.w700,
-                              ),
-                        ),
-                      ),
-                      const SizedBox(width: 6),
-                      Flexible(
-                        child: FittedBox(
-                          fit: BoxFit.scaleDown,
-                          alignment: AlignmentDirectional.centerEnd,
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 6,
-                              vertical: 3,
-                            ),
-                            decoration: BoxDecoration(
-                              color: accent.withValues(alpha: 0.12),
-                              borderRadius: BorderRadius.circular(
-                                BrickRadius.pill,
-                              ),
-                              border: Border.all(
-                                color: accent.withValues(alpha: 0.26),
-                              ),
-                            ),
+            child: ClipRRect(
+              borderRadius: radius,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(13, 13, 13, 11),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    SizedBox(
+                      height: 18,
+                      child: Row(
+                        children: [
+                          BrickIcon(
+                            BrickGlyphs.signal,
+                            size: 12,
+                            color: accent,
+                          ),
+                          const SizedBox(width: 5),
+                          Expanded(
                             child: Text(
-                              'servers.route_radar_tested_count'.tr(
-                                namedArgs: {
-                                  'done': '$testedCount',
-                                  'total': '${candidates.length}',
-                                },
-                              ),
-                              key: const ValueKey<String>(
-                                'home_top_routes_badge',
-                              ),
+                              'servers.top_routes_title'.tr(),
                               maxLines: 1,
-                              style: BrickTypography.monoLog(color: accent)
+                              overflow: TextOverflow.ellipsis,
+                              style: BrickTypography.monoCaption(color: accent)
                                   .copyWith(
-                                    fontSize: 9,
+                                    fontSize: 10,
+                                    letterSpacing: 1.15,
                                     fontWeight: FontWeight.w700,
                                   ),
                             ),
                           ),
+                          const SizedBox(width: 6),
+                          Flexible(
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              alignment: AlignmentDirectional.centerEnd,
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 6,
+                                  vertical: 3,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: accent.withValues(alpha: 0.12),
+                                  borderRadius: BorderRadius.circular(
+                                    BrickRadius.pill,
+                                  ),
+                                  border: Border.all(
+                                    color: accent.withValues(alpha: 0.26),
+                                  ),
+                                ),
+                                child: Text(
+                                  badgeLabel,
+                                  key: const ValueKey<String>(
+                                    'home_top_routes_badge',
+                                  ),
+                                  maxLines: 1,
+                                  style: BrickTypography.monoLog(color: accent)
+                                      .copyWith(
+                                        fontSize: 9,
+                                        fontWeight: FontWeight.w700,
+                                      ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    Expanded(
+                      child: AnimatedSwitcher(
+                        duration: reduceMotion
+                            ? Duration.zero
+                            : const Duration(milliseconds: 180),
+                        switchInCurve: Curves.easeOutCubic,
+                        switchOutCurve: Curves.easeInCubic,
+                        layoutBuilder: (currentChild, previousChildren) =>
+                            Stack(
+                              alignment: Alignment.center,
+                              children: [...previousChildren, ?currentChild],
+                            ),
+                        child: Column(
+                          key: ValueKey<String>(
+                            'home_top_routes_list_$listSignature',
+                          ),
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            for (var i = 0; i < visible.length; i++)
+                              _TopRouteRow(
+                                key: ValueKey<String>(
+                                  'home_top_route_row_'
+                                  '${visible[i].countryCode}',
+                                ),
+                                rank: i + 1,
+                                candidate: visible[i],
+                                isSelected:
+                                    visible[i].countryCode == selectedCode,
+                                isFaster:
+                                    visible[i].countryCode ==
+                                    faster?.countryCode,
+                                accent: accent,
+                              ),
+                          ],
                         ),
                       ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 8),
-                Expanded(
-                  child: AnimatedSwitcher(
-                    duration: reduceMotion
-                        ? Duration.zero
-                        : const Duration(milliseconds: 180),
-                    switchInCurve: Curves.easeOutCubic,
-                    switchOutCurve: Curves.easeInCubic,
-                    layoutBuilder: (currentChild, previousChildren) => Stack(
-                      alignment: Alignment.center,
-                      children: [...previousChildren, ?currentChild],
                     ),
-                    child: Column(
-                      key: ValueKey<String>(
-                        'home_top_routes_list_$listSignature',
+                    if (more > 0)
+                      Text(
+                        'servers.route_radar_more'.tr(
+                          namedArgs: {
+                            'more': '$more',
+                            'timeout': '${timeouts.length}',
+                          },
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: BrickTypography.uiStyle(
+                          fontSize: 9.5,
+                          fontWeight: FontWeight.w500,
+                          color: colors.textMuted,
+                        ),
                       ),
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        for (var i = 0; i < visible.length; i++)
-                          _TopRouteRow(
-                            key: ValueKey<String>(
-                              'home_top_route_row_${visible[i].countryCode}',
-                            ),
-                            rank: i + 1,
-                            candidate: visible[i],
-                            isSelected: visible[i].countryCode == selectedCode,
-                            isFaster:
-                                visible[i].countryCode == faster?.countryCode,
-                            accent: accent,
-                          ),
-                      ],
-                    ),
-                  ),
+                  ],
                 ),
-                if (more > 0)
-                  Text(
-                    'servers.route_radar_more'.tr(
-                      namedArgs: {
-                        'more': '$more',
-                        'timeout': '${timeouts.length}',
-                      },
-                    ),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: BrickTypography.uiStyle(
-                      fontSize: 9.5,
-                      fontWeight: FontWeight.w500,
-                      color: colors.textMuted,
-                    ),
-                  ),
-              ],
+              ),
             ),
-          ),
-        ),
+          );
+        },
       ),
     );
   }
