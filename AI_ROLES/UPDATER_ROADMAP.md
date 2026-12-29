@@ -363,15 +363,15 @@ New keys under `updater.*` in both `apps/mobile/assets/translations/en.json` and
 
 #### U0-T2 — `update.json` generator script
 
-- **Status:** Not Started
+- **Status:** Ready for Human Review
 - **Depends On:** —
 - **Objective:** A deterministic, dependency-free Dart CLI generates the schema-v1 manifest from `SHA256SUMS.txt`, pubspec, tag, notes, and publish time, with a self-test mode.
 - **Scope:** Included: `scripts/generate_update_manifest.dart`, a CI check step in `.github/workflows/ci.yml` (self-test only). Excluded: app code, release publishing.
 - **Acceptance Criteria:**
-  - [ ] Produces the exact JSON shape in §3.1 with keys sorted deterministically and a trailing newline; output filename is always `update.json`.
-  - [ ] Reads SHA-256 and size for `app-arm64-v8a-release.apk`, `app-armeabi-v7a-release.apk`, `app-x86_64-release.apk`, `app-release.apk`; fails if any is missing.
-  - [ ] `--self-test` runs in CI and covers: happy path, missing asset, bad hash, tag/pubspec mismatch, notes truncation, all-four-assets requirement.
-  - [ ] No third-party dependencies (`dart:io`, `dart:convert` only); SPDX header present.
+  - [x] Produces the exact JSON shape in §3.1 with keys sorted deterministically and a trailing newline; output filename is always `update.json`.
+  - [x] Reads SHA-256 and size for `app-arm64-v8a-release.apk`, `app-armeabi-v7a-release.apk`, `app-x86_64-release.apk`, `app-release.apk`; fails if any is missing.
+  - [x] `--self-test` runs in CI and covers: happy path, missing asset, bad hash, tag/pubspec mismatch, notes truncation, all-four-assets requirement. (13 self-test cases; also covers base-URL hardening, UTF-8 byte cap, non-UTC timestamps, pubspec without build number.)
+  - [x] No third-party dependencies (`dart:io`, `dart:convert` only); SPDX header present.
 - **Notes for Agent:** Sizes come from the actual files (the sums file only has hashes and names). Never include absolute paths in output. The asset filename `update.json` must never change (it is part of the `/releases/latest/download/update.json` URL).
 
 #### U0-T3 — Publish `update.json` with every release

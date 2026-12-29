@@ -53,6 +53,12 @@ jobs:
           test -f "$TEST_TMP/SHA256SUMS.txt"
           rm -rf "$TEST_TMP"
 
+      - name: Verify update manifest generator
+        run: |
+          dart format --output=none --set-exit-if-changed scripts/generate_update_manifest.dart
+          dart analyze scripts/generate_update_manifest.dart
+          dart run scripts/generate_update_manifest.dart --self-test
+
       - name: Set up Java 17
         if: startsWith(github.ref, 'refs/tags/v')
         uses: actions/setup-java@v4
