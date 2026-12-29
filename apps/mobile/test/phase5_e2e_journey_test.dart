@@ -146,7 +146,10 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(
-        find.byKey(const ValueKey<String>('home_location_card_proxy')),
+        find.byKey(
+          const ValueKey<String>('home_location_card_proxy'),
+          skipOffstage: false,
+        ),
         findsOneWidget,
       );
       expect(find.text('Auto'), findsWidgets);
@@ -222,7 +225,8 @@ void main() {
         ),
         findsNothing,
       );
-      expect(find.text('2'), findsOneWidget); // feed count badge
+      // Feed meta names the server count instead of a bare badge.
+      expect(find.textContaining('2 servers · Updated'), findsOneWidget);
 
       // Zero secret token/URL leakage in UI
       expect(
