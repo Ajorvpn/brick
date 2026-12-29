@@ -88,6 +88,11 @@ Future<void> _settleAnimated(WidgetTester tester) async {
 /// chaos test seeds an already-connected or transitioning engine before the
 /// first pump. The overrides mirror the harness exactly; only the pump strategy
 /// differs, so every chaos assertion is unchanged.
+/// The Home power dial — Home's single connection-status surface now that the
+/// heading carries no status pill.
+BrickPowerDial _homeOrb(WidgetTester tester) =>
+    tester.widget<BrickPowerDial>(find.byType(BrickPowerDial));
+
 Future<void> _pumpBoundedHome(
   WidgetTester tester,
   Widget app, {
@@ -191,7 +196,7 @@ void main() {
           connectivitySource: fakeConnectivity,
         );
 
-        expect(find.text('Connected'), findsNothing);
+        expect(_homeOrb(tester).state, BrickOrbState.disconnected);
 
         // Tap connect button
         // UX Refinement #3: the connect control is the orb's toggle button.
@@ -206,12 +211,12 @@ void main() {
         // emitted Connected yet
         expect(engine.startCalls, contains(profile));
         // Invariant 1: UI must NEVER jump to Connected from command acceptance
-        expect(find.text('Connected'), findsNothing);
+        expect(_homeOrb(tester).state, BrickOrbState.disconnected);
 
         // Only stream emission transitions to Connected
         engine.emit(const Connected());
         await _settleAnimated(tester);
-        expect(find.text('Connected'), findsWidgets);
+        expect(_homeOrb(tester).state, BrickOrbState.connected);
       },
     );
 

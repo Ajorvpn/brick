@@ -127,8 +127,8 @@ void main() {
   setUpAll(initTestLocalization);
 
   testWidgets(
-    'Home row: Traffic then Proxy, Top Routes first and focused on Auto '
-    'connect, then Traffic 2s after green, and stays there',
+    'Home row: Top Routes, Traffic, then Proxy while disconnected; Top Routes '
+    'focused on Auto connect, then Traffic 2s after green, and stays there',
     (tester) async {
       tester.view.devicePixelRatio = 1.0;
       tester.view.physicalSize = const Size(412, 915);
@@ -142,20 +142,25 @@ void main() {
       const topRoutesKey = ValueKey<String>('home_top_routes_card');
       const trafficKey = ValueKey<String>('home_session_traffic_card');
 
-      double centerX(Key key) => tester.getCenter(find.byKey(key)).dx;
+      double centerX(Key key) =>
+          tester.getCenter(find.byKey(key, skipOffstage: false)).dx;
       double leftX(Key key) =>
           tester.getTopLeft(find.byKey(key, skipOffstage: false)).dx;
       const center = 206.0;
 
-      // Smart Auto has no card on Home: Traffic is first, the simple Proxy
-      // placeholder card follows it.
-      expect(find.byKey(proxyKey), findsOneWidget);
-      expect(find.text('Proxy'), findsOneWidget);
-      expect(find.text('Coming Soon'), findsOneWidget);
-      expect(find.byKey(topRoutesKey), findsNothing);
+      // Fresh disconnected Home shows Top Routes first, then Traffic, then
+      // the simple Proxy placeholder card.
+      expect(find.byKey(topRoutesKey), findsOneWidget);
       expect(find.byKey(trafficKey), findsOneWidget);
+      expect(find.byKey(proxyKey, skipOffstage: false), findsOneWidget);
+      expect(find.text('PROXY SHARING', skipOffstage: false), findsOneWidget);
+      expect(
+        find.text('Connect VPN first', skipOffstage: false),
+        findsOneWidget,
+      );
+      expect(leftX(topRoutesKey), lessThan(leftX(trafficKey)));
       expect(leftX(trafficKey), lessThan(leftX(proxyKey)));
-      expect((centerX(trafficKey) - center).abs(), lessThan(2));
+      expect((centerX(topRoutesKey) - center).abs(), lessThan(2));
       // Idle traffic card must stay neutral, never green, when disconnected.
       Color trafficBadgeColor() => tester
           .widget<Text>(
@@ -190,7 +195,8 @@ void main() {
       expect(leftX(trafficKey), lessThan(leftX(proxyKey)));
       expect((centerX(topRoutesKey) - center).abs(), lessThan(2));
 
-      // Top Routes uses the Traffic-style surface with the connecting accent.
+      // Top Routes uses the same neutral surface as the other cards while the
+      // session is not connected.
       Color topRoutesAccent() => tester
           .widget<Text>(
             find.byKey(const ValueKey<String>('home_top_routes_badge')),
@@ -198,7 +204,7 @@ void main() {
           .style!
           .color!;
 
-      expect(topRoutesAccent(), BrickSemanticColors.dark.stateConnecting);
+      expect(topRoutesAccent(), BrickSemanticColors.dark.textMuted);
       final topRoutesSurface = tester.widget<DecoratedBox>(
         find.byKey(const ValueKey<String>('home_top_routes_surface')),
       );
@@ -208,7 +214,7 @@ void main() {
         (topRoutesBox.gradient! as LinearGradient).colors.first,
         Color.lerp(
           BrickSemanticColors.dark.surface,
-          BrickSemanticColors.dark.stateConnecting,
+          BrickSemanticColors.dark.textMuted,
           0.10,
         ),
       );
@@ -241,8 +247,10 @@ void main() {
       expect(leftX(trafficKey), lessThan(leftX(proxyKey)));
       expect((centerX(topRoutesKey) - center).abs(), lessThan(2));
       expect(trafficBadgeColor(), BrickSemanticColors.dark.stateConnected);
-      // The test is still pending, so the card stays in the connecting style.
-      expect(topRoutesAccent(), BrickSemanticColors.dark.stateConnecting);
+      // Connected wears the same green accent as Traffic even while a slow
+      // candidate is still being tested (the accent fades in over 480ms).
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(topRoutesAccent(), BrickSemanticColors.dark.stateConnected);
 
       // Route tests finishing early must NOT move focus before green + 2s.
       engine.emitResults(const <UrlTestCandidateResult>[
@@ -265,9 +273,9 @@ void main() {
         ),
       ]);
       await _tick(tester);
-      await tester.pump(const Duration(milliseconds: 1400));
+      await tester.pump(const Duration(milliseconds: 900));
       expect((centerX(topRoutesKey) - center).abs(), lessThan(2));
-      // Test finished and session connected: the card switches to green.
+      // Test finished and session connected: the card stays green.
       expect(topRoutesAccent(), BrickSemanticColors.dark.stateConnected);
 
       // After the 2-second hold from Connected the row glides to Traffic.
@@ -298,7 +306,7 @@ void main() {
       // The ranked routes are real cards the user can swipe to, fastest first:
       // DE (80ms), NL (120ms), US (200ms).
       await tester.drag(
-        find.byKey(const ValueKey<String>('home_location_slot_carousel_live')),
+        find.byKey(const ValueKey<String>('home_location_slot_carousel')),
         const Offset(-720, 0),
       );
       await tester.pump(const Duration(milliseconds: 500));
@@ -330,18 +338,17 @@ void main() {
         findsNothing,
       );
 
-      // Disconnect removes Top Routes and the country cards, and glides the
-      // row back to the Traffic card; the Proxy card stays right after it.
+      // Disconnect removes the country cards and keeps Top Routes first and
+      // focused, then Traffic, then Proxy.
       engine.emit(const Disconnected());
       await _tick(tester);
       await tester.pump(const Duration(milliseconds: 400));
-      expect(find.byKey(topRoutesKey), findsNothing);
-      await tester.pump(const Duration(milliseconds: 400));
-      expect(find.byKey(proxyKey), findsOneWidget);
+      expect(find.byKey(topRoutesKey), findsOneWidget);
+      expect(leftX(topRoutesKey), lessThan(leftX(trafficKey)));
       expect(leftX(trafficKey), lessThan(leftX(proxyKey)));
-      expect((centerX(trafficKey) - center).abs(), lessThan(2));
-      // Disconnected rows keep only Traffic and Proxy: the selected and
-      // suggested country cards leave with the session.
+      expect((centerX(topRoutesKey) - center).abs(), lessThan(2));
+      // Disconnected rows keep Top Routes, Traffic, and Proxy: the selected
+      // and suggested country cards leave with the session.
       expect(
         find.byKey(
           const ValueKey<String>('home_location_card_DE'),
@@ -395,7 +402,7 @@ void main() {
       final gradient =
           (glow.decoration as BoxDecoration).gradient! as RadialGradient;
       final errorGlow = gradient.colors.first;
-      final expectedGlow = BrickStateVisual.danger.glow.withValues(alpha: 0.32);
+      final expectedGlow = BrickStateVisual.danger.glow.withValues(alpha: 0.20);
       expect(errorGlow.r, closeTo(expectedGlow.r, 0.01));
       expect(errorGlow.g, closeTo(expectedGlow.g, 0.01));
       expect(errorGlow.b, closeTo(expectedGlow.b, 0.01));

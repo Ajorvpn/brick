@@ -8,12 +8,12 @@ import '../brick_colors.dart';
 import '../brick_tokens.dart';
 import 'brick_icon.dart';
 
-/// Preview-theme power dial: concentric signal rings, a state glow and a
-/// circular power button (88dp) that drives connect / disconnect.
+/// Preview-theme power dial: concentric signal rings, a soft state halo and a
+/// circular gradient power button (88dp) that drives connect / disconnect.
 ///
 /// Exposes all [BrickOrbState] values through [BrickOrbStateVisual].
 /// WCAG 2.1 SC 2.3.3: under reduced motion ([MediaQueryData.disableAnimations])
-/// the connecting pulse and the connected ripple never run.
+/// the connecting halo never breathes.
 class BrickPowerDial extends StatefulWidget {
   /// Creates a power dial.
   const BrickPowerDial({
@@ -21,7 +21,7 @@ class BrickPowerDial extends StatefulWidget {
     required this.state,
     this.onTap,
     this.semanticLabel,
-    this.size = 248.0,
+    this.size = 212.0,
   });
 
   /// Current visual state.
@@ -41,98 +41,116 @@ class BrickPowerDial extends StatefulWidget {
 }
 
 class _BrickPowerDialState extends State<BrickPowerDial>
-    with TickerProviderStateMixin {
-  late final AnimationController _pulseController;
-  late final AnimationController _rippleController;
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _breatheController;
+  late final Animation<double> _breatheOpacity;
   bool _pressed = false;
   bool _reduceMotion = false;
 
-  bool get _isPulsing =>
+  bool get _isBreathing =>
       widget.state == BrickOrbState.connecting ||
       widget.state == BrickOrbState.reconnecting;
-
-  bool get _isRippling => widget.state == BrickOrbState.connected;
 
   @override
   void initState() {
     super.initState();
-    _pulseController = AnimationController(
+    _breatheController = AnimationController(
       vsync: this,
-      duration: BrickMotion.pulse,
+      duration: const Duration(milliseconds: 2800),
     );
-    _rippleController = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 1800),
+    _breatheOpacity = Tween<double>(begin: 0.55, end: 1.0).animate(
+      CurvedAnimation(parent: _breatheController, curve: Curves.easeInOut),
     );
-    _syncAnimations();
+    _syncAnimation();
   }
 
   @override
   void didUpdateWidget(covariant BrickPowerDial oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.state != widget.state) _syncAnimations();
+    if (oldWidget.state != widget.state) _syncAnimation();
   }
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     _reduceMotion = MediaQuery.disableAnimationsOf(context);
-    _syncAnimations();
+    _syncAnimation();
   }
 
-  void _syncAnimations() {
+  void _syncAnimation() {
     if (!mounted) return;
-    if (_isPulsing && !_reduceMotion) {
-      if (!_pulseController.isAnimating) {
-        _pulseController.repeat(reverse: true);
+    if (_isBreathing && !_reduceMotion) {
+      if (!_breatheController.isAnimating) {
+        _breatheController.repeat(reverse: true);
       }
     } else {
-      _pulseController.stop();
-      _pulseController.value = 0;
-    }
-    if (_isRippling && !_reduceMotion) {
-      if (!_rippleController.isAnimating) _rippleController.repeat();
-    } else {
-      _rippleController.stop();
-      _rippleController.value = 0;
+      _breatheController.stop();
+      _breatheController.value = 0;
     }
   }
 
   @override
   void dispose() {
-    _pulseController.dispose();
-    _rippleController.dispose();
+    _breatheController.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
     final colors = context.brickColors;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
     final visual = widget.state.visual;
     final size = widget.size;
-    final buttonSize = math.min(88.0, size * 0.4);
+    final buttonSize = math.min(88.0, size * 0.42);
+    final accentMotion = _reduceMotion ? Duration.zero : BrickMotion.accent;
+
+    final halo = AnimatedContainer(
+      duration: accentMotion,
+      curve: BrickMotion.curveStandard,
+      width: size + 20,
+      height: size + 20,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        gradient: RadialGradient(
+          colors: [
+            visual.accent.withValues(alpha: 0.18),
+            visual.accent.withValues(alpha: 0),
+          ],
+          stops: const [0.0, 0.68],
+        ),
+      ),
+    );
 
     Widget button = AnimatedContainer(
-      duration: _reduceMotion ? Duration.zero : BrickMotion.standard,
+      duration: accentMotion,
       curve: BrickMotion.curveStandard,
       width: buttonSize,
       height: buttonSize,
       decoration: BoxDecoration(
         shape: BoxShape.circle,
-        color: Color.alphaBlend(
-          visual.accent.withValues(alpha: isDark ? 0.20 : 0.14),
-          colors.surface,
+        gradient: RadialGradient(
+          center: const Alignment(-0.3, -0.44),
+          radius: 0.95,
+          colors: [
+            Color.alphaBlend(
+              visual.accent.withValues(alpha: 0.40),
+              colors.surface,
+            ),
+            Color.alphaBlend(
+              visual.accent.withValues(alpha: 0.16),
+              colors.surface,
+            ),
+            colors.surface,
+          ],
+          stops: const [0.0, 0.55, 1.0],
         ),
         border: Border.all(
-          color: visual.accent.withValues(alpha: isDark ? 0.38 : 0.30),
+          color: visual.accent.withValues(alpha: 0.45),
           width: 1.5,
         ),
         boxShadow: [
           BoxShadow(
-            color: visual.accent.withValues(alpha: isDark ? 0.30 : 0.18),
-            blurRadius: 36,
-            spreadRadius: 2,
+            color: visual.accent.withValues(alpha: 0.34),
+            blurRadius: 38,
           ),
         ],
       ),
@@ -149,7 +167,7 @@ class _BrickPowerDialState extends State<BrickPowerDial>
           child: Center(
             child: BrickIcon(
               BrickGlyphs.power,
-              size: buttonSize * 0.52,
+              size: buttonSize * 0.5,
               color: colors.textPrimary,
             ),
           ),
@@ -164,19 +182,6 @@ class _BrickPowerDialState extends State<BrickPowerDial>
       child: button,
     );
 
-    if (_isPulsing && !_reduceMotion) {
-      button = AnimatedBuilder(
-        animation: _pulseController,
-        builder: (context, child) {
-          return Transform.scale(
-            scale: 1.0 + (_pulseController.value * 0.06),
-            child: child,
-          );
-        },
-        child: button,
-      );
-    }
-
     return Semantics(
       button: true,
       enabled: widget.onTap != null,
@@ -186,8 +191,14 @@ class _BrickPowerDialState extends State<BrickPowerDial>
         height: size,
         child: Stack(
           alignment: Alignment.center,
+          clipBehavior: Clip.none,
           children: [
-            for (final factor in const <double>[0.97, 0.80, 0.62])
+            IgnorePointer(
+              child: _isBreathing && !_reduceMotion
+                  ? FadeTransition(opacity: _breatheOpacity, child: halo)
+                  : halo,
+            ),
+            for (final factor in const <double>[1.0, 0.79, 0.585])
               IgnorePointer(
                 child: Container(
                   width: size * factor,
@@ -196,29 +207,6 @@ class _BrickPowerDialState extends State<BrickPowerDial>
                     shape: BoxShape.circle,
                     border: Border.all(color: colors.ring, width: 1.0),
                   ),
-                ),
-              ),
-            if (_isRippling && !_reduceMotion)
-              IgnorePointer(
-                child: AnimatedBuilder(
-                  animation: _rippleController,
-                  builder: (context, _) {
-                    final t = _rippleController.value;
-                    final diameter = size * (0.42 + 0.50 * t);
-                    return Container(
-                      width: diameter,
-                      height: diameter,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        border: Border.all(
-                          color: visual.accent.withValues(
-                            alpha: 0.45 * (1.0 - t),
-                          ),
-                          width: 1.5,
-                        ),
-                      ),
-                    );
-                  },
                 ),
               ),
             button,

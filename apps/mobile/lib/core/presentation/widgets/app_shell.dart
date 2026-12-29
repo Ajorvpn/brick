@@ -69,8 +69,8 @@ class _AppShellState extends ConsumerState<AppShell> {
   }
 }
 
-/// Floating pill dock in the preview theme: a Home tab, a Servers tab and a
-/// round Settings action on one rounded track.
+/// Floating pill dock in the preview theme: three equal tabs (Home, Servers,
+/// Settings), each with an icon and a label, on one rounded track.
 class _ObsidianGlassDock extends StatelessWidget {
   const _ObsidianGlassDock({required this.navigationShell});
 
@@ -141,7 +141,7 @@ class _ObsidianGlassDock extends StatelessWidget {
                           ),
                         ),
                         child: Padding(
-                          padding: const EdgeInsets.all(8),
+                          padding: const EdgeInsets.all(7),
                           child: Row(
                             children: [
                               Expanded(
@@ -154,23 +154,29 @@ class _ObsidianGlassDock extends StatelessWidget {
                                   onTap: () => _onTabTapped(0),
                                 ),
                               ),
-                              const SizedBox(width: 8),
+                              const SizedBox(width: 6),
                               Expanded(
                                 child: _DockTabItem(
                                   key: const ValueKey<String>(
                                     'nav_tab_servers',
                                   ),
                                   label: 'navigation.servers'.tr(),
+                                  glyph: BrickGlyphs.server,
                                   selected: currentIndex == 1,
                                   onTap: () => _onTabTapped(1),
                                 ),
                               ),
-                              const SizedBox(width: 8),
-                              _DockSettingsButton(
-                                key: const ValueKey<String>('nav_tab_settings'),
-                                label: 'navigation.settings'.tr(),
-                                selected: currentIndex == 2,
-                                onTap: () => _onTabTapped(2),
+                              const SizedBox(width: 6),
+                              Expanded(
+                                child: _DockTabItem(
+                                  key: const ValueKey<String>(
+                                    'nav_tab_settings',
+                                  ),
+                                  label: 'navigation.settings'.tr(),
+                                  glyph: BrickGlyphs.settings,
+                                  selected: currentIndex == 2,
+                                  onTap: () => _onTabTapped(2),
+                                ),
                               ),
                             ],
                           ),
@@ -221,9 +227,9 @@ class _DockTabItem extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.brickColors;
     final reduceMotion = MediaQuery.disableAnimationsOf(context);
-    final radius = BorderRadius.circular(BrickRadius.dockAction);
+    final radius = BorderRadius.circular(BrickRadius.dockTab);
     final foreground = selected ? colors.dockActiveInk : colors.textMuted;
-    final background = selected ? colors.dockActive : colors.dockTrack;
+    final background = selected ? colors.dockActive : Colors.transparent;
 
     return Semantics(
       selected: selected,
@@ -243,7 +249,7 @@ class _DockTabItem extends StatelessWidget {
             child: ConstrainedBox(
               constraints: const BoxConstraints(minHeight: 52),
               child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 10),
+                padding: const EdgeInsets.symmetric(horizontal: 6),
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
@@ -252,11 +258,11 @@ class _DockTabItem extends StatelessWidget {
                         clipBehavior: Clip.none,
                         alignment: Alignment.center,
                         children: [
-                          BrickIcon(glyph!, size: 20, color: foreground),
+                          BrickIcon(glyph!, size: 18, color: foreground),
                           ?badge,
                         ],
                       ),
-                      const SizedBox(width: 8),
+                      const SizedBox(width: 7),
                     ],
                     Flexible(
                       child: Text(
@@ -264,66 +270,16 @@ class _DockTabItem extends StatelessWidget {
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: BrickTypography.uiStyle(
-                          fontSize: BrickTypography.sizeBody,
-                          fontWeight: FontWeight.w500,
+                          fontSize: 12.5,
+                          fontWeight: selected
+                              ? FontWeight.w700
+                              : FontWeight.w500,
                           color: foreground,
                         ),
                       ),
                     ),
                   ],
                 ),
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// Round Settings action at the end of the dock.
-class _DockSettingsButton extends StatelessWidget {
-  const _DockSettingsButton({
-    super.key,
-    required this.label,
-    required this.selected,
-    required this.onTap,
-  });
-
-  final String label;
-  final bool selected;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.brickColors;
-    final reduceMotion = MediaQuery.disableAnimationsOf(context);
-    final foreground = selected ? colors.dockActiveInk : colors.textMuted;
-    final background = selected ? colors.dockActive : colors.dockTrack;
-    final radius = BorderRadius.circular(BrickRadius.dockAction);
-
-    return Semantics(
-      selected: selected,
-      button: true,
-      label: label,
-      child: AnimatedContainer(
-        duration: reduceMotion ? Duration.zero : BrickMotion.standard,
-        curve: BrickMotion.curveStandard,
-        width: 52,
-        height: 52,
-        decoration: BoxDecoration(color: background, borderRadius: radius),
-        child: Material(
-          type: MaterialType.transparency,
-          child: InkWell(
-            onTap: onTap,
-            borderRadius: radius,
-            splashColor: foreground.withValues(alpha: 0.12),
-            highlightColor: foreground.withValues(alpha: 0.06),
-            child: Center(
-              child: BrickIcon(
-                BrickGlyphs.settings,
-                size: 20,
-                color: foreground,
               ),
             ),
           ),

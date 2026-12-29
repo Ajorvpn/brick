@@ -131,10 +131,6 @@ const ValueKey<String> _toggleKey = ValueKey<String>(
 BrickPowerDial _orb(WidgetTester tester, [ValueKey<String> key = _toggleKey]) =>
     tester.widget<BrickPowerDial>(find.byKey(key));
 
-String? _status(WidgetTester tester) => tester
-    .widget<Text>(find.byKey(const ValueKey<String>('home_status_label')))
-    .data;
-
 void main() {
   setUpAll(initTestLocalization);
 
@@ -189,69 +185,66 @@ void main() {
     },
   );
 
-  testWidgets(
-    'Test 2: every authoritative state drives the orb state and label '
-    '(stream truth, Invariant 1)',
-    (tester) async {
-      tester.view.devicePixelRatio = 1.0;
-      tester.view.physicalSize = const Size(412, 915);
-      addTearDown(tester.view.reset);
+  testWidgets('Test 2: every authoritative state drives the orb state and its '
+      'accessible action label (stream truth, Invariant 1)', (tester) async {
+    tester.view.devicePixelRatio = 1.0;
+    tester.view.physicalSize = const Size(412, 915);
+    addTearDown(tester.view.reset);
 
-      final engine = FakeVpnEngine();
-      addTearDown(engine.dispose);
-      final dataSource = FakeServerProfileDataSource();
-      _seedServer(dataSource);
+    final engine = FakeVpnEngine();
+    addTearDown(engine.dispose);
+    final dataSource = FakeServerProfileDataSource();
+    _seedServer(dataSource);
 
-      await _pumpHome(tester, engine: engine, dataSource: dataSource);
+    await _pumpHome(tester, engine: engine, dataSource: dataSource);
 
-      expect(
-        find.byKey(const ValueKey<String>('home_active_server_name')),
-        findsOneWidget,
-      );
-      expect(find.byKey(_toggleKey), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey<String>('home_active_server_name')),
+      findsOneWidget,
+    );
+    expect(find.byKey(_toggleKey), findsOneWidget);
 
-      // Disconnected (initial pre-warmed state).
-      expect(_orb(tester).state, BrickOrbState.disconnected);
-      expect(_status(tester), 'Disconnected');
+    // Disconnected (initial pre-warmed state).
+    expect(_orb(tester).state, BrickOrbState.disconnected);
+    expect(_orb(tester).semanticLabel, 'Connect');
 
-      engine.emit(const Connecting());
-      await tester.pump(const Duration(milliseconds: 200));
-      expect(_orb(tester).state, BrickOrbState.connecting);
-      expect(_status(tester), 'Connecting');
+    engine.emit(const Connecting());
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(_orb(tester).state, BrickOrbState.connecting);
+    expect(_orb(tester).semanticLabel, 'Disconnect');
 
-      engine.emit(const Connected());
-      await tester.pump(const Duration(milliseconds: 200));
-      expect(_orb(tester).state, BrickOrbState.connected);
-      expect(_status(tester), 'Connected');
+    engine.emit(const Connected());
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(_orb(tester).state, BrickOrbState.connected);
+    expect(_orb(tester).semanticLabel, 'Disconnect');
 
-      _autoReconnect(tester).startReconnecting();
-      await tester.pump(const Duration(milliseconds: 200));
-      expect(_orb(tester).state, BrickOrbState.reconnecting);
-      expect(_status(tester), 'Reconnecting');
+    _autoReconnect(tester).startReconnecting();
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(_orb(tester).state, BrickOrbState.reconnecting);
+    expect(_orb(tester).semanticLabel, 'Disconnect');
 
-      _autoReconnect(tester).reset();
-      engine.emit(const Disconnecting());
-      await tester.pump(const Duration(milliseconds: 200));
-      expect(_orb(tester).state, BrickOrbState.disconnecting);
-      expect(_status(tester), 'Disconnecting');
-      expect(_orb(tester).onTap, isNull);
+    _autoReconnect(tester).reset();
+    engine.emit(const Disconnecting());
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(_orb(tester).state, BrickOrbState.disconnecting);
+    expect(_orb(tester).semanticLabel, 'Connect');
+    expect(_orb(tester).onTap, isNull);
 
-      engine.emit(const Error(PlatformError('bad')));
-      await tester.pump(const Duration(milliseconds: 200));
-      expect(_orb(tester).state, BrickOrbState.error);
-      expect(_status(tester), 'Connection error');
-      expect(_orb(tester).onTap, isNotNull);
+    engine.emit(const Error(PlatformError('bad')));
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(_orb(tester).state, BrickOrbState.error);
+    expect(_orb(tester).semanticLabel, 'Connect');
+    expect(_orb(tester).onTap, isNotNull);
 
-      _killSwitch(tester).block();
-      await tester.pump(const Duration(milliseconds: 200));
-      expect(_orb(tester).state, BrickOrbState.killSwitch);
-      expect(_status(tester), 'Traffic Blocked');
-      expect(_orb(tester).onTap, isNotNull);
-      expect(tester.takeException(), isNull);
+    _killSwitch(tester).block();
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(_orb(tester).state, BrickOrbState.killSwitch);
+    expect(_orb(tester).semanticLabel, 'Disconnect & Unblock');
+    expect(_orb(tester).onTap, isNotNull);
+    expect(tester.takeException(), isNull);
 
-      await tester.pumpWidget(const SizedBox.shrink());
-    },
-  );
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
 
   testWidgets(
     'Test 3: orb taps dispatch connect, disconnect and kill-switch unblock '
@@ -371,7 +364,10 @@ void main() {
       findsOneWidget,
     );
     expect(
-      find.byKey(const ValueKey<String>('home_location_card_proxy')),
+      find.byKey(
+        const ValueKey<String>('home_location_card_proxy'),
+        skipOffstage: false,
+      ),
       findsOneWidget,
     );
     expect(

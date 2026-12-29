@@ -39,6 +39,7 @@ import 'package:mobile/features/servers/data/repositories/file_server_profile_re
 import 'package:mobile/features/servers/domain/entities/subscription_metadata.dart';
 import 'package:mobile/features/servers/presentation/providers/server_management_controller.dart';
 import 'package:mobile/main.dart';
+import 'package:ui_theme/ui_theme.dart' show BrickOrbState, BrickPowerDial;
 
 import 'localization_test_harness.dart';
 
@@ -232,10 +233,18 @@ void main() {
         fakeEngine.emit(const Connected());
         await tester.pump(const Duration(milliseconds: 400));
 
-        // Verify SessionInfoPanel and the session traffic card
+        // Verify the Home dial state, session timer and traffic card
+        expect(
+          tester.widget<BrickPowerDial>(find.byType(BrickPowerDial)).state,
+          equals(BrickOrbState.connected),
+        );
+        expect(
+          find.byKey(const ValueKey<String>('home_session_timer')),
+          findsOneWidget,
+        );
         expect(
           find.byKey(const ValueKey<String>('session_info_panel')),
-          findsOneWidget,
+          findsNothing,
         );
         expect(find.textContaining('Other Locations'), findsWidgets);
         // The selected Other Locations card is centred; the Traffic card sits
