@@ -32,8 +32,14 @@ import 'package:mobile/features/connection/presentation/providers/connection_sta
 import 'package:mobile/features/connection/presentation/providers/kill_switch_provider.dart';
 import 'package:mobile/features/connection/presentation/providers/session_duration_provider.dart';
 import 'package:mobile/features/connection/presentation/screens/home_screen.dart';
+import 'package:ui_theme/ui_theme.dart' show BrickOrbState, BrickPowerDial;
 
 import 'localization_test_harness.dart';
+
+/// The session clock currently rendered in the Home timer row.
+String _homeTimer(WidgetTester tester) => tester
+    .widget<Text>(find.byKey(const ValueKey<String>('home_session_timer')))
+    .data!;
 
 Future<ServerProfile> _seedServer(
   FakeServerProfileDataSource ds,
@@ -76,6 +82,10 @@ Future<void> _pumpApp(
   await tester.pump();
   // Frame-0 check: zero "Disconnected" flash when engine was Connected
   if (engine.lastState is Connected) {
+    expect(
+      tester.widget<BrickPowerDial>(find.byType(BrickPowerDial)).state,
+      BrickOrbState.connected,
+    );
     expect(find.text('Disconnected'), findsNothing);
   }
   // Bounded: the orb's connected state breathes forever, so pumpAndSettle
@@ -191,7 +201,7 @@ void main() {
 
       // Verify session duration ticking
       await tester.pump(const Duration(seconds: 2));
-      expect(find.text('Duration: 00:00:02'), findsOneWidget);
+      expect(_homeTimer(tester), equals('00:00:02'));
 
       // Verify traffic stats flowing
       engine.emitStats(
@@ -365,7 +375,7 @@ void main() {
         container.read(sessionDurationProvider).inSeconds,
         greaterThanOrEqualTo(2),
       );
-      expect(find.textContaining('Duration:'), findsOneWidget);
+      expect(_homeTimer(tester), matches(RegExp(r'^\d{2}:\d{2}:\d{2}$')));
 
       // Verify traffic stats resume streaming in relaunched process
       final now = DateTime.now();

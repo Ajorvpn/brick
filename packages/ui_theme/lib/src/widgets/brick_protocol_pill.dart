@@ -35,7 +35,7 @@ class BrickProtocolPill extends StatelessWidget {
       return isDark ? const Color(0xFF34D399) : const Color(0xFF047857);
     }
     if (normalized == 'VLESS') {
-      return isDark ? const Color(0xFFFB923C) : colors.brandBrick;
+      return isDark ? const Color(0xFFED8C78) : colors.brandBrick;
     }
     if (normalized == 'WG' ||
         normalized == 'WIREGUARD' ||

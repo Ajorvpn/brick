@@ -24,6 +24,7 @@ import 'package:mobile/features/servers/data/repositories/file_server_profile_re
 import 'package:mobile/features/servers/domain/entities/subscription_metadata.dart';
 import 'package:mobile/features/settings/presentation/screens/live_logs_screen.dart';
 import 'package:mobile/main.dart';
+import 'package:ui_theme/ui_theme.dart' show BrickOrbState, BrickPowerDial;
 
 import 'localization_test_harness.dart';
 
@@ -302,12 +303,8 @@ void main() {
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 400));
         expect(
-          tester
-              .widget<Text>(
-                find.byKey(const ValueKey<String>('home_status_label')),
-              )
-              .data,
-          'Connected',
+          tester.widget<BrickPowerDial>(find.byType(BrickPowerDial)).state,
+          BrickOrbState.connected,
         );
         expect(
           fakeEngine.startCalls.map((p) => p.id),

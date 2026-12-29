@@ -15,6 +15,7 @@ import 'vpn_engine_api.g.dart';
 final class AndroidVpnEngine
     implements
         PoolVpnEngine,
+        ProxySharingEngine,
         ActiveOutboundTagSource,
         UrlTestResultsSource,
         UrlTestCandidateOrderSource {
@@ -60,6 +61,24 @@ final class AndroidVpnEngine
       _outboundSerializer;
 
   List<String> _lastUrlTestCandidateIds = const <String>[];
+
+  /// Proxy-sharing configuration carried by the next start and pushed to a
+  /// running session through [setProxySharing].
+  ProxySharingConfig _proxySharing = const ProxySharingConfig();
+
+  /// Last proxy-sharing configuration applied to this engine.
+  ProxySharingConfig get proxySharing => _proxySharing;
+
+  @override
+  Future<bool> setProxySharing(ProxySharingConfig config) async {
+    _proxySharing = config;
+    try {
+      final outcome = await _hostApi.updateProxySharing(config.toJson());
+      return outcome == VpnCommandOutcome.accepted;
+    } on Object catch (_) {
+      return false;
+    }
+  }
 
   /// Ordered ids submitted to native `urltest` in the most recent pool start;
   /// index `i` is the candidate native tags `proxy-<i>`.
@@ -184,6 +203,7 @@ final class AndroidVpnEngine
       'id': profile.id,
       'name': profile.name,
       'outbound': outbound,
+      if (_proxySharing.enabled) 'proxySharing': _proxySharing.toJson(),
     };
 
     try {
@@ -252,6 +272,7 @@ final class AndroidVpnEngine
       'name': effectivePrimary.name,
       'outbound': primaryOutbound,
       if (serializedCandidates.length >= 2) 'candidates': serializedCandidates,
+      if (_proxySharing.enabled) 'proxySharing': _proxySharing.toJson(),
     };
 
     try {

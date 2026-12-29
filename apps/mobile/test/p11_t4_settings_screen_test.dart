@@ -77,8 +77,8 @@ void main() {
   setUpAll(initTestLocalization);
 
   testWidgets(
-    'Test 1: three Obsidian sections render and both switches drive their real '
-    'preferences with a monospace version badge',
+    'Test 1: four Midnight Ember sections render and both switches drive '
+    'their real preferences with a monospace version pill in the footer',
     (tester) async {
       for (final themeMode in const <ThemeMode>[
         ThemeMode.dark,
@@ -90,16 +90,17 @@ void main() {
 
         expect(
           find.byType(BrickSectionHeader),
-          findsNWidgets(3),
-          reason: 'Exactly three grouped sections are expected',
+          findsNWidgets(4),
+          reason: 'Exactly four grouped sections are expected',
         );
         expect(find.text('CONNECTION & RESILIENCE'), findsOneWidget);
         expect(find.text('APPEARANCE & LANGUAGE'), findsOneWidget);
-        expect(find.text('DIAGNOSTICS & ABOUT'), findsOneWidget);
+        expect(find.text('DIAGNOSTICS'), findsOneWidget);
+        expect(find.text('ABOUT'), findsOneWidget);
         expect(
-          find.byType(BrickGlassCard),
-          findsNWidgets(3),
-          reason: 'Each section is hosted in one glass card',
+          find.byType(BrickSurfaceCard),
+          findsNWidgets(4),
+          reason: 'Each section is hosted in one surface card',
         );
 
         final killSwitchSwitch = find.descendant(
@@ -113,7 +114,9 @@ void main() {
         expect(repo.isKillSwitchEnabled(), isTrue);
 
         final autoReconnectSwitch = find.descendant(
-          of: find.widgetWithText(SwitchListTile, 'Auto-Reconnect'),
+          of: find.byKey(
+            const ValueKey<String>('settings_auto_reconnect_tile'),
+          ),
           matching: find.byType(Switch),
         );
         expect(autoReconnectSwitch, findsOneWidget);
@@ -128,7 +131,7 @@ void main() {
         final versionText = tester.widget<Text>(
           find.descendant(
             of: find.byKey(_versionTile),
-            matching: find.text('0.4.0'),
+            matching: find.text('v0.4.0'),
           ),
         );
         expect(versionText.style?.fontFamily, BrickTypography.monoFontFamily);
@@ -136,22 +139,22 @@ void main() {
           versionText.style?.fontFeatures,
           contains(const FontFeature.tabularFigures()),
         );
-        expect(
-          tester.getSize(find.byKey(_versionTile)).height,
-          greaterThanOrEqualTo(BrickSpacing.minTouchTarget),
+        // The version pill sits below the license footer mark.
+        final footerMark = tester.getRect(
+          find.text('BRICK VPN · GPL-3.0-OR-LATER'),
         );
+        final versionRect = tester.getRect(find.byKey(_versionTile));
+        expect(versionRect.top, greaterThanOrEqualTo(footerMark.bottom));
 
-        // A2: no dense rows.
-        for (final element in find.byType(ListTile).evaluate()) {
-          expect((element.widget as ListTile).dense, isNot(true));
-        }
-        for (final element in find.byType(SwitchListTile).evaluate()) {
-          expect((element.widget as SwitchListTile).dense, isNot(true));
-        }
+        // Rows stay comfortable: no dense ListTile rows remain.
+        expect(
+          tester.getSize(find.byKey(_killSwitchTile)).height,
+          greaterThanOrEqualTo(64.0),
+        );
 
         // A2: 8-point spacing between header/card and 24-point between cards.
         final headers = find.byType(BrickSectionHeader);
-        final cards = find.byType(BrickGlassCard);
+        final cards = find.byType(BrickSurfaceCard);
         final header0 = tester.getRect(headers.at(0));
         final card0 = tester.getRect(cards.at(0));
         final header1 = tester.getRect(headers.at(1));
@@ -334,7 +337,8 @@ void main() {
       expect(find.widgetWithText(AppBar, 'تنظیمات'), findsOneWidget);
       expect(find.text('اتصال و پایداری'), findsOneWidget);
       expect(find.text('ظاهر و زبان'), findsOneWidget);
-      expect(find.text('تشخیص و درباره'), findsOneWidget);
+      expect(find.text('تشخیص'), findsOneWidget);
+      expect(find.text('درباره'), findsOneWidget);
       expect(find.text('تنظیمات'), findsOneWidget);
       expect(
         rawKeyLeak(tester.widgetList<Text>(find.byType(Text))),
@@ -346,7 +350,7 @@ void main() {
   );
 
   testWidgets(
-    'Test 5: theme and language dialogs mark the active choice and update the '
+    'Test 5: theme and language sheets mark the active choice and update the '
     'preference with 48dp options',
     (tester) async {
       final repo = await _pumpSettings(tester);
@@ -360,15 +364,30 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.byIcon(BrickIcons.check), findsOneWidget);
-      for (final element in find.byType(SimpleDialogOption).evaluate()) {
+      expect(
+        find.byKey(const ValueKey<String>('settings_theme_sheet')),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(
+          const ValueKey<String>('settings_theme_option_system_selected'),
+        ),
+        findsOneWidget,
+      );
+      for (final key in const <String>[
+        'settings_theme_option_system',
+        'settings_theme_option_light',
+        'settings_theme_option_dark',
+      ]) {
         expect(
-          tester.getSize(find.byWidget(element.widget)).height,
+          tester.getSize(find.byKey(ValueKey<String>(key))).height,
           greaterThanOrEqualTo(48.0),
         );
       }
 
-      await tester.tap(find.text('Dark'));
+      await tester.tap(
+        find.byKey(const ValueKey<String>('settings_theme_option_dark')),
+      );
       await tester.pumpAndSettle();
       expect(repo.getThemeMode(), ThemeMode.dark);
 
@@ -381,13 +400,31 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.byIcon(BrickIcons.check), findsOneWidget);
-      for (final element in find.byType(SimpleDialogOption).evaluate()) {
+      expect(
+        find.byKey(const ValueKey<String>('settings_language_sheet')),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(
+          const ValueKey<String>('settings_language_option_en_selected'),
+        ),
+        findsOneWidget,
+      );
+      for (final key in const <String>[
+        'settings_language_option_en',
+        'settings_language_option_fa',
+      ]) {
         expect(
-          tester.getSize(find.byWidget(element.widget)).height,
+          tester.getSize(find.byKey(ValueKey<String>(key))).height,
           greaterThanOrEqualTo(48.0),
         );
       }
+
+      await tester.tap(
+        find.byKey(const ValueKey<String>('settings_language_option_fa')),
+      );
+      await tester.pumpAndSettle();
+      expect(repo.getLocale(), const Locale('fa'));
     },
   );
 }

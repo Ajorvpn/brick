@@ -20,6 +20,8 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
+import java.net.InetAddress
+import java.net.ServerSocket
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class PigeonVpnApiImplTest {
@@ -1390,4 +1392,386 @@ class PigeonVpnApiImplTest {
             assertFalse(rules.getJSONObject(2).has("no_drop"))
         }
     }
+
+    // ------------------------------------------------------------- proxy sharing
+
+    private fun freePort(): Int =
+        ServerSocket(0, 1, InetAddress.getByName("127.0.0.1")).use { it.localPort }
+
+    private fun mixedInbounds(root: org.json.JSONObject): List<org.json.JSONObject> {
+        val inbounds = root.getJSONArray("inbounds")
+        val result = mutableListOf<org.json.JSONObject>()
+        for (i in 0 until inbounds.length()) {
+            val inbound = inbounds.getJSONObject(i)
+            if (inbound.getString("type") == "mixed") result.add(inbound)
+        }
+        return result
+    }
+
+    @Test
+    fun `buildConfigJson adds a loopback mixed inbound when proxy sharing is enabled`() {
+        val impl = PigeonVpnApiImpl(appContext = dummyContext, coordinator = coordinator)
+        val outbound = mapOf("type" to "vless", "server" to "node.example.com", "server_port" to 443)
+
+        val root = org.json.JSONObject(
+            impl.buildConfigJson(
+                outbound,
+                isBlock = false,
+                proxySharing = mapOf("enabled" to true, "port" to 10808, "allowLan" to false),
+            ),
+        )
+
+        val mixed = mixedInbounds(root)
+        assertEquals(1, mixed.size)
+        val inbound = mixed.first()
+        assertEquals("proxy-sharing-in", inbound.getString("tag"))
+        assertEquals("127.0.0.1", inbound.getString("listen"))
+        assertEquals(10808, inbound.getInt("listen_port"))
+        assertFalse("Loopback sharing must not emit users", inbound.has("users"))
+        // The tun inbound stays first so BrickVpnService's IPv6 check is unaffected.
+        assertEquals("tun", root.getJSONArray("inbounds").getJSONObject(0).getString("type"))
+    }
+
+    @Test
+    fun `buildConfigJson binds 0_0_0_0 with users when allowLan has credentials`() {
+        val impl = PigeonVpnApiImpl(appContext = dummyContext, coordinator = coordinator)
+        val outbound = mapOf("type" to "vless", "server" to "node.example.com", "server_port" to 443)
+
+        val root = org.json.JSONObject(
+            impl.buildConfigJson(
+                outbound,
+                isBlock = false,
+                proxySharing = mapOf(
+                    "enabled" to true,
+                    "port" to 10809,
+                    "allowLan" to true,
+                    "username" to "brick",
+                    "password" to "k7Xm2Qp9",
+                ),
+            ),
+        )
+
+        val inbound = mixedInbounds(root).single()
+        assertEquals("0.0.0.0", inbound.getString("listen"))
+        assertEquals(10809, inbound.getInt("listen_port"))
+        val users = inbound.getJSONArray("users")
+        assertEquals(1, users.length())
+        assertEquals("brick", users.getJSONObject(0).getString("username"))
+        assertEquals("k7Xm2Qp9", users.getJSONObject(0).getString("password"))
+    }
+
+    @Test
+    fun `buildConfigJson binds 0_0_0_0 without users when requireAuth is off`() {
+        val impl = PigeonVpnApiImpl(appContext = dummyContext, coordinator = coordinator)
+        val outbound = mapOf("type" to "vless", "server" to "node.example.com", "server_port" to 443)
+
+        val root = org.json.JSONObject(
+            impl.buildConfigJson(
+                outbound,
+                isBlock = false,
+                proxySharing = mapOf(
+                    "enabled" to true,
+                    "port" to 10809,
+                    "allowLan" to true,
+                    "requireAuth" to false,
+                    "username" to "brick",
+                    "password" to "k7Xm2Qp9",
+                ),
+            ),
+        )
+
+        val inbound = mixedInbounds(root).single()
+        assertEquals("0.0.0.0", inbound.getString("listen"))
+        assertEquals(10809, inbound.getInt("listen_port"))
+        assertFalse("Open LAN sharing must not emit users", inbound.has("users"))
+    }
+
+    @Test
+    fun `buildConfigJson binds 0_0_0_0 without users when requireAuth is off and credentials are empty`() {
+        val impl = PigeonVpnApiImpl(appContext = dummyContext, coordinator = coordinator)
+        val outbound = mapOf("type" to "vless", "server" to "node.example.com", "server_port" to 443)
+
+        val root = org.json.JSONObject(
+            impl.buildConfigJson(
+                outbound,
+                isBlock = false,
+                proxySharing = mapOf(
+                    "enabled" to true,
+                    "port" to 10808,
+                    "allowLan" to true,
+                    "requireAuth" to false,
+                ),
+            ),
+        )
+
+        val inbound = mixedInbounds(root).single()
+        assertEquals("0.0.0.0", inbound.getString("listen"))
+        assertFalse("Open LAN sharing must not emit users", inbound.has("users"))
+    }
+
+    @Test
+    fun `buildConfigJson keeps loopback when allowLan lacks credentials`() {
+        val impl = PigeonVpnApiImpl(appContext = dummyContext, coordinator = coordinator)
+        val outbound = mapOf("type" to "vless", "server" to "node.example.com", "server_port" to 443)
+
+        val root = org.json.JSONObject(
+            impl.buildConfigJson(
+                outbound,
+                isBlock = false,
+                proxySharing = mapOf(
+                    "enabled" to true,
+                    "port" to 10808,
+                    "allowLan" to true,
+                    "username" to "brick",
+                    "password" to "",
+                ),
+            ),
+        )
+
+        val inbound = mixedInbounds(root).single()
+        assertEquals("127.0.0.1", inbound.getString("listen"))
+        assertFalse("An unauthenticated LAN listener must never be emitted", inbound.has("users"))
+    }
+
+    @Test
+    fun `buildConfigJson omits the proxy inbound when disabled, invalid, colliding or block`() {
+        val impl = PigeonVpnApiImpl(appContext = dummyContext, coordinator = coordinator)
+        val outbound = mapOf("type" to "vless", "server" to "node.example.com", "server_port" to 443)
+        val probe = LoopbackProbeConfig(port = 40000, username = "brick-probe", password = "x")
+
+        fun configFor(proxySharing: Map<*, *>?, isBlock: Boolean = false, probeConfig: LoopbackProbeConfig? = null) =
+            org.json.JSONObject(
+                impl.buildConfigJson(
+                    if (isBlock) mapOf("type" to "block") else outbound,
+                    isBlock = isBlock,
+                    probeConfig = probeConfig,
+                    proxySharing = proxySharing,
+                ),
+            )
+
+        assertTrue(mixedInbounds(configFor(mapOf("enabled" to false, "port" to 10808))).isEmpty())
+        assertTrue(mixedInbounds(configFor(mapOf("enabled" to true, "port" to 80))).isEmpty())
+        assertTrue(mixedInbounds(configFor(mapOf("enabled" to true, "port" to 70000))).isEmpty())
+        assertTrue(
+            "A port colliding with the loopback probe must be skipped",
+            mixedInbounds(configFor(mapOf("enabled" to true, "port" to 40000), probeConfig = probe)).isEmpty(),
+        )
+        assertTrue(
+            "Block configs never carry a proxy inbound",
+            mixedInbounds(configFor(mapOf("enabled" to true, "port" to 10808), isBlock = true)).isEmpty(),
+        )
+        // The probe inbound itself is unaffected.
+        val withProbe = configFor(mapOf("enabled" to true, "port" to 10808), probeConfig = probe)
+        assertEquals(1, mixedInbounds(withProbe).size)
+        val inbounds = withProbe.getJSONArray("inbounds")
+        assertEquals(3, inbounds.length())
+        assertEquals("http", inbounds.getJSONObject(1).getString("type"))
+        assertEquals("mixed", inbounds.getJSONObject(2).getString("type"))
+    }
+
+    @Test
+    fun `start with proxySharing places the mixed inbound into PendingConfigHolder`() = runTest(testDispatcher) {
+        val impl = PigeonVpnApiImpl(
+            appContext = dummyContext,
+            coordinator = coordinator,
+            prepareChecker = { null },
+            startServiceLauncher = {},
+        )
+        val profile = mapOf(
+            "id" to "p1",
+            "name" to "Proxy Test",
+            "outbound" to mapOf("type" to "vless", "server" to "node.example.com", "server_port" to 443),
+            "proxySharing" to mapOf(
+                "enabled" to true,
+                "port" to 10808,
+                "allowLan" to true,
+                "username" to "brick",
+                "password" to "k7Xm2Qp9",
+            ),
+        )
+
+        val deferredOutcome = async { impl.start(profile) }
+        runCurrent()
+        val storedJson = PendingConfigHolder.take()
+        assertNotNull(storedJson)
+        val inbound = mixedInbounds(org.json.JSONObject(storedJson!!)).single()
+        assertEquals("0.0.0.0", inbound.getString("listen"))
+        assertEquals(10808, inbound.getInt("listen_port"))
+        hubListener?.invoke(CommandKind.START, VpnCommandResult.Accepted)
+        runCurrent()
+        assertEquals(VpnCommandOutcome.ACCEPTED, deferredOutcome.await())
+    }
+
+    @Test
+    fun `updateProxySharing is a no-op accepted before any session started`() = runTest(testDispatcher) {
+        var reloaded: String? = null
+        val impl = PigeonVpnApiImpl(
+            appContext = dummyContext,
+            coordinator = coordinator,
+            configReloader = { config -> reloaded = config; true },
+        )
+
+        val outcome = impl.updateProxySharing(mapOf("enabled" to true, "port" to 10808))
+
+        assertEquals(VpnCommandOutcome.ACCEPTED, outcome)
+        assertEquals(null, reloaded)
+    }
+
+    @Test
+    fun `updateProxySharing reloads a running session with the rebuilt config`() = runTest(testDispatcher) {
+        var reloaded: String? = null
+        val impl = PigeonVpnApiImpl(
+            appContext = dummyContext,
+            coordinator = coordinator,
+            prepareChecker = { null },
+            startServiceLauncher = {},
+            stateProvider = { VpnState.Running },
+            configReloader = { config -> reloaded = config; true },
+        )
+        val profile = mapOf(
+            "id" to "p1",
+            "name" to "Proxy Test",
+            "outbound" to mapOf("type" to "vless", "server" to "node.example.com", "server_port" to 443),
+        )
+        val started = async { impl.start(profile) }
+        runCurrent()
+        PendingConfigHolder.take()
+        hubListener?.invoke(CommandKind.START, VpnCommandResult.Accepted)
+        runCurrent()
+        assertEquals(VpnCommandOutcome.ACCEPTED, started.await())
+
+        val port = freePort()
+        val outcome = impl.updateProxySharing(
+            mapOf(
+                "enabled" to true,
+                "port" to port,
+                "allowLan" to true,
+                "username" to "brick",
+                "password" to "k7Xm2Qp9",
+            ),
+        )
+
+        assertEquals(VpnCommandOutcome.ACCEPTED, outcome)
+        assertNotNull(reloaded)
+        val root = org.json.JSONObject(reloaded!!)
+        val inbound = mixedInbounds(root).single()
+        assertEquals("0.0.0.0", inbound.getString("listen"))
+        assertEquals(port, inbound.getInt("listen_port"))
+        // The rebuilt config keeps the tunnel intact.
+        assertEquals("tun", root.getJSONArray("inbounds").getJSONObject(0).getString("type"))
+        assertEquals("proxy", root.getJSONObject("route").getString("final"))
+    }
+
+    @Test
+    fun `updateProxySharing returns FAILED when the reloader rejects the config`() = runTest(testDispatcher) {
+        val impl = PigeonVpnApiImpl(
+            appContext = dummyContext,
+            coordinator = coordinator,
+            prepareChecker = { null },
+            startServiceLauncher = {},
+            stateProvider = { VpnState.Running },
+            configReloader = { false },
+        )
+        val profile = mapOf(
+            "id" to "p1",
+            "name" to "Proxy Test",
+            "outbound" to mapOf("type" to "vless", "server" to "node.example.com", "server_port" to 443),
+        )
+        val started = async { impl.start(profile) }
+        runCurrent()
+        PendingConfigHolder.take()
+        hubListener?.invoke(CommandKind.START, VpnCommandResult.Accepted)
+        runCurrent()
+        assertEquals(VpnCommandOutcome.ACCEPTED, started.await())
+
+        val outcome = impl.updateProxySharing(
+            mapOf("enabled" to true, "port" to freePort(), "allowLan" to false),
+        )
+
+        assertEquals(VpnCommandOutcome.FAILED, outcome)
+    }
+
+    @Test
+    fun `updateProxySharing rejects a port already bound by another process`() = runTest(testDispatcher) {
+        var reloaded: String? = null
+        val impl = PigeonVpnApiImpl(
+            appContext = dummyContext,
+            coordinator = coordinator,
+            prepareChecker = { null },
+            startServiceLauncher = {},
+            stateProvider = { VpnState.Running },
+            configReloader = { config -> reloaded = config; true },
+        )
+        val profile = mapOf(
+            "id" to "p1",
+            "name" to "Proxy Test",
+            "outbound" to mapOf("type" to "vless", "server" to "node.example.com", "server_port" to 443),
+        )
+        val started = async { impl.start(profile) }
+        runCurrent()
+        PendingConfigHolder.take()
+        hubListener?.invoke(CommandKind.START, VpnCommandResult.Accepted)
+        runCurrent()
+        assertEquals(VpnCommandOutcome.ACCEPTED, started.await())
+
+        ServerSocket().use { occupied ->
+            occupied.reuseAddress = false
+            occupied.bind(java.net.InetSocketAddress("127.0.0.1", 0))
+            val busyPort = occupied.localPort
+
+            val outcome = impl.updateProxySharing(
+                mapOf("enabled" to true, "port" to busyPort, "allowLan" to false),
+            )
+
+            assertEquals(VpnCommandOutcome.FAILED, outcome)
+            assertEquals("A rejected port must not trigger a reload", null, reloaded)
+        }
+    }
+
+    @Test
+    fun `updateProxySharing skips the port check when the port is unchanged`() = runTest(testDispatcher) {
+        var reloaded: String? = null
+        val impl = PigeonVpnApiImpl(
+            appContext = dummyContext,
+            coordinator = coordinator,
+            prepareChecker = { null },
+            startServiceLauncher = {},
+            stateProvider = { VpnState.Running },
+            configReloader = { config -> reloaded = config; true },
+        )
+        ServerSocket().use { occupied ->
+            occupied.reuseAddress = false
+            occupied.bind(java.net.InetSocketAddress("127.0.0.1", 0))
+            val port = occupied.localPort
+            val profile = mapOf(
+                "id" to "p1",
+                "name" to "Proxy Test",
+                "outbound" to mapOf("type" to "vless", "server" to "node.example.com", "server_port" to 443),
+                "proxySharing" to mapOf("enabled" to true, "port" to port, "allowLan" to false),
+            )
+            val started = async { impl.start(profile) }
+            runCurrent()
+            PendingConfigHolder.take()
+            hubListener?.invoke(CommandKind.START, VpnCommandResult.Accepted)
+            runCurrent()
+            assertEquals(VpnCommandOutcome.ACCEPTED, started.await())
+
+            // Same port, only LAN toggled: the port is held by our own listener,
+            // so the availability probe must be skipped and the reload allowed.
+            val outcome = impl.updateProxySharing(
+                mapOf(
+                    "enabled" to true,
+                    "port" to port,
+                    "allowLan" to true,
+                    "username" to "brick",
+                    "password" to "k7Xm2Qp9",
+                ),
+            )
+
+            assertEquals(VpnCommandOutcome.ACCEPTED, outcome)
+            assertNotNull(reloaded)
+            assertEquals("0.0.0.0", mixedInbounds(org.json.JSONObject(reloaded!!)).single().getString("listen"))
+        }
+    }
+
 }

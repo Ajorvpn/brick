@@ -25,6 +25,7 @@ import 'package:mobile/features/connection/presentation/providers/active_server_
 import 'package:mobile/features/connection/presentation/providers/auto_reconnect_provider.dart';
 import 'package:mobile/features/connection/presentation/providers/connection_state_provider.dart';
 import 'package:mobile/features/connection/presentation/providers/kill_switch_provider.dart';
+import 'package:mobile/features/connection/presentation/providers/proxy_sharing_provider.dart';
 import 'package:mobile/features/connection/presentation/providers/saved_servers_provider.dart';
 import 'package:mobile/features/connection/presentation/providers/temporarily_unavailable_countries_provider.dart';
 import 'package:mobile/features/servers/domain/models/server_location_group.dart';
@@ -264,6 +265,11 @@ class ConnectionController extends _$ConnectionController {
         ref.read(killSwitchProvider.notifier).onUserInitiatedDisconnect();
         return prepareResult;
       }
+
+      // Hand the current proxy-sharing config to the engine before starting
+      // so the very first session already carries it (the listener runs
+      // inside the same sing-box config as the tunnel).
+      await ref.read(proxySharingControllerProvider.notifier).ensureReady();
 
       final pool = _resolveCandidatePool(
         primary: profile,

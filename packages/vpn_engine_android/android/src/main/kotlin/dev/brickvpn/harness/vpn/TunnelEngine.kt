@@ -31,6 +31,16 @@ interface TunnelEngine {
 
     /** Tear the tunnel down. Must be idempotent and safe after a failed [start]. */
     suspend fun stop()
+
+    /**
+     * Applies [configJson] to the running service without tearing down the
+     * TUN descriptor, returning `true` when the new config is live.
+     *
+     * Used by proxy sharing: toggling the local SOCKS5/HTTP listener while
+     * connected must not drop the tunnel. Engines that cannot reload return
+     * `false` (the default) so callers keep the previous configuration.
+     */
+    suspend fun reloadConfig(configJson: String): Boolean = false
 }
 
 /**
@@ -66,6 +76,12 @@ class FakeTunnelEngine(
 
     override suspend fun stop() {
         // Nothing to do: there is nothing real to tear down.
+    }
+
+    /** Records [configJson] as the live config, mirroring a real reload. */
+    override suspend fun reloadConfig(configJson: String): Boolean {
+        lastConfigJson = configJson
+        return true
     }
 
     companion object {

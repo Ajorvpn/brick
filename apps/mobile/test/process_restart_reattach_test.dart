@@ -41,6 +41,11 @@ String _formatClockDuration(Duration duration) {
   return '$hours:$minutes:$seconds';
 }
 
+/// The session clock currently rendered in the Home timer row.
+String _homeTimer(WidgetTester tester) => tester
+    .widget<Text>(find.byKey(const ValueKey<String>('home_session_timer')))
+    .data!;
+
 Future<ServerProfile> _seedServer(
   FakeServerProfileDataSource ds,
   String uri,
@@ -230,14 +235,9 @@ void main() {
       expect(durationAfterResume, greaterThan(durationBeforeResume));
       expect(durationAfterResume.inSeconds, greaterThanOrEqualTo(5));
       expect(durationAfterResume.inSeconds, lessThanOrEqualTo(8));
-      final renderedDuration = tester
-          .widgetList<Text>(find.textContaining('Duration: '))
-          .map((text) => text.data)
-          .whereType<String>()
-          .firstWhere((value) => value.startsWith('Duration: '));
       expect(
-        renderedDuration,
-        equals('Duration: ${_formatClockDuration(durationAfterResume)}'),
+        _homeTimer(tester),
+        equals(_formatClockDuration(durationAfterResume)),
       );
 
       // Two TrafficStats snapshots continue flowing into active session
@@ -373,20 +373,21 @@ void main() {
       await tester.runAsync(() => Future<void>.delayed(Duration.zero));
       await tester.pump();
 
-      // On initial frame before 200ms delay elapses:
-      // ConnectionStateBadge shows "Checking...", NOT "Disconnected"
-      final badgeChip = tester.widget<Text>(
-        find.byKey(const ValueKey<String>('home_status_label')),
+      // On initial frame before 200ms delay elapses the dial reads the
+      // in-flight probe as Connecting — never a stale "Disconnected".
+      final checkingDial = tester.widget<BrickPowerDial>(
+        find.byType(BrickPowerDial),
       );
-      expect(badgeChip.data, equals('Checking...'));
+      expect(checkingDial.state, equals(BrickOrbState.connecting));
+      expect(checkingDial.onTap, isNull);
       expect(find.text('Disconnected'), findsNothing);
 
-      // Also check SessionInfoPanel renders "Checking..."
+      // The dial is the single status surface on Home: no session panel and
+      // no stale "Disconnected" copy while checking.
       expect(
-        find.byKey(const ValueKey<String>('session_status_text')),
-        findsOneWidget,
+        find.byKey(const ValueKey<String>('session_info_panel')),
+        findsNothing,
       );
-      expect(find.text('Tunnel: Checking...'), findsOneWidget);
       expect(find.textContaining('Disconnected'), findsNothing);
 
       // Advance past the 200ms delay so getStatus() completes
@@ -394,7 +395,10 @@ void main() {
       await _settleAnimated(tester);
 
       // State settles on Connected
-      expect(find.text('Connected'), findsWidgets);
+      expect(
+        tester.widget<BrickPowerDial>(find.byType(BrickPowerDial)).state,
+        equals(BrickOrbState.connected),
+      );
 
       // Case B: Launch with AppBootstrap.init pre-warming
       final dataSource = FakeServerProfileDataSource();
@@ -437,16 +441,22 @@ void main() {
       await tester.pump();
 
       // On frame 0, pre-warmed state is already Connected
-      final prewarmedBadge = tester.widget<Text>(
-        find.byKey(const ValueKey<String>('home_status_label')),
+      expect(
+        tester.widget<BrickPowerDial>(find.byType(BrickPowerDial)).state,
+        equals(BrickOrbState.connected),
       );
-      expect(prewarmedBadge.data, equals('Connected'));
       expect(find.text('Checking...'), findsNothing);
       expect(find.text('Disconnected'), findsNothing);
 
-      // Frame-0 assertions: SessionInfoPanel already displays Tunnel & Location
-      expect(find.text('Tunnel: Connected'), findsOneWidget);
-      expect(find.text('Location: Auto'), findsOneWidget);
+      // Frame-0 assertions: the heading already shows the active location.
+      expect(
+        tester
+            .widget<Text>(
+              find.byKey(const ValueKey<String>('home_active_server_name')),
+            )
+            .data,
+        equals('Auto'),
+      );
 
       // Frame-0 assertion: the orb's connect toggle is already in the
       // Connected state and offers Disconnect (UX Refinement #3 replaced the
@@ -569,7 +579,7 @@ void main() {
         );
         expect(fakePrefs.getActiveSessionStartedAt(), isNull);
         expect(container.read(sessionDurationProvider), equals(Duration.zero));
-        expect(find.text('Duration: 00:00:00'), findsOneWidget);
+        expect(_homeTimer(tester), equals('00:00:00'));
 
         // 2. User initiates new connection (Connecting -> Connected)
         final res = await controller.connect(profile);
@@ -579,14 +589,14 @@ void main() {
 
         // 3. New session duration starts at 00:00:00 (NOT 05:00:00)
         expect(container.read(sessionDurationProvider), equals(Duration.zero));
-        expect(find.text('Duration: 00:00:00'), findsOneWidget);
+        expect(_homeTimer(tester), equals('00:00:00'));
         expect(find.textContaining('05:00:'), findsNothing);
 
         // 4. Pump 2 seconds -> verify sessionDurationProvider is 2s
         // (Duration: 00:00:02), NOT 5 hours!
         await tester.pump(const Duration(seconds: 2));
         expect(container.read(sessionDurationProvider).inSeconds, equals(2));
-        expect(find.text('Duration: 00:00:02'), findsOneWidget);
+        expect(_homeTimer(tester), equals('00:00:02'));
         expect(find.textContaining('05:00:'), findsNothing);
 
         // Clean up UI tree and fake timer

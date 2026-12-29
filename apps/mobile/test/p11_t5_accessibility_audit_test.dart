@@ -553,11 +553,15 @@ void main() {
       await tester.tap(find.byKey(_settingsTabKey));
       await tester.pumpAndSettle();
       await Scrollable.ensureVisible(
-        tester.element(find.widgetWithText(ListTile, 'Live Logs')),
+        tester.element(
+          find.byKey(const ValueKey<String>('settings_live_logs_tile')),
+        ),
         alignment: 0.5,
       );
       await tester.pumpAndSettle();
-      await tester.tap(find.widgetWithText(ListTile, 'Live Logs'));
+      await tester.tap(
+        find.byKey(const ValueKey<String>('settings_live_logs_tile')),
+      );
       await tester.pumpAndSettle();
 
       expect(find.byType(LiveLogsScreen), findsOneWidget);

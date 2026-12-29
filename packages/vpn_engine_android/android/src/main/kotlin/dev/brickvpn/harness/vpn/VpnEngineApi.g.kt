@@ -515,6 +515,23 @@ interface VpnEngineHostApi {
   /** Requests a tunnel stop. Same acceptance semantics as [start]. */
   suspend fun stop(): VpnCommandOutcome
   /**
+   * Applies a proxy-sharing change to the running session without dropping
+   * the tunnel.
+   *
+   * [proxySharing] is the wire shape of `ProxySharingConfig.toJson()`
+   * (`enabled`, `port`, `allowLan`, optional `username`/`password`). Native
+   * rebuilds the sing-box config and hot-reloads it through libbox
+   * (`startOrReloadService`) when a session is running; when no session is
+   * running the call is a no-op because the next [start] carries the config
+   * in its `profileJson`.
+   *
+   * Returns `accepted` when the config was applied (or stored for the next
+   * start) and `failed` when a live reload was rejected — for example the
+   * requested port is already in use — leaving the previous configuration in
+   * effect.
+   */
+  suspend fun updateProxySharing(proxySharing: Map<String, Any?>): VpnCommandOutcome
+  /**
    * Point-in-time state read for callers that are not subscribed (e.g. after
    * a process restart, before the UI settles on an initial display).
    */
@@ -572,6 +589,25 @@ interface VpnEngineHostApi {
             CoroutineScope(Dispatchers.Main).launch {
               val wrapped: List<Any?> = try {
                 listOf(api.stop())
+              } catch (exception: Throwable) {
+                VpnEngineApiPigeonUtils.wrapError(exception)
+              }
+              reply.reply(wrapped)
+            }
+          }
+        } else {
+          channel.setMessageHandler(null)
+        }
+      }
+      run {
+        val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.vpn_engine_android.VpnEngineHostApi.updateProxySharing$separatedMessageChannelSuffix", codec)
+        if (api != null) {
+          channel.setMessageHandler { message, reply ->
+            val args = message as List<Any?>
+            val proxySharingArg = args[0] as Map<String, Any?>
+            CoroutineScope(Dispatchers.Main).launch {
+              val wrapped: List<Any?> = try {
+                listOf(api.updateProxySharing(proxySharingArg))
               } catch (exception: Throwable) {
                 VpnEngineApiPigeonUtils.wrapError(exception)
               }

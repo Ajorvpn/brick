@@ -21,7 +21,7 @@ import 'package:mobile/features/connection/presentation/providers/connection_sta
 import 'package:mobile/features/connection/presentation/screens/add_server_screen.dart';
 import 'package:mobile/features/connection/presentation/screens/home_screen.dart';
 import 'package:mobile/main.dart';
-import 'package:ui_theme/ui_theme.dart' show BrickPowerDial;
+import 'package:ui_theme/ui_theme.dart' show BrickOrbState, BrickPowerDial;
 
 import 'localization_test_harness.dart';
 
@@ -34,14 +34,10 @@ Future<void> pumpBounded(WidgetTester tester) async {
   await tester.pump(const Duration(milliseconds: 400));
 }
 
-/// The label currently shown in the connection state badge.
-///
-/// Reads the descendant [Text]'s `data` rather than casting `Chip.label`,
-/// because `Chip.label` is a `Widget`, not a `String`.
-String badgeText(WidgetTester tester) {
-  return tester
-      .widget<Text>(find.byKey(const ValueKey<String>('home_status_label')))
-      .data!;
+/// The state currently driving the Home power dial — Home's single status
+/// surface now that the heading carries no status pill.
+BrickOrbState orbState(WidgetTester tester) {
+  return tester.widget<BrickPowerDial>(find.byType(BrickPowerDial)).state;
 }
 
 /// A [VpnEngine] fake whose [prepare] is rejected (permission denied),
@@ -250,7 +246,10 @@ void main() {
       // simple Proxy placeholder card, without leaking raw node endpoints or
       // 0ms metrics.
       expect(
-        find.byKey(const ValueKey<String>('home_location_card_proxy')),
+        find.byKey(
+          const ValueKey<String>('home_location_card_proxy'),
+          skipOffstage: false,
+        ),
         findsOneWidget,
       );
       expect(find.text('Auto'), findsWidgets);
@@ -392,7 +391,7 @@ void main() {
       await pumpBounded(tester);
       engine.emit(const Connected());
       await pumpBounded(tester);
-      expect(badgeText(tester), 'Connected');
+      expect(orbState(tester), BrickOrbState.connected);
 
       expect(engine.startCalls, hasLength(1));
     });
@@ -455,7 +454,7 @@ void main() {
   });
 
   group('Home — state renders only from the stream', () {
-    testWidgets('badge is Disconnected before the engine emits anything', (
+    testWidgets('dial is Disconnected before the engine emits anything', (
       tester,
     ) async {
       final engine = FakeVpnEngine();
@@ -467,10 +466,10 @@ void main() {
         engine: engine,
       );
 
-      expect(badgeText(tester), 'Disconnected');
+      expect(orbState(tester), BrickOrbState.disconnected);
     });
 
-    testWidgets('badge follows Connecting -> Connected -> Disconnecting -> '
+    testWidgets('dial follows Connecting -> Connected -> Disconnecting -> '
         'Disconnected from stream events alone', (tester) async {
       final engine = FakeVpnEngine();
       addTearDown(engine.dispose);
@@ -483,22 +482,21 @@ void main() {
 
       engine.emit(const Connecting());
       await pumpBounded(tester);
-      expect(badgeText(tester), 'Connecting');
+      expect(orbState(tester), BrickOrbState.connecting);
 
       engine.emit(const Connected());
       await pumpBounded(tester);
-      expect(badgeText(tester), 'Connected');
+      expect(orbState(tester), BrickOrbState.connected);
 
       engine.emit(const Disconnecting());
       await pumpBounded(tester);
-      expect(badgeText(tester), 'Disconnecting');
+      expect(orbState(tester), BrickOrbState.disconnecting);
 
       engine.emit(const Disconnected());
       await pumpBounded(tester);
       // The tunnel is Disconnected; auto-reconnect arms on the drop so the
-      // status line switches to Reconnecting.
-      expect(find.text('Tunnel: Disconnected'), findsOneWidget);
-      expect(badgeText(tester), 'Reconnecting');
+      // dial switches to Reconnecting.
+      expect(orbState(tester), BrickOrbState.reconnecting);
     });
 
     testWidgets('an accepted start() alone does NOT show Connected', (
@@ -525,7 +523,7 @@ void main() {
       // is the regression guard for the legacy "Connected over a dead
       // tunnel" bug: the UI must still read Disconnected.
       expect(engine.startCalls, hasLength(1));
-      expect(badgeText(tester), 'Disconnected');
+      expect(orbState(tester), BrickOrbState.disconnected);
       expect(find.text('Connected'), findsNothing);
     });
 
@@ -548,7 +546,7 @@ void main() {
         // Emitting from the engine moves the streamed state...
         engine.emit(const Connecting());
         await pumpBounded(tester);
-        expect(badgeText(tester), 'Connecting');
+        expect(orbState(tester), BrickOrbState.connecting);
 
         // ...while the controller's own value stays a void placeholder, so no
         // widget can source connection status from it.
@@ -607,35 +605,34 @@ void main() {
       expect(downTotal.data, '1.0 MiB');
     });
 
-    testWidgets(
-      'a stats-stream failure does not disturb the connection badge',
-      (tester) async {
-        final engine = FakeVpnEngine();
-        addTearDown(engine.dispose);
+    testWidgets('a stats-stream failure does not disturb the dial state', (
+      tester,
+    ) async {
+      final engine = FakeVpnEngine();
+      addTearDown(engine.dispose);
 
-        final dataSource = FakeServerProfileDataSource();
-        await buildRepository(dataSource).addServer(validVlessUri);
+      final dataSource = FakeServerProfileDataSource();
+      await buildRepository(dataSource).addServer(validVlessUri);
 
-        await pumpConnectionMaterialApp(
-          tester,
-          const HomeScreen(),
-          engine: engine,
-          dataSource: dataSource,
-        );
+      await pumpConnectionMaterialApp(
+        tester,
+        const HomeScreen(),
+        engine: engine,
+        dataSource: dataSource,
+      );
 
-        engine.emit(const Connected());
-        await pumpBounded(tester);
-        expect(badgeText(tester), 'Connected');
+      engine.emit(const Connected());
+      await pumpBounded(tester);
+      expect(orbState(tester), BrickOrbState.connected);
 
-        // Invariant 2: independent failure domains. A stats-pipeline error
-        // must degrade statistics WITHOUT moving the connection badge.
-        engine.emitStatsError(StateError('stats pipeline down'));
-        await pumpBounded(tester);
+      // Invariant 2: independent failure domains. A stats-pipeline error
+      // must degrade statistics WITHOUT moving the dial state.
+      engine.emitStatsError(StateError('stats pipeline down'));
+      await pumpBounded(tester);
 
-        expect(badgeText(tester), 'Connected');
-        expect(find.text('Traffic data unavailable'), findsOneWidget);
-      },
-    );
+      expect(orbState(tester), BrickOrbState.connected);
+      expect(find.text('Traffic data unavailable'), findsOneWidget);
+    });
   });
 
   group('P5-T8 Real Connect/Disconnect Flow', () {

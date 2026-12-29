@@ -19,11 +19,25 @@ import 'package:mobile/core/data/repositories/app_preferences_repository.dart';
 import 'package:mobile/features/connection/presentation/screens/home_screen.dart';
 import 'package:mobile/features/logs/presentation/screens/logs_screen.dart';
 import 'package:mobile/main.dart';
+import 'package:ui_theme/ui_theme.dart' show BrickOrbState, BrickPowerDial;
 
 import 'localization_test_harness.dart';
 
 const String _testVlessUri =
     'vless://11111111-2222-3333-4444-555555555555@example.com:443#Tokyo%20Node';
+
+/// The state driving the Home power dial — Home's single status surface now
+/// that the heading carries no status pill.
+BrickOrbState _homeOrbState(WidgetTester tester) =>
+    tester.widget<BrickPowerDial>(find.byType(BrickPowerDial)).state;
+
+String _homeLocation(WidgetTester tester) => tester
+    .widget<Text>(find.byKey(const ValueKey<String>('home_active_server_name')))
+    .data!;
+
+String _homeTimer(WidgetTester tester) => tester
+    .widget<Text>(find.byKey(const ValueKey<String>('home_session_timer')))
+    .data!;
 
 void main() {
   setUpAll(initTestLocalization);
@@ -95,9 +109,9 @@ void main() {
       // STEP 1: Verify Initial Resting State (Disconnected)
       // =====================================================================
       expect(find.byType(HomeScreen), findsOneWidget);
-      expect(find.text('Location: Auto'), findsOneWidget);
-      expect(find.text('Tunnel: Disconnected'), findsOneWidget);
-      expect(find.text('Duration: 00:00:00'), findsOneWidget);
+      expect(_homeLocation(tester), 'Auto');
+      expect(_homeOrbState(tester), BrickOrbState.disconnected);
+      expect(_homeTimer(tester), '00:00:00');
 
       // =====================================================================
       // STEP 2: Cycle 1 — Connect Transition & Duration Timer
@@ -112,18 +126,18 @@ void main() {
       engine.emit(const Connecting());
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 100));
-      expect(find.text('Tunnel: Connecting'), findsOneWidget);
+      expect(_homeOrbState(tester), BrickOrbState.connecting);
 
       engine.emit(const Connected());
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 100));
-      expect(find.text('Tunnel: Connected'), findsOneWidget);
-      expect(find.text('Duration: 00:00:00'), findsOneWidget);
+      expect(_homeOrbState(tester), BrickOrbState.connected);
+      expect(_homeTimer(tester), '00:00:00');
 
       // Advance timer 4 seconds
       await tester.pump(const Duration(seconds: 1));
       await tester.pump(const Duration(seconds: 3));
-      expect(find.text('Duration: 00:00:04'), findsOneWidget);
+      expect(_homeTimer(tester), '00:00:04');
 
       // =====================================================================
       // STEP 3: Cycle 1 — Traffic Stats Plumbing & Delta Calculation
@@ -228,13 +242,13 @@ void main() {
       engine.emit(const Disconnecting());
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 100));
-      expect(find.text('Tunnel: Disconnecting'), findsOneWidget);
-      expect(find.text('Duration: 00:00:00'), findsOneWidget);
+      expect(_homeOrbState(tester), BrickOrbState.disconnecting);
+      expect(_homeTimer(tester), '00:00:00');
 
       engine.emit(const Disconnected());
       await tester.pumpAndSettle();
-      expect(find.text('Tunnel: Disconnected'), findsOneWidget);
-      expect(find.text('Duration: 00:00:00'), findsOneWidget);
+      expect(_homeOrbState(tester), BrickOrbState.disconnected);
+      expect(_homeTimer(tester), '00:00:00');
 
       // =====================================================================
       // STEP 6: Cycle 2 — Reconnect & Baseline Reset Verification
@@ -249,8 +263,8 @@ void main() {
       engine.emit(const Connected());
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 100));
-      expect(find.text('Tunnel: Connected'), findsOneWidget);
-      expect(find.text('Duration: 00:00:00'), findsOneWidget);
+      expect(_homeOrbState(tester), BrickOrbState.connected);
+      expect(_homeTimer(tester), '00:00:00');
 
       // Cycle 2 Traffic Snapshot 1: proves Cycle 1 baseline was wiped
       final t20 = DateTime.utc(2026, 11, 5, 12, 10);
@@ -270,7 +284,7 @@ void main() {
 
       // Cycle 2 Duration Timer: starts fresh from 0, not 00:00:04!
       await tester.pump(const Duration(seconds: 3));
-      expect(find.text('Duration: 00:00:03'), findsOneWidget);
+      expect(_homeTimer(tester), '00:00:03');
 
       // Cycle 2 Live Logs: only shows fresh log line, no Cycle 1 leakage
       tester.element(find.byType(HomeScreen)).go('/logs');
@@ -300,8 +314,10 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 100));
 
-      expect(find.text('Tunnel: Connection error'), findsOneWidget);
-      expect(find.text('Duration: 00:00:00'), findsOneWidget);
+      // The unexpected drop arms auto-reconnect, so the dial reads
+      // Reconnecting while the session clock resets.
+      expect(_homeOrbState(tester), BrickOrbState.reconnecting);
+      expect(_homeTimer(tester), '00:00:00');
 
       // Clean recovery / teardown to Disconnected by user cancel
       await tester.tap(toggleBtn);
@@ -312,8 +328,8 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 100));
 
-      expect(find.text('Tunnel: Disconnected'), findsOneWidget);
-      expect(find.text('Duration: 00:00:00'), findsOneWidget);
+      expect(_homeOrbState(tester), BrickOrbState.disconnected);
+      expect(_homeTimer(tester), '00:00:00');
     });
   });
 }

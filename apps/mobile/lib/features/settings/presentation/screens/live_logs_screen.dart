@@ -72,8 +72,9 @@ class _LiveLogsScreenState extends ConsumerState<LiveLogsScreen> {
         // over the level pill it only reaches 4.25:1. This hue clears 5.8:1.
         return isDark ? const Color(0xFFFBBF24) : const Color(0xFF92400E);
       case LogLevel.info:
-        // Likewise, `brandBrick` reaches only 4.32:1 inside the light pill.
-        return isDark ? colors.brandBrick : const Color(0xFF9A3412);
+        // Brick ember clears 4.5:1 inside both level pills (4.98:1 dark,
+        // 4.61:1 light), so the shared brand token works in either mode.
+        return colors.brandBrick;
       case LogLevel.debug:
       case LogLevel.trace:
         return colors.textMuted;

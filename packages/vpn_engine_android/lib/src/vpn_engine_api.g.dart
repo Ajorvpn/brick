@@ -457,6 +457,41 @@ class VpnEngineHostApi {
     return pigeonVar_replyValue! as VpnCommandOutcome;
   }
 
+  /// Applies a proxy-sharing change to the running session without dropping
+  /// the tunnel.
+  ///
+  /// [proxySharing] is the wire shape of `ProxySharingConfig.toJson()`
+  /// (`enabled`, `port`, `allowLan`, optional `username`/`password`). Native
+  /// rebuilds the sing-box config and hot-reloads it through libbox
+  /// (`startOrReloadService`) when a session is running; when no session is
+  /// running the call is a no-op because the next [start] carries the config
+  /// in its `profileJson`.
+  ///
+  /// Returns `accepted` when the config was applied (or stored for the next
+  /// start) and `failed` when a live reload was rejected — for example the
+  /// requested port is already in use — leaving the previous configuration in
+  /// effect.
+  Future<VpnCommandOutcome> updateProxySharing(
+      Map<String, Object?> proxySharing) async {
+    final pigeonVar_channelName =
+        'dev.flutter.pigeon.vpn_engine_android.VpnEngineHostApi.updateProxySharing$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture =
+        pigeonVar_channel.send(<Object?>[proxySharing]);
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+
+    final Object? pigeonVar_replyValue = _extractReplyValueOrThrow(
+      pigeonVar_replyList,
+      pigeonVar_channelName,
+      isNullValid: false,
+    );
+    return pigeonVar_replyValue! as VpnCommandOutcome;
+  }
+
   /// Point-in-time state read for callers that are not subscribed (e.g. after
   /// a process restart, before the UI settles on an initial display).
   Future<VpnStateEvent> getStatus() async {

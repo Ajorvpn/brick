@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import 'package:flutter/material.dart';
+import 'package:mobile/core/security/sensitive_field_cipher.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// The language codes Brick VPN ships translations for.
@@ -126,6 +127,63 @@ abstract class AppPreferencesRepository {
 
   /// Persists whether the server-directory sync disclosure was accepted.
   Future<void> setDirectorySyncAccepted({required bool accepted});
+
+  /// Reads the cached Top Routes ranking JSON, or `null` if none was saved.
+  String? getLastTopRoutesJson();
+
+  /// Persists the cached Top Routes ranking JSON, or clears it when `null`.
+  Future<void> setLastTopRoutesJson(String? json);
+
+  /// Default listen port for local proxy sharing (v2rayNG's SOCKS port).
+  static const int defaultProxySharingPort = 10808;
+
+  /// Default username for LAN-exposed proxy sharing.
+  static const String defaultProxySharingUsername = 'brick';
+
+  /// Reads whether local proxy sharing is enabled. Defaults to `false`.
+  bool isProxySharingEnabled();
+
+  /// Persists [enabled].
+  Future<void> setProxySharingEnabled({required bool enabled});
+
+  /// Reads the proxy-sharing listen port. Defaults to
+  /// [defaultProxySharingPort].
+  int getProxySharingPort();
+
+  /// Persists [port].
+  Future<void> setProxySharingPort(int port);
+
+  /// Reads whether other devices on the local network may use the proxy.
+  /// Defaults to `false`.
+  bool isProxySharingAllowLan();
+
+  /// Persists [allowLan].
+  Future<void> setProxySharingAllowLan({required bool allowLan});
+
+  /// Reads whether LAN clients must sign in with the proxy-sharing username
+  /// and password. Defaults to `true`.
+  bool isProxySharingRequireAuth();
+
+  /// Persists [requireAuth].
+  Future<void> setProxySharingRequireAuth({required bool requireAuth});
+
+  /// Reads the proxy-sharing username. Defaults to
+  /// [defaultProxySharingUsername].
+  String getProxySharingUsername();
+
+  /// Persists [username].
+  Future<void> setProxySharingUsername(String username);
+
+  /// Reads and decrypts the proxy-sharing password, or `null` when none has
+  /// been stored yet (or the stored ciphertext cannot be decrypted).
+  ///
+  /// The password is a credential for the LAN-exposed local listener, so it
+  /// is encrypted at rest with the platform [SensitiveFieldCipher] — never
+  /// stored as plaintext in `SharedPreferences`.
+  Future<String?> getProxySharingPassword();
+
+  /// Encrypts and persists [password], or clears it when `null`.
+  Future<void> setProxySharingPassword(String? password);
 }
 
 /// Concrete implementation of [AppPreferencesRepository] backed by
@@ -135,9 +193,17 @@ abstract class AppPreferencesRepository {
 class SharedPreferencesAppPreferencesRepository
     implements AppPreferencesRepository {
   /// Creates a repository backed by the given [SharedPreferences] instance.
-  SharedPreferencesAppPreferencesRepository(this._prefs);
+  ///
+  /// [cipher] encrypts the proxy-sharing password at rest; it defaults to the
+  /// Android Keystore-backed cipher (with the local authenticated fallback in
+  /// host-JVM tests).
+  SharedPreferencesAppPreferencesRepository(
+    this._prefs, {
+    SensitiveFieldCipher? cipher,
+  }) : _cipher = cipher ?? const AndroidKeystoreSensitiveFieldCipher();
 
   final SharedPreferences _prefs;
+  final SensitiveFieldCipher _cipher;
 
   /// Preference key for the selected theme mode.
   static const String keyThemeMode = 'app_theme_mode';
@@ -179,6 +245,33 @@ class SharedPreferencesAppPreferencesRepository
   /// Preference key for the accepted directory-sync disclosure.
   static const String keyDirectorySyncAccepted =
       'brick.preferences.directory_sync_accepted';
+
+  /// Preference key for the cached Top Routes ranking JSON.
+  static const String keyLastTopRoutes = 'brick.preferences.last_top_routes';
+
+  /// Preference key for whether local proxy sharing is enabled.
+  static const String keyProxySharingEnabled =
+      'brick.preferences.proxy_sharing_enabled';
+
+  /// Preference key for the proxy-sharing listen port.
+  static const String keyProxySharingPort =
+      'brick.preferences.proxy_sharing_port';
+
+  /// Preference key for whether LAN clients may use the proxy.
+  static const String keyProxySharingAllowLan =
+      'brick.preferences.proxy_sharing_allow_lan';
+
+  /// Preference key for whether LAN clients must sign in.
+  static const String keyProxySharingRequireAuth =
+      'brick.preferences.proxy_sharing_require_auth';
+
+  /// Preference key for the proxy-sharing username.
+  static const String keyProxySharingUsername =
+      'brick.preferences.proxy_sharing_username';
+
+  /// Preference key for the encrypted proxy-sharing password (`enc:v1:`).
+  static const String keyProxySharingPassword =
+      'brick.preferences.proxy_sharing_password';
 
   @override
   ThemeMode getThemeMode() {
@@ -348,6 +441,111 @@ class SharedPreferencesAppPreferencesRepository
   Future<void> setDirectorySyncAccepted({required bool accepted}) async {
     await _prefs.setBool(keyDirectorySyncAccepted, accepted);
   }
+
+  @override
+  String? getLastTopRoutesJson() {
+    final value = _prefs.getString(keyLastTopRoutes);
+    if (value == null || value.isEmpty) return null;
+    return value;
+  }
+
+  @override
+  Future<void> setLastTopRoutesJson(String? json) async {
+    if (json == null || json.isEmpty) {
+      await _prefs.remove(keyLastTopRoutes);
+    } else {
+      await _prefs.setString(keyLastTopRoutes, json);
+    }
+  }
+
+  @override
+  bool isProxySharingEnabled() {
+    return _prefs.getBool(keyProxySharingEnabled) ?? false;
+  }
+
+  @override
+  Future<void> setProxySharingEnabled({required bool enabled}) async {
+    await _prefs.setBool(keyProxySharingEnabled, enabled);
+  }
+
+  @override
+  int getProxySharingPort() {
+    final value = _prefs.getInt(keyProxySharingPort);
+    if (value == null || value < 1024 || value > 65535) {
+      return AppPreferencesRepository.defaultProxySharingPort;
+    }
+    return value;
+  }
+
+  @override
+  Future<void> setProxySharingPort(int port) async {
+    final clamped = port.clamp(1024, 65535);
+    await _prefs.setInt(keyProxySharingPort, clamped);
+  }
+
+  @override
+  bool isProxySharingAllowLan() {
+    return _prefs.getBool(keyProxySharingAllowLan) ?? false;
+  }
+
+  @override
+  Future<void> setProxySharingAllowLan({required bool allowLan}) async {
+    await _prefs.setBool(keyProxySharingAllowLan, allowLan);
+  }
+
+  @override
+  bool isProxySharingRequireAuth() {
+    return _prefs.getBool(keyProxySharingRequireAuth) ?? true;
+  }
+
+  @override
+  Future<void> setProxySharingRequireAuth({required bool requireAuth}) async {
+    await _prefs.setBool(keyProxySharingRequireAuth, requireAuth);
+  }
+
+  @override
+  String getProxySharingUsername() {
+    final value = _prefs.getString(keyProxySharingUsername)?.trim();
+    if (value == null || value.isEmpty) {
+      return AppPreferencesRepository.defaultProxySharingUsername;
+    }
+    return value;
+  }
+
+  @override
+  Future<void> setProxySharingUsername(String username) async {
+    final trimmed = username.trim();
+    if (trimmed.isEmpty) {
+      await _prefs.remove(keyProxySharingUsername);
+    } else {
+      await _prefs.setString(keyProxySharingUsername, trimmed);
+    }
+  }
+
+  @override
+  Future<String?> getProxySharingPassword() async {
+    final stored = _prefs.getString(keyProxySharingPassword);
+    if (stored == null || stored.isEmpty) return null;
+    if (!_cipher.isEncrypted(stored)) return null;
+    try {
+      final plaintext = await _cipher.decrypt(stored);
+      return plaintext.isEmpty ? null : plaintext;
+    } on FormatException {
+      return null;
+    } on Object {
+      return null;
+    }
+  }
+
+  @override
+  Future<void> setProxySharingPassword(String? password) async {
+    if (password == null || password.isEmpty) {
+      await _prefs.remove(keyProxySharingPassword);
+      return;
+    }
+    final ciphertext = await _cipher.encrypt(password);
+    await _prefs.setString(keyProxySharingPassword, ciphertext);
+  }
 }
 
 /// In-memory fake implementation of [AppPreferencesRepository] for unit/widget
@@ -377,6 +575,15 @@ class FakeAppPreferencesRepository implements AppPreferencesRepository {
     bool initialAnonymousProbeReportingEnabled = false,
     DateTime? initialLastDirectorySyncAt,
     bool initialDirectorySyncAccepted = false,
+    String? initialLastTopRoutesJson,
+    bool initialProxySharingEnabled = false,
+    int initialProxySharingPort =
+        AppPreferencesRepository.defaultProxySharingPort,
+    bool initialProxySharingAllowLan = false,
+    bool initialProxySharingRequireAuth = true,
+    String initialProxySharingUsername =
+        AppPreferencesRepository.defaultProxySharingUsername,
+    String? initialProxySharingPassword,
   }) : _themeMode = initialThemeMode,
        _locale = initialLocale,
        _activeServerId = initialActiveServerId,
@@ -389,7 +596,16 @@ class FakeAppPreferencesRepository implements AppPreferencesRepository {
        _onboardingCompleted = initialOnboardingCompleted,
        _anonymousProbeReportingEnabled = initialAnonymousProbeReportingEnabled,
        _lastDirectorySyncAt = initialLastDirectorySyncAt?.toUtc(),
-       _directorySyncAccepted = initialDirectorySyncAccepted;
+       _directorySyncAccepted = initialDirectorySyncAccepted,
+       _lastTopRoutesJson = initialLastTopRoutesJson,
+       _proxySharingEnabled = initialProxySharingEnabled,
+       _proxySharingPort = initialProxySharingPort.clamp(1024, 65535),
+       _proxySharingAllowLan = initialProxySharingAllowLan,
+       _proxySharingRequireAuth = initialProxySharingRequireAuth,
+       _proxySharingUsername = initialProxySharingUsername.trim().isEmpty
+           ? AppPreferencesRepository.defaultProxySharingUsername
+           : initialProxySharingUsername.trim(),
+       _proxySharingPassword = initialProxySharingPassword;
 
   ThemeMode _themeMode;
   Locale? _locale;
@@ -402,6 +618,13 @@ class FakeAppPreferencesRepository implements AppPreferencesRepository {
   bool _anonymousProbeReportingEnabled;
   DateTime? _lastDirectorySyncAt;
   bool _directorySyncAccepted;
+  String? _lastTopRoutesJson;
+  bool _proxySharingEnabled;
+  int _proxySharingPort;
+  bool _proxySharingAllowLan;
+  bool _proxySharingRequireAuth;
+  String _proxySharingUsername;
+  String? _proxySharingPassword;
 
   @override
   ThemeMode getThemeMode() => _themeMode;
@@ -496,5 +719,66 @@ class FakeAppPreferencesRepository implements AppPreferencesRepository {
   @override
   Future<void> setDirectorySyncAccepted({required bool accepted}) async {
     _directorySyncAccepted = accepted;
+  }
+
+  @override
+  String? getLastTopRoutesJson() => _lastTopRoutesJson;
+
+  @override
+  Future<void> setLastTopRoutesJson(String? json) async {
+    _lastTopRoutesJson = (json != null && json.isNotEmpty) ? json : null;
+  }
+
+  @override
+  bool isProxySharingEnabled() => _proxySharingEnabled;
+
+  @override
+  Future<void> setProxySharingEnabled({required bool enabled}) async {
+    _proxySharingEnabled = enabled;
+  }
+
+  @override
+  int getProxySharingPort() => _proxySharingPort;
+
+  @override
+  Future<void> setProxySharingPort(int port) async {
+    _proxySharingPort = port.clamp(1024, 65535);
+  }
+
+  @override
+  bool isProxySharingAllowLan() => _proxySharingAllowLan;
+
+  @override
+  Future<void> setProxySharingAllowLan({required bool allowLan}) async {
+    _proxySharingAllowLan = allowLan;
+  }
+
+  @override
+  bool isProxySharingRequireAuth() => _proxySharingRequireAuth;
+
+  @override
+  Future<void> setProxySharingRequireAuth({required bool requireAuth}) async {
+    _proxySharingRequireAuth = requireAuth;
+  }
+
+  @override
+  String getProxySharingUsername() => _proxySharingUsername;
+
+  @override
+  Future<void> setProxySharingUsername(String username) async {
+    final trimmed = username.trim();
+    _proxySharingUsername = trimmed.isEmpty
+        ? AppPreferencesRepository.defaultProxySharingUsername
+        : trimmed;
+  }
+
+  @override
+  Future<String?> getProxySharingPassword() async => _proxySharingPassword;
+
+  @override
+  Future<void> setProxySharingPassword(String? password) async {
+    _proxySharingPassword = (password != null && password.isNotEmpty)
+        ? password
+        : null;
   }
 }

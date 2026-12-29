@@ -79,56 +79,69 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('BrickLocationCard shows chip only when selected and taps', (
-      tester,
-    ) async {
-      var taps = 0;
-      await tester.pumpWidget(
-        _harness(
-          reduceMotion: true,
-          child: SizedBox(
-            width: 180,
-            height: 204,
-            child: BrickLocationCard(
-              flagCode: 'SG',
-              label: 'Location',
-              name: 'Singapore',
-              selected: true,
-              visual: BrickStateVisual.connected,
-              chipLabel: 'Connected',
-              onTap: () => taps++,
+    testWidgets(
+      'BrickLocationCard marks the selected card with a check and taps',
+      (tester) async {
+        var taps = 0;
+        await tester.pumpWidget(
+          _harness(
+            reduceMotion: true,
+            child: SizedBox(
+              width: 212,
+              height: 212,
+              child: BrickLocationCard(
+                flagCode: 'SG',
+                label: 'Location',
+                name: 'Singapore',
+                selected: true,
+                visual: BrickStateVisual.connected,
+                onTap: () => taps++,
+              ),
             ),
           ),
-        ),
-      );
-      expect(find.text('Singapore'), findsOneWidget);
-      expect(find.text('Connected'), findsOneWidget);
-      await tester.tap(find.byType(BrickLocationCard));
-      expect(taps, 1);
-      expect(tester.takeException(), isNull);
+        );
+        expect(find.text('Singapore'), findsOneWidget);
+        expect(
+          find.byKey(const ValueKey<String>('location_card_selected_check')),
+          findsOneWidget,
+        );
+        expect(
+          find.byKey(const ValueKey<String>('location_card_chevron')),
+          findsNothing,
+        );
+        await tester.tap(find.byType(BrickLocationCard));
+        expect(taps, 1);
+        expect(tester.takeException(), isNull);
 
-      await tester.pumpWidget(
-        _harness(
-          reduceMotion: true,
-          child: SizedBox(
-            width: 180,
-            height: 204,
-            child: BrickLocationCard(
-              flagCode: 'JP',
-              label: 'Location',
-              name: 'Tokyo',
-              selected: false,
-              visual: BrickStateVisual.idle,
-              chipLabel: 'Connected',
-              onTap: () {},
+        await tester.pumpWidget(
+          _harness(
+            reduceMotion: true,
+            child: SizedBox(
+              width: 212,
+              height: 212,
+              child: BrickLocationCard(
+                flagCode: 'JP',
+                label: 'Location',
+                name: 'Tokyo',
+                selected: false,
+                visual: BrickStateVisual.idle,
+                onTap: () {},
+              ),
             ),
           ),
-        ),
-      );
-      expect(find.text('Tokyo'), findsOneWidget);
-      expect(find.text('Connected'), findsNothing);
-      expect(tester.takeException(), isNull);
-    });
+        );
+        expect(find.text('Tokyo'), findsOneWidget);
+        expect(
+          find.byKey(const ValueKey<String>('location_card_chevron')),
+          findsOneWidget,
+        );
+        expect(
+          find.byKey(const ValueKey<String>('location_card_selected_check')),
+          findsNothing,
+        );
+        expect(tester.takeException(), isNull);
+      },
+    );
 
     testWidgets('BrickSmartAutoCard exposes selected key and tap target', (
       tester,

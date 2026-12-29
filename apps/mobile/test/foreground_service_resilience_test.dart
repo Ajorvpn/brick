@@ -148,10 +148,10 @@ void main() {
 
     testWidgets(
       'Test 2: SettingsScreen displays settings_battery_optimization_tile '
-      'with "Optimized — tap to exclude from battery limits" when '
-      'isIgnoring == false, and tapping it calls '
-      'requestIgnoreBatteryOptimizations(), shows Checking..., and updates the '
-      'UI to "Unrestricted (recommended for stable VPN)" on resume',
+      'with the red "Not allowed" pill and "Optimized — Android may pause the '
+      'VPN" when isIgnoring == false, and tapping it calls '
+      'requestIgnoreBatteryOptimizations(), shows Checking…, and updates the '
+      'UI to the green "Allowed" pill on resume',
       (tester) async {
         final fakePrefs = FakeAppPreferencesRepository();
         final fakeBatteryService = FakeBatteryOptimizationService();
@@ -173,21 +173,27 @@ void main() {
         );
         expect(tileFinder, findsOneWidget);
 
-        // Before tap: optimized subtitle + same switch row as the rows above.
+        // Before tap: optimized subtitle + red status pill, no switch.
         expect(
-          find.text('Optimized — tap to exclude from battery limits'),
+          find.text('Optimized — Android may pause the VPN'),
           findsOneWidget,
         );
-        expect(tester.widget<SwitchListTile>(tileFinder).value, isFalse);
+        expect(find.text('Not allowed'), findsOneWidget);
+        expect(
+          find.descendant(of: tileFinder, matching: find.byType(Switch)),
+          findsNothing,
+        );
         expect(fakeBatteryService.requestCalls, equals(0));
 
         // Tap tile to request exclusion: the row waits for a real answer.
         await tester.tap(tileFinder);
-        await tester.pumpAndSettle();
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 50));
 
         expect(fakeBatteryService.requestCalls, equals(1));
         expect(fakeBatteryService.isIgnoring, isTrue);
-        expect(find.text('Checking...'), findsOneWidget);
+        expect(find.text('Checking…'), findsOneWidget);
+        expect(find.text('Checking your system setting…'), findsOneWidget);
 
         // Returning from the system dialog reads the real status.
         tester.binding.handleAppLifecycleStateChanged(
@@ -205,12 +211,12 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        // After resume: unrestricted subtitle + switch on
+        // After resume: unrestricted subtitle + green pill
         expect(
-          find.text('Unrestricted (recommended for stable VPN)'),
+          find.text('Unrestricted — VPN stays on in background'),
           findsOneWidget,
         );
-        expect(tester.widget<SwitchListTile>(tileFinder).value, isTrue);
+        expect(find.text('Allowed'), findsOneWidget);
       },
     );
 
@@ -241,17 +247,18 @@ void main() {
 
         // Before tap: optimized subtitle
         expect(
-          find.text('Optimized — tap to exclude from battery limits'),
+          find.text('Optimized — Android may pause the VPN'),
           findsOneWidget,
         );
 
         // Tap tile: requests exemption, but system dialog is still on screen
         await tester.tap(tileFinder);
-        await tester.pumpAndSettle();
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 50));
 
         expect(fakeBatteryService.requestCalls, equals(1));
         // The row waits for the real answer instead of guessing either state.
-        expect(find.text('Checking...'), findsOneWidget);
+        expect(find.text('Checking…'), findsOneWidget);
 
         // User approves in system settings and returns to the app
         fakeBatteryService.isIgnoring = true;
@@ -273,10 +280,10 @@ void main() {
 
         // Subtitle automatically updates to unrestricted on resume!
         expect(
-          find.text('Unrestricted (recommended for stable VPN)'),
+          find.text('Unrestricted — VPN stays on in background'),
           findsOneWidget,
         );
-        expect(tester.widget<SwitchListTile>(tileFinder).value, isTrue);
+        expect(find.text('Allowed'), findsOneWidget);
       },
     );
 

@@ -9,14 +9,14 @@ import 'package:mobile/core/providers/app_preferences_provider.dart';
 import 'package:mobile/core/providers/vpn_engine_provider.dart';
 import 'package:mobile/features/connection/presentation/screens/home_screen.dart';
 import 'package:mobile/main.dart';
+import 'package:ui_theme/ui_theme.dart' show BrickOrbState, BrickPowerDial;
 
 import 'localization_test_harness.dart';
 
-/// The label currently shown in the connection state badge.
-String _badgeText(WidgetTester tester) {
-  return tester
-      .widget<Text>(find.byKey(const ValueKey<String>('home_status_label')))
-      .data!;
+/// The state currently driving the Home power dial — Home's single status
+/// surface now that the heading carries no status pill.
+BrickOrbState _orbState(WidgetTester tester) {
+  return tester.widget<BrickPowerDial>(find.byType(BrickPowerDial)).state;
 }
 
 /// Simulates the app transitioning into the background / paused state,
@@ -100,7 +100,7 @@ void main() {
         dataSource: dataSource,
       );
 
-      expect(_badgeText(tester), 'Connected');
+      expect(_orbState(tester), BrickOrbState.connected);
 
       // 2. Simulate OS suspending the app (going to background/paused).
       _simulateAppPaused(tester);
@@ -110,8 +110,8 @@ void main() {
       // emitted because the EventChannel was suspended/missed).
       engine.lastState = const Disconnected();
 
-      // The badge must still show Connected while paused (VM was suspended).
-      expect(_badgeText(tester), 'Connected');
+      // The dial must still read Connected while paused (VM was suspended).
+      expect(_orbState(tester), BrickOrbState.connected);
 
       // 4. Simulate app returning to foreground (resumed).
       _simulateAppResumed(tester);
@@ -121,9 +121,8 @@ void main() {
       await _settleAnimated(tester);
 
       // 5. The tunnel is reconciled to Disconnected without user input and
-      // auto-reconnect arms on the drop, so the status line reads Reconnecting.
-      expect(find.text('Tunnel: Disconnected'), findsOneWidget);
-      expect(_badgeText(tester), 'Reconnecting');
+      // auto-reconnect arms on the drop, so the dial reads Reconnecting.
+      expect(_orbState(tester), BrickOrbState.reconnecting);
     });
 
     testWidgets(
@@ -143,7 +142,7 @@ void main() {
           dataSource: dataSource,
         );
 
-        expect(_badgeText(tester), 'Disconnected');
+        expect(_orbState(tester), BrickOrbState.disconnected);
 
         // 2. Simulate app going to background.
         _simulateAppPaused(tester);
@@ -158,8 +157,8 @@ void main() {
         await tester.runAsync(() => Future<void>.delayed(Duration.zero));
         await _settleAnimated(tester);
 
-        // 5. Assert badge reconciled to Connected.
-        expect(_badgeText(tester), 'Connected');
+        // 5. Assert dial reconciled to Connected.
+        expect(_orbState(tester), BrickOrbState.connected);
       },
     );
 
@@ -181,7 +180,7 @@ void main() {
           dataSource: dataSource,
         );
 
-        expect(_badgeText(tester), 'Connected');
+        expect(_orbState(tester), BrickOrbState.connected);
       },
     );
 
@@ -202,7 +201,7 @@ void main() {
           dataSource: dataSource,
         );
 
-        expect(_badgeText(tester), 'Connected');
+        expect(_orbState(tester), BrickOrbState.connected);
 
         _simulateAppPaused(tester);
         await tester.pump();
@@ -216,9 +215,8 @@ void main() {
         await _settleAnimated(tester);
 
         // Engine reports the localized connection error; auto-reconnect is
-        // armed on the drop, so the status line reads Reconnecting.
-        expect(find.text('Tunnel: Connection error'), findsOneWidget);
-        expect(_badgeText(tester), 'Reconnecting');
+        // armed on the drop, so the dial reads Reconnecting.
+        expect(_orbState(tester), BrickOrbState.reconnecting);
       },
     );
 
@@ -241,7 +239,7 @@ void main() {
           withRouter: true,
         );
 
-        expect(_badgeText(tester), 'Connected');
+        expect(_orbState(tester), BrickOrbState.connected);
 
         _simulateAppPaused(tester);
         await tester.pump();
@@ -252,8 +250,7 @@ void main() {
         await tester.runAsync(() => Future<void>.delayed(Duration.zero));
         await _settleAnimated(tester);
 
-        expect(find.text('Tunnel: Disconnected'), findsOneWidget);
-        expect(_badgeText(tester), 'Reconnecting');
+        expect(_orbState(tester), BrickOrbState.reconnecting);
       },
     );
   });

@@ -517,12 +517,19 @@ void main() {
 
       expect(find.text('System'), findsOneWidget);
 
-      await tester.tap(find.widgetWithText(ListTile, 'Theme'));
+      await tester.tap(
+        find.byKey(const ValueKey<String>('settings_theme_tile')),
+      );
       await tester.pumpAndSettle();
 
-      expect(find.byType(SimpleDialog), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey<String>('settings_theme_sheet')),
+        findsOneWidget,
+      );
 
-      await tester.tap(find.widgetWithText(SimpleDialogOption, 'Dark'));
+      await tester.tap(
+        find.byKey(const ValueKey<String>('settings_theme_option_dark')),
+      );
       await tester.pumpAndSettle();
 
       expect(fakeRepo.getThemeMode(), equals(ThemeMode.dark));
@@ -543,12 +550,19 @@ void main() {
 
       expect(find.text('English'), findsOneWidget);
 
-      await tester.tap(find.widgetWithText(ListTile, 'Language'));
+      await tester.tap(
+        find.byKey(const ValueKey<String>('settings_language_tile')),
+      );
       await tester.pumpAndSettle();
 
-      expect(find.byType(SimpleDialog), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey<String>('settings_language_sheet')),
+        findsOneWidget,
+      );
 
-      await tester.tap(find.widgetWithText(SimpleDialogOption, 'فارسی'));
+      await tester.tap(
+        find.byKey(const ValueKey<String>('settings_language_option_fa')),
+      );
       await tester.pumpAndSettle();
 
       expect(fakeRepo.getLocale(), equals(const Locale('fa')));
@@ -567,9 +581,8 @@ void main() {
       );
 
       expect(find.text('Auto-Reconnect'), findsOneWidget);
-      final autoReconnectTile = find.widgetWithText(
-        SwitchListTile,
-        'Auto-Reconnect',
+      final autoReconnectTile = find.byKey(
+        const ValueKey<String>('settings_auto_reconnect_tile'),
       );
       final switchFinder = find.descendant(
         of: autoReconnectTile,
@@ -602,15 +615,17 @@ void main() {
         await tester.ensureVisible(tile);
         await tester.pumpAndSettle();
 
-        expect(tester.widget<SwitchListTile>(tile).value, isFalse);
+        final switchFinder = find.descendant(
+          of: tile,
+          matching: find.byType(Switch),
+        );
+        expect(tester.widget<Switch>(switchFinder).value, isFalse);
         expect(fakeRepo.isAnonymousProbeReportingEnabled(), isFalse);
 
-        await tester.tap(
-          find.descendant(of: tile, matching: find.byType(Switch)),
-        );
+        await tester.tap(switchFinder);
         await tester.pumpAndSettle();
 
-        expect(tester.widget<SwitchListTile>(tile).value, isTrue);
+        expect(tester.widget<Switch>(switchFinder).value, isTrue);
         expect(fakeRepo.isAnonymousProbeReportingEnabled(), isTrue);
       },
     );
@@ -644,5 +659,121 @@ void main() {
 
       expect(fakeRepo.isKillSwitchEnabled(), isTrue);
     });
+  });
+
+  group('proxy sharing preferences', () {
+    test(
+      'fake repository round-trips enabled, port, LAN and username',
+      () async {
+        final repo = FakeAppPreferencesRepository();
+        expect(repo.isProxySharingEnabled(), isFalse);
+        expect(repo.getProxySharingPort(), 10808);
+        expect(repo.isProxySharingAllowLan(), isFalse);
+        expect(repo.isProxySharingRequireAuth(), isTrue);
+        expect(repo.getProxySharingUsername(), 'brick');
+        expect(await repo.getProxySharingPassword(), isNull);
+
+        await repo.setProxySharingEnabled(enabled: true);
+        await repo.setProxySharingPort(10809);
+        await repo.setProxySharingAllowLan(allowLan: true);
+        await repo.setProxySharingRequireAuth(requireAuth: false);
+        await repo.setProxySharingUsername('amir');
+        await repo.setProxySharingPassword('k7Xm2Qp9');
+
+        expect(repo.isProxySharingEnabled(), isTrue);
+        expect(repo.getProxySharingPort(), 10809);
+        expect(repo.isProxySharingAllowLan(), isTrue);
+        expect(repo.isProxySharingRequireAuth(), isFalse);
+        expect(repo.getProxySharingUsername(), 'amir');
+        expect(await repo.getProxySharingPassword(), 'k7Xm2Qp9');
+
+        await repo.setProxySharingPassword(null);
+        expect(await repo.getProxySharingPassword(), isNull);
+      },
+    );
+
+    test(
+      'shared preferences persist proxy sharing and clamp the port',
+      () async {
+        SharedPreferences.setMockInitialValues(<String, Object>{});
+        final prefs = await SharedPreferences.getInstance();
+        final repo = SharedPreferencesAppPreferencesRepository(prefs);
+
+        expect(repo.isProxySharingEnabled(), isFalse);
+        expect(repo.getProxySharingPort(), 10808);
+        expect(repo.isProxySharingAllowLan(), isFalse);
+        expect(repo.isProxySharingRequireAuth(), isTrue);
+        expect(repo.getProxySharingUsername(), 'brick');
+
+        await repo.setProxySharingEnabled(enabled: true);
+        await repo.setProxySharingPort(10809);
+        await repo.setProxySharingAllowLan(allowLan: true);
+        await repo.setProxySharingRequireAuth(requireAuth: false);
+        await repo.setProxySharingUsername('amir');
+
+        final restarted = SharedPreferencesAppPreferencesRepository(prefs);
+        expect(restarted.isProxySharingEnabled(), isTrue);
+        expect(restarted.getProxySharingPort(), 10809);
+        expect(restarted.isProxySharingAllowLan(), isTrue);
+        expect(restarted.isProxySharingRequireAuth(), isFalse);
+        expect(restarted.getProxySharingUsername(), 'amir');
+
+        await repo.setProxySharingPort(80);
+        expect(repo.getProxySharingPort(), 1024);
+        await repo.setProxySharingPort(70000);
+        expect(repo.getProxySharingPort(), 65535);
+
+        await repo.setProxySharingUsername('   ');
+        expect(repo.getProxySharingUsername(), 'brick');
+      },
+    );
+
+    test('proxy sharing password is encrypted at rest and decrypts', () async {
+      SharedPreferences.setMockInitialValues(<String, Object>{});
+      final prefs = await SharedPreferences.getInstance();
+      final repo = SharedPreferencesAppPreferencesRepository(prefs);
+
+      await repo.setProxySharingPassword('k7Xm2Qp9');
+
+      final stored = prefs.getString(
+        SharedPreferencesAppPreferencesRepository.keyProxySharingPassword,
+      );
+      expect(stored, isNotNull);
+      expect(stored, startsWith('enc:v1:'));
+      expect(stored, isNot(contains('k7Xm2Qp9')));
+
+      final restarted = SharedPreferencesAppPreferencesRepository(prefs);
+      expect(await restarted.getProxySharingPassword(), 'k7Xm2Qp9');
+
+      await restarted.setProxySharingPassword(null);
+      expect(await restarted.getProxySharingPassword(), isNull);
+      expect(
+        prefs.containsKey(
+          SharedPreferencesAppPreferencesRepository.keyProxySharingPassword,
+        ),
+        isFalse,
+      );
+    });
+
+    test(
+      'corrupt or plaintext stored password is treated as missing',
+      () async {
+        SharedPreferences.setMockInitialValues(<String, Object>{
+          SharedPreferencesAppPreferencesRepository.keyProxySharingPassword:
+              'enc:v1:not-valid-base64!!',
+        });
+        final prefs = await SharedPreferences.getInstance();
+        final repo = SharedPreferencesAppPreferencesRepository(prefs);
+        expect(await repo.getProxySharingPassword(), isNull);
+
+        SharedPreferences.setMockInitialValues(<String, Object>{
+          SharedPreferencesAppPreferencesRepository.keyProxySharingPassword:
+              'plaintext-password',
+        });
+        final prefs2 = await SharedPreferences.getInstance();
+        final repo2 = SharedPreferencesAppPreferencesRepository(prefs2);
+        expect(await repo2.getProxySharingPassword(), isNull);
+      },
+    );
   });
 }
