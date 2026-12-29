@@ -43,7 +43,7 @@ These were verified by reading the repo on `master` at `9262985`.
 
 ### App & toolchain
 - Flutter 3.47.4 / Dart 3.13.3; `apps/mobile` package `mobile`, applicationId `dev.brickvpn.mobile`; `minSdk 24` (Android 7.0+), `compileSdk 37`, `targetSdk 36`; AGP 9.1.0, Kotlin 2.4.0; Pigeon 29.0.6 (manual codegen, generated files committed).
-- `apps/mobile/pubspec.yaml`: `version: 0.4.2+5`. `path_provider` is already a direct dependency; `crypto` is present transitively in `pubspec.lock` (will become a direct dependency in U2-T2).
+- `apps/mobile/pubspec.yaml`: `version: 0.4.2+5`. `path_provider` is already declared (`^2.1.2`, locked `2.1.6`); `crypto` (locked `3.0.7`, latest `3.0.8`) and `convert` (locked/latest `3.1.2`) are transitive and will become direct dependencies in U2-T2 (`crypto: ^3.0.8`, `convert: ^3.1.2` — both dart.dev, BSD-3).
 - Local toolchain: Flutter at `~/.local/flutter` (Dart 3.13.3, not on default `PATH`), Android SDK at `~/Android/Sdk`, physical test device `RZ8M53WPMPF` (Samsung SM-A205F, Android 10 / API 29) connected via adb.
 
 ### Version display bug
@@ -56,7 +56,7 @@ These were verified by reading the repo on `master` at `9262985`.
 - Builds split APKs (`app-arm64-v8a-release.apk`, `app-armeabi-v7a-release.apk`, `app-x86_64-release.apk`), universal `app-release.apk`, and `app-release.aab`; verifies APK signature against fingerprint `563daf7196c565ad432bf5800e2a9eaae0a10918b0489e7965e63d973827303b`; runs `scripts/generate_and_verify_checksums.sh` → `SHA256SUMS.txt`; publishes with `softprops/action-gh-release@v2` and `generate_release_notes: true`.
 - Current release `v0.4.2` (2026-12-27) is marked **prerelease**, so `GET /repos/Ajorvpn/brick/releases/latest` returns 404. Asset sizes: arm64 78.2 MB, armv7 72.5 MB, x86_64 83.1 MB, universal 227.9 MB.
 - No update manifest exists; no `updates` branch exists yet.
-- Split-ABI `versionCode` offsets (Flutter): `armeabi-v7a` 1xxx, `arm64-v8a` 2xxx, `x86_64` 3xxx, universal = build number (e.g. `0.4.0+4` arm64 = `2004`).
+- Split-ABI `versionCode` offsets (Flutter docs, Flutter 3.47): `armeabi-v7a` = 1000 + build, `arm64-v8a` = 2000 + build, `x86_64` = 4000 + build (`x86` = 3000, not built); universal = build number (e.g. `0.4.2+5` arm64 = `2005`).
 
 ### Android manifest & security tests
 - `apps/mobile/android/app/src/main/AndroidManifest.xml`: only `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` declared in the app module; `MainActivity` is a bare `FlutterActivity`; no `FileProvider`.
@@ -75,12 +75,19 @@ These were verified by reading the repo on `master` at `9262985`.
 
 ### External facts verified (sources in §7)
 - `PackageInstaller` is the supported install API; `ACTION_VIEW` + `FileProvider` is legacy.
-- `REQUEST_INSTALL_PACKAGES` is a normal permission; the user grants "Install unknown apps" per app on Android 8+ (`ACTION_MANAGE_UNKNOWN_APP_SOURCES`, API 26+).
+- `REQUEST_INSTALL_PACKAGES` is a normal permission; the user grants "Install unknown apps" per app on Android 8+ (`canRequestPackageInstalls()` and `ACTION_MANAGE_UNKNOWN_APP_SOURCES` are API 26+).
 - `SessionParams.setRequireUserAction(USER_ACTION_NOT_REQUIRED)` on API 31+ shows the system confirmation dialog immediately (Signal Android pattern); `UPDATE_PACKAGES_WITHOUT_USER_ACTION` must **not** be declared.
+- `SessionParams.setPackageSource(PACKAGE_SOURCE_DOWNLOADED_FILE)` is API 33+ (informational signal to the system; safe to call only on API 33+).
 - `PendingIntent` for the session status receiver needs `FLAG_MUTABLE | FLAG_UPDATE_CURRENT` on API 31+.
 - `PackageManager.getPackageArchiveInfo` with `GET_SIGNING_CERTIFICATES` requires `GET_SIGNING_CERTIFICATES | GET_SIGNATURES` on Android 13 (known bug); on API 24–27 archive parsing only reads v1 (JAR) signatures and these APKs are v2/v3 only (`enableV1Signing = false`), so in-app signer pinning is API 28+ only.
+- Pigeon 29.0.6 (same version as `vpn_engine_android`): `@async` host methods generate Kotlin `suspend fun` (since Pigeon 28.0.0) — do I/O inside `withContext(Dispatchers.IO)`. Latest Pigeon is 31.1.0; do not bump it in this feature.
+- **Android 16 Advanced Protection Mode (AAPM)** blocks sideloading and blocks updates for apps originally installed from unknown sources; the install fails (`STATUS_FAILURE_BLOCKED`). Handle it as a distinct, localized error; do **not** add `QUERY_ADVANCED_PROTECTION_MODE` (least privilege).
+- **Android 16 QPR2 (API 36.1)** adds `PackageInstaller.EXTRA_DEVELOPER_VERIFICATION_FAILURE_REASON`; installers with `REQUEST_INSTALL_PACKAGES` targeting ≤ API 36 may first receive `STATUS_PENDING_USER_ACTION`, then `STATUS_FAILURE_ABORTED` with the reason extra (and optionally `Intent.EXTRA_INTENT`). Handle both with clear messages.
 - GitHub release assets redirect to `release-assets.githubusercontent.com`; single-range requests are supported but proxies may strip `Range`; no resume in v1.
-- jsDelivr caches GitHub branch refs for up to 12 hours (fallback source only).
+- `https://github.com/<owner>/<repo>/releases/latest/download/<asset>` redirects to the latest non-prerelease, non-draft release asset (GitHub docs).
+- Pushes made with the workflow's `GITHUB_TOKEN` do not create new workflow runs (GitHub docs) — pushing the `updates` branch cannot cause a CI loop.
+- `softprops/action-gh-release` latest is v3.1.1 (2026-12-25); the repo pins `@v2`. Keep `@v2` in this feature (no unrelated action bump; a separate approved task can bump it).
+- jsDelivr caches GitHub branch refs for up to 12 hours (fallback source only). `raw.githubusercontent.com` may cache for ~5 minutes.
 
 ---
 
@@ -161,14 +168,18 @@ abstract class AppUpdaterHostApi {
 ```
 
 Kotlin rules:
+- `@async` Pigeon methods are generated as Kotlin `suspend fun` (Pigeon 29); perform hashing, archive parsing, and session file copy inside `withContext(Dispatchers.IO)` — never on the main thread.
 - `getAppVersion`: `PackageManager.getPackageInfo(packageName, 0)` → `versionName`, `longVersionCode`.
 - `getFreeStorageBytes`: `StatFs(filesDir.absolutePath).availableBytes`.
 - `canRequestPackageInstalls`: API 26+ `canRequestPackageInstalls()`, API 24–25 → `true` (global "Unknown sources" toggle; the installer handles refusal).
 - `openInstallPermissionSettings`: `Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES` with `package:` URI (API 26+); API 24–25 → `Settings.ACTION_SECURITY_SETTINGS`; add `FLAG_ACTIVITY_NEW_TASK`.
-- `verifyApk`: stream the file once → SHA-256 compare (case-insensitive) against `expectedSha256`; `getPackageArchiveInfo` with flags `GET_SIGNING_CERTIFICATES | GET_SIGNATURES` on API 28+ (fallback to `GET_SIGNATURES` only if `signingInfo == null`) / `GET_SIGNATURES` on 24–27; check `packageName`, `versionName`, and on API 28+ exactly one signer whose certificate SHA-256 equals the pinned constant `563daf7196c565ad432bf5800e2a9eaae0a10918b0489e7965e63d973827303b`; on API 24–27 report `signerCheckSupported = false`, `signerMatches = false` and let the Dart layer decide (OS enforces signer match on install). All I/O off the main thread.
-- `installApk`: `PackageInstaller.SessionParams(MODE_FULL_INSTALL)` + `setAppPackageName(context.packageName)` + `setRequireUserAction(USER_ACTION_NOT_REQUIRED)` on API 31+; `createSession`, `openSession`, copy file bytes on a worker thread, `fsync`, `commit(pendingIntent.intentSender)`; `PendingIntent.getBroadcast(context, sessionId, Intent(context, UpdateInstallReceiver::class.java), FLAG_MUTABLE | FLAG_UPDATE_CURRENT)` (API 31+) / `FLAG_UPDATE_CURRENT` below. Never declare `UPDATE_PACKAGES_WITHOUT_USER_ACTION`.
-- `UpdateInstallReceiver` (declared in the plugin manifest, `android:exported="false"`): on `STATUS_PENDING_USER_ACTION`, start `EXTRA_INTENT` with `FLAG_ACTIVITY_NEW_TASK` (and `EXTRA_NOT_UNKNOWN_SOURCE = true`); report `STATUS_SUCCESS` / `STATUS_FAILURE_*` codes back to the pending Pigeon reply; never log paths or exception strings that contain paths.
-- Plugin manifest: only the receiver. App manifest adds `<uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />`. No `FileProvider`.
+- `verifyApk`: stream the file once → SHA-256 compare (case-insensitive) against `expectedSha256`; `getPackageArchiveInfo` with flags `GET_SIGNING_CERTIFICATES | GET_SIGNATURES` on API 28+ (fallback to `GET_SIGNATURES` only if `signingInfo == null`) / `GET_SIGNATURES` on 24–27; check `packageName`, `versionName`, and on API 28+ exactly one signer whose certificate SHA-256 equals the pinned constant `563daf7196c565ad432bf5800e2a9eaae0a10918b0489e7965e63d973827303b`; on API 24–27 report `signerCheckSupported = false`, `signerMatches = false` and let the Dart layer decide (OS enforces signer match on install).
+- `installApk`: `PackageInstaller.SessionParams(MODE_FULL_INSTALL)` + `setAppPackageName(context.packageName)` + `setRequireUserAction(USER_ACTION_NOT_REQUIRED)` on API 31+ + `setPackageSource(PACKAGE_SOURCE_DOWNLOADED_FILE)` on API 33+; `createSession`, `openSession`, copy file bytes on `Dispatchers.IO`, `fsync`, `commit(pendingIntent.intentSender)`; `PendingIntent.getBroadcast(context, sessionId, Intent(context, UpdateInstallReceiver::class.java), FLAG_MUTABLE | FLAG_UPDATE_CURRENT)` (API 31+) / `FLAG_UPDATE_CURRENT` below. Never declare `UPDATE_PACKAGES_WITHOUT_USER_ACTION`.
+- `UpdateInstallReceiver` (declared in the plugin manifest, `android:exported="false"`): on `STATUS_PENDING_USER_ACTION`, start `EXTRA_INTENT` with `FLAG_ACTIVITY_NEW_TASK` (and `EXTRA_NOT_UNKNOWN_SOURCE = true`); map `STATUS_SUCCESS`, `STATUS_FAILURE_*`, and specifically:
+  - `STATUS_FAILURE_BLOCKED` → `blocked` (device policy, Play Protect/verifier, or Android 16 Advanced Protection Mode),
+  - `STATUS_FAILURE_ABORTED` + `PackageInstaller.EXTRA_DEVELOPER_VERIFICATION_FAILURE_REASON` (API 36.1+) → `developerVerificationFailed` (if an `EXTRA_INTENT` is present, expose it so the UI can let the OS explain),
+  - other failures → `failed(statusCode)`; never log paths or exception strings that contain paths.
+- Plugin manifest: only the receiver. App manifest adds `<uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />` only. No `FileProvider`, no `QUERY_ADVANCED_PROTECTION_MODE`.
 - R8: add a keep rule for `dev.brickvpn.updater.**` (via plugin `consumerProguardFiles` or app proguard, matching the `vpn_engine_android` approach) and verify `proguard_r8_hardening_test.dart` still passes.
 
 ### 3.4 Update flow / state machine (Dart)
@@ -178,7 +189,7 @@ States (sealed): `idle`, `checking`, `upToDate`, `available(UpdateInfo)`, `downl
 - `check({force})`: throttle via `lastUpdateCheckAt` (24 h) unless `force`; single-flight; offline → silent no-op (auto) or explicit error (manual).
 - `download()`: requires free space ≥ `asset.size + 32 MiB` headroom; streams to `<appSupport>/updates/brick-<version>-<abi>.apk.part`, renames on success; computes SHA-256 during streaming; on mismatch/size mismatch/network failure deletes the part file and transitions to `failed` with retry.
 - `verify()` → calls native `verifyApk` (hash + package + version + signer on API 28+); any mismatch deletes the file and fails.
-- `install()` → if `!canRequestPackageInstalls()` → `awaitingPermission` + open settings; on app resume re-check; then `installApk`; on `STATUS_SUCCESS` the app process is replaced by the system.
+- `install()` → if `!canRequestPackageInstalls()` → `awaitingPermission` + open settings; on app resume re-check; then `installApk`; on `STATUS_SUCCESS` the app process is replaced by the system. Failures map to distinct user messages: `blocked` (device policy / Advanced Protection), `developerVerificationFailed` (API 36.1 reason extra), generic failure, or cancelled.
 - `skip()` → stores `skippedUpdateVersion`; `later()` just closes UI.
 - Cleanup: on startup and after install/failure remove files in `<appSupport>/updates/` that are not the current `readyToInstall` file; remove stale `.part` files.
 - Downloaded file is kept only while `readyToInstall` (re-check on app start: if installed version already ≥ manifest version, delete it).
@@ -213,7 +224,7 @@ States (sealed): `idle`, `checking`, `upToDate`, `available(UpdateInfo)`, `downl
 
 ### 3.8 Localization
 
-New keys under `updater.*` in both `apps/mobile/assets/translations/en.json` and `fa.json`, mirrored in `localization_test_harness.dart`. Planned keys: `updater.check_for_updates`, `updater.checking`, `updater.up_to_date`, `updater.update_available`, `updater.version_available`, `updater.download`, `updater.later`, `updater.skip_version`, `updater.downloading`, `updater.cancel`, `updater.verify_failed`, `updater.download_failed`, `updater.install`, `updater.ready_to_install`, `updater.permission_title`, `updater.permission_body`, `updater.open_settings`, `updater.vpn_hint`, `updater.install_failed`, `updater.install_blocked`, `updater.notes_title`, `updater.size_label`, `updater.retry`, `updater.open_release_page`.
+New keys under `updater.*` in both `apps/mobile/assets/translations/en.json` and `fa.json`, mirrored in `localization_test_harness.dart`. Planned keys: `updater.check_for_updates`, `updater.checking`, `updater.up_to_date`, `updater.update_available`, `updater.version_available`, `updater.download`, `updater.later`, `updater.skip_version`, `updater.downloading`, `updater.cancel`, `updater.verify_failed`, `updater.download_failed`, `updater.install`, `updater.ready_to_install`, `updater.permission_title`, `updater.permission_body`, `updater.open_settings`, `updater.vpn_hint`, `updater.install_failed`, `updater.install_blocked`, `updater.install_blocked_advanced_protection`, `updater.install_blocked_verification`, `updater.notes_title`, `updater.size_label`, `updater.retry`, `updater.open_release_page`.
 
 ### 3.9 Release pipeline changes
 
@@ -304,13 +315,14 @@ New keys under `updater.*` in both `apps/mobile/assets/translations/en.json` and
 - **Objective:** The plugin implements every Pigeon method per §3.3, including the `PackageInstaller` flow and signer pinning.
 - **Scope:** Included: `packages/app_updater_android/android/**`, `apps/mobile/android/app/src/main/AndroidManifest.xml` (`REQUEST_INSTALL_PACKAGES` only), `apps/mobile/android/app/proguard-rules.pro` (keep rule if needed), `apps/mobile/test/supply_chain_and_manifest_security_test.dart` (allowlist update). Excluded: UI/Dart feature code; `vpn_engine_android`.
 - **Acceptance Criteria:**
-  - [ ] All Pigeon methods implemented; long-running work (hash, archive parse, session write) runs off the main thread.
+  - [ ] All Pigeon methods implemented; `@async` methods are Kotlin `suspend fun` and run hashing/archive parsing/session copy inside `withContext(Dispatchers.IO)`.
   - [ ] `verifyApk` returns structured flags; on API 28+ a mismatching signer certificate fails verification; on API 24–27 reports `signerCheckSupported = false`.
-  - [ ] `installApk` uses `PackageInstaller` with `setAppPackageName`, `USER_ACTION_NOT_REQUIRED` on API 31+, `FLAG_MUTABLE | FLAG_UPDATE_CURRENT` PendingIntent on API 31+, manifest receiver `exported="false"`, and handles `STATUS_PENDING_USER_ACTION` by launching `EXTRA_INTENT`.
-  - [ ] `UPDATE_PACKAGES_WITHOUT_USER_ACTION` is not declared; no `FileProvider` added.
+  - [ ] `installApk` uses `PackageInstaller` with `setAppPackageName`, `USER_ACTION_NOT_REQUIRED` on API 31+, `setPackageSource(PACKAGE_SOURCE_DOWNLOADED_FILE)` on API 33+, `FLAG_MUTABLE | FLAG_UPDATE_CURRENT` PendingIntent on API 31+, manifest receiver `exported="false"`, and handles `STATUS_PENDING_USER_ACTION` by launching `EXTRA_INTENT`.
+  - [ ] Receiver maps `STATUS_FAILURE_BLOCKED` → `blocked` and `STATUS_FAILURE_ABORTED` + `EXTRA_DEVELOPER_VERIFICATION_FAILURE_REASON` → `developerVerificationFailed`; exposes `EXTRA_INTENT` when present.
+  - [ ] `UPDATE_PACKAGES_WITHOUT_USER_ACTION` and `QUERY_ADVANCED_PROTECTION_MODE` are not declared; no `FileProvider` added.
   - [ ] Manifest security test updated deliberately (allowlist adds `REQUEST_INSTALL_PACKAGES`; `INSTALL_PACKAGES` stays prohibited); all existing security tests pass.
   - [ ] `cd apps/mobile && flutter build apk --debug` succeeds; release proguard/R8 test passes.
-  - [ ] Kotlin JVM unit tests cover pure logic that does not need a device (e.g. JSON-free helpers, receiver status mapping).
+  - [ ] Kotlin JVM unit tests cover pure logic that does not need a device (e.g. receiver status-code mapping, version/semver helpers).
 - **Notes for Agent:** Follow the Signal Android `ApkUpdateInstaller` pattern for the session; never log file paths. Test on device `RZ8M53WPMPF` (API 29) in U4-T1.
 
 ### Phase U2 — Dart domain/data (`apps/mobile/lib/features/updater/`)
@@ -333,10 +345,10 @@ New keys under `updater.*` in both `apps/mobile/assets/translations/en.json` and
 - **Status:** Not Started
 - **Depends On:** U2-T1
 - **Objective:** Network layer that fetches the manifest from the three sources with failover and downloads the APK to app-private storage with progress and incremental SHA-256.
-- **Scope:** Included: `apps/mobile/lib/features/updater/data/**`, `apps/mobile/pubspec.yaml` (`crypto` direct dep), tests. Excluded: UI; native plugin.
+- **Scope:** Included: `apps/mobile/lib/features/updater/data/**`, `apps/mobile/pubspec.yaml` (`crypto: ^3.0.8` and `convert: ^3.1.2` direct deps; both dart.dev, BSD-3), tests. Excluded: UI; native plugin.
 - **Acceptance Criteria:**
   - [ ] Manifest fetcher tries the three URLs in order, HTTPS-only on every hop, redirect cap, 10 s timeout, 64 KiB body cap, 200-only; returns typed failure; never throws; never logs URLs.
-  - [ ] Downloader streams 64 KiB chunks to `<appSupport>/updates/<name>.part`, computes SHA-256 incrementally, enforces size cap and free-space precheck (`getFreeStorageBytes` ≥ size + 32 MiB), reports throttled progress (≤ 4/s), renames to final path only on success, deletes `.part` on cancel/error.
+  - [ ] Downloader streams 64 KiB chunks to `<appSupport>/updates/<name>.part`, computes SHA-256 incrementally with `sha256.startChunkedConversion` + `AccumulatorSink<Digest>`, enforces size cap and free-space precheck (`getFreeStorageBytes` ≥ size + 32 MiB), reports throttled progress (≤ 4/s), renames to final path only on success, deletes `.part` on cancel/error.
   - [ ] Download URL validation: https, host `github.com`, path prefix `/Ajorvpn/brick/releases/download/`, no query/fragment.
   - [ ] Unit tests use fake transport + temp directories; cover failover, timeout, size cap, hash mismatch, cancellation, redirect downgrade rejection.
 - **Notes for Agent:** Do not reuse `SubscriptionFetcher` for the APK (it buffers in memory). Use `path_provider` `getApplicationSupportDirectory()`.
@@ -458,9 +470,10 @@ New keys under `updater.*` in both `apps/mobile/assets/translations/en.json` and
 
 ## 7. Risks, limits, and deferred work
 
-- **Android Developer Verification (2027):** OS-level; per Google FAQ, checks do not run on devices physically in comprehensively sanctioned countries (Iran) and Iran-based developers cannot complete verification. No console account in v1; revisit if distribution to non-Iran regions matters.
+- **Android Developer Verification (2027):** OS-level; per Google FAQ, checks do not run on devices physically in comprehensively sanctioned countries (Iran) and Iran-based developers cannot complete verification. No console account in v1; revisit if distribution to non-Iran regions matters. API 36.1 installs can return `STATUS_FAILURE_ABORTED` + `EXTRA_DEVELOPER_VERIFICATION_FAILURE_REASON`; surfaced as a dedicated message.
+- **Android 16 Advanced Protection Mode (AAPM):** if a user enables AAPM, sideloaded apps (including self-updates of apps originally installed from unknown sources) are blocked by the OS. v1 detects `STATUS_FAILURE_BLOCKED` and shows a dedicated message; it does not request `QUERY_ADVANCED_PROTECTION_MODE`.
 - **GitHub availability in Iran:** release assets redirect to `release-assets.githubusercontent.com`, which may be blocked or slow. v1 shows a clear error, Retry, and an "open release page" fallback (browser) plus the VPN hint; no paid mirror.
-- **jsDelivr branch cache:** up to 12 h; fallback only (raw is primary).
+- **jsDelivr branch cache:** up to 12 h; fallback only (raw is primary, may cache ~5 min).
 - **No resume in v1:** partial `.part` is deleted on failure/startup; user retries. Revisit later with single-range + `If-Range` if needed.
 - **API 24–27:** no in-app signer pinning (v2/v3-only APKs); OS installer still enforces signer match; hash/package/version checks still run.
 - **No system notification / no forced update / no beta channel** in v1 (explicit human decisions; can be added later without schema breakage via `schema` bump).
@@ -475,3 +488,24 @@ New keys under `updater.*` in both `apps/mobile/assets/translations/en.json` and
 3. After merge: bump version if needed (`0.4.3+6`), tag `v0.4.3`, push the tag → `release.yml` builds, verifies, publishes the stable release + `update.json` + `updates` branch.
 4. Verify the three manifest URLs resolve and the app on an older build offers `0.4.3`.
 5. Tag `v0.4.4` (or next) to verify a real in-app update end to end.
+
+---
+
+## 9. Sources verified (2026-12-29)
+
+Re-checked against current official documentation before starting U0:
+
+- **Android `PackageInstaller` / `SessionParams` / status extras** — developer.android.com/reference/android/content/pm/PackageInstaller and `.../PackageInstaller.SessionParams` (`USER_ACTION_NOT_REQUIRED`, `setRequireUserAction` conditions, `setPackageSource` API 33+, `STATUS_*`, `EXTRA_DEVELOPER_VERIFICATION_FAILURE_REASON` API 36.1).
+- **`canRequestPackageInstalls()` (API 26+) and `ACTION_MANAGE_UNKNOWN_APP_SOURCES`** — Android Developers Blog "Making it safer to get apps on Android O" (2017-08-22) and PackageManager reference.
+- **PackageManager archive signing APIs** — `GET_SIGNING_CERTIFICATES` (API 28+) / `GET_SIGNATURES` (deprecated), `SigningInfo.getApkContentsSigners()`, Issue Tracker 243324820 (Android 13 `getPackageArchiveInfo` needs both flags).
+- **Signal Android `ApkUpdateInstaller.kt` / `ApkUpdatePackageInstallerReceiver.kt`** (main branch) — reference pattern for `PackageInstaller` session, `USER_ACTION_NOT_REQUIRED` on API 31+, `FLAG_MUTABLE | FLAG_UPDATE_CURRENT`, `STATUS_PENDING_USER_ACTION` → `EXTRA_INTENT`.
+- **Android 16 Advanced Protection Mode** — developer.android.com/privacy-and-security/advanced-protection-mode and support.google.com/android/answer/16339980 ("block the installation of apps from unknown sources and block updates for apps originally installed from unknown sources").
+- **Android Developer Verification** — developer.android.com/developer-verification, FAQ (`guides/faq`: sanctioned-country exemption; limited → full migration statement), blog post "Expanding Android developer verification in 2027" (2026-11-19: global rollout begins January 2027, gradual expansion to all installation sources), Android Developer Console help pages (limited distribution restrictions, plan changes).
+- **Pigeon** — flutter/packages pigeon README and pub.dev changelog (28.0.0: `@async` generates Kotlin `suspend`; 29.0.6 pinned in repo; latest 31.1.0).
+- **Flutter split-per-ABI version codes** — docs.flutter.dev/deployment/android (`ABI_VERSION * 1000 + versionCode`; ABI offsets 1/2/4 for armeabi-v7a/arm64-v8a/x86_64) and Flutter Gradle plugin release notes (2026-12-07).
+- **Dart packages** — pub.dev/packages/crypto (3.0.8, dart.dev, BSD-3) and pub.dev/packages/convert (3.1.2, dart.dev, BSD-3); `path_provider` already declared in `apps/mobile/pubspec.yaml` (`^2.1.2`, locked 2.1.6).
+- **GitHub** — docs.github.com "Linking to releases" (`/releases/latest/download/<asset>`), "GITHUB_TOKEN" concept ("events triggered by the GITHUB_TOKEN will not create a new workflow run"), GitHub API release-asset redirect notes (`release-assets.githubusercontent.com`, single-range 206, multi-range rejected).
+- **jsDelivr** — jsdelivr.com/documentation (GitHub branch refs cached 12 hours).
+- **Action versions** — `softprops/action-gh-release` latest v3.1.1 (2026-12-25); repo pins `@v2` (kept intentionally in this feature).
+
+No new paid service, account, or dependency outside dart.dev/flutter.dev packages is required by this plan.
