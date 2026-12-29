@@ -219,12 +219,13 @@ void main() {
           const ValueKey<String>('home_server_loading_skeleton'),
         );
         expect(homeSkeleton, findsOneWidget);
+        // Caption bar, value bar and two full-width text bars.
         expect(
           find.descendant(
             of: homeSkeleton,
             matching: find.byType(BrickSkeletonBox),
           ),
-          findsOneWidget,
+          findsNWidgets(4),
         );
         // The raw spinner placeholder it replaced is gone.
         expect(find.byType(CircularProgressIndicator), findsNothing);
@@ -244,14 +245,14 @@ void main() {
           const ValueKey<String>('servers_loading_skeleton'),
         );
         expect(serversSkeleton, findsOneWidget);
-        // One search bar placeholder plus a flag tile and two text bars per
-        // country card.
+        // One search pill, one Auto hero placeholder, and a flag tile, two
+        // text bars, and a selection dot per country row.
         expect(
           find.descendant(
             of: serversSkeleton,
             matching: find.byType(BrickSkeletonBox),
           ),
-          findsNWidgets(10),
+          findsNWidgets(18),
         );
         await tester.pump(const Duration(milliseconds: 500));
         expect(tester.takeException(), isNull);
@@ -358,12 +359,12 @@ void main() {
         }
 
         expect(
-          find.textContaining('5.0 KiB'),
+          find.text('5.0 KiB'),
           findsOneWidget,
           reason: 'ThroughputReadout must render the live cumulative bytes',
         );
         expect(
-          find.textContaining('10.0 KiB'),
+          find.text('10.0 KiB'),
           findsOneWidget,
           reason: 'ThroughputReadout must render the live cumulative bytes',
         );
@@ -450,8 +451,12 @@ void main() {
         );
 
         const killSwitchKey = ValueKey<String>('settings_kill_switch_tile');
-        SwitchListTile killSwitch() =>
-            tester.widget<SwitchListTile>(find.byKey(killSwitchKey));
+        Switch killSwitch() => tester.widget<Switch>(
+          find.descendant(
+            of: find.byKey(killSwitchKey),
+            matching: find.byType(Switch),
+          ),
+        );
 
         expect(killSwitch().value, isFalse);
         await tester.tap(find.byKey(killSwitchKey));
@@ -550,7 +555,10 @@ void main() {
               themeMode: mode,
             );
             expect(
-              find.byKey(const ValueKey<String>('home_location_card_proxy')),
+              find.byKey(
+                const ValueKey<String>('home_location_card_proxy'),
+                skipOffstage: false,
+              ),
               findsOneWidget,
               reason: reason,
             );

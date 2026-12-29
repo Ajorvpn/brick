@@ -72,9 +72,18 @@ void main() {
         );
 
         expect(find.widgetWithText(AppBar, 'Settings'), findsOneWidget);
-        expect(find.widgetWithText(ListTile, 'Language'), findsOneWidget);
-        expect(find.widgetWithText(ListTile, 'Theme'), findsOneWidget);
-        expect(find.widgetWithText(ListTile, 'Live Logs'), findsOneWidget);
+        expect(
+          find.byKey(const ValueKey<String>('settings_language_tile')),
+          findsOneWidget,
+        );
+        expect(
+          find.byKey(const ValueKey<String>('settings_theme_tile')),
+          findsOneWidget,
+        );
+        expect(
+          find.byKey(const ValueKey<String>('settings_live_logs_tile')),
+          findsOneWidget,
+        );
       },
     );
 
@@ -131,9 +140,13 @@ void main() {
         expect(find.byType(SettingsScreen), findsOneWidget);
 
         // Tap Live Logs tile
-        await tester.ensureVisible(find.widgetWithText(ListTile, 'Live Logs'));
+        await tester.ensureVisible(
+          find.byKey(const ValueKey<String>('settings_live_logs_tile')),
+        );
         await tester.pumpAndSettle();
-        await tester.tap(find.widgetWithText(ListTile, 'Live Logs'));
+        await tester.tap(
+          find.byKey(const ValueKey<String>('settings_live_logs_tile')),
+        );
         await tester.pumpAndSettle();
 
         expect(find.byType(LiveLogsScreen), findsOneWidget);
@@ -164,9 +177,13 @@ void main() {
           find.byKey(const ValueKey<String>('nav_tab_settings')),
         );
         await tester.pumpAndSettle();
-        await tester.ensureVisible(find.widgetWithText(ListTile, 'Live Logs'));
+        await tester.ensureVisible(
+          find.byKey(const ValueKey<String>('settings_live_logs_tile')),
+        );
         await tester.pumpAndSettle();
-        await tester.tap(find.widgetWithText(ListTile, 'Live Logs'));
+        await tester.tap(
+          find.byKey(const ValueKey<String>('settings_live_logs_tile')),
+        );
         await tester.pumpAndSettle();
 
         expect(find.byType(LiveLogsScreen), findsOneWidget);

@@ -137,8 +137,8 @@ void main() {
       );
 
       expect(find.widgetWithText(AppBar, 'Settings'), findsOneWidget);
-      expect(find.text('Back to Home'), findsOneWidget);
-      expect(find.text('settings.back_to_home'), findsNothing);
+      expect(find.text('Privacy Policy'), findsOneWidget);
+      expect(find.text('settings.privacy_policy'), findsNothing);
     });
 
     testWidgets('AddServerScreen renders translated strings, not keys', (
