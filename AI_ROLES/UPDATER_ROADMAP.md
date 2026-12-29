@@ -376,16 +376,16 @@ New keys under `updater.*` in both `apps/mobile/assets/translations/en.json` and
 
 #### U0-T3 — Publish `update.json` with every release
 
-- **Status:** Not Started
+- **Status:** Ready for Human Review
 - **Depends On:** U0-T1, U0-T2
 - **Objective:** Each stable release attaches `update.json` and publishes the same file to the `updates` branch, automatically, idempotently, and without ever rolling the manifest backward.
 - **Scope:** Included: `.github/workflows/release.yml`. Excluded: app code; branch protection changes.
 - **Acceptance Criteria:**
-  - [ ] Release notes file is prepared (root `RELEASE_NOTES.md` if present, else `git log --pretty='- %s' <previous-tag>..<tag>`, ≤ 8 KiB) using `fetch-depth: 0`.
-  - [ ] `update.json` is generated and added to the release assets.
-  - [ ] After release creation, `update.json` is committed to the orphan `updates` branch and pushed using the workflow token (first run creates the branch; later runs replace the file; `master` history untouched).
-  - [ ] Rollback guard: if the existing `updates` manifest has `build >=` the new build, the push step aborts with a clear error.
-  - [ ] Re-running the workflow for the same tag does not fail on the branch push (concurrency serializes; rollback guard stops regressions).
+  - [x] Release notes file is prepared (root `RELEASE_NOTES.md` if present, else `git log --pretty='- %s' <previous-tag>..<tag>`, ≤ 8 KiB) using `fetch-depth: 0`.
+  - [x] `update.json` is generated and added to the release assets.
+  - [x] After release creation, `update.json` is committed to the orphan `updates` branch and pushed using the workflow token (first run creates the branch; later runs replace the file; `master` history untouched). (Orphan commit built with `hash-object`/`mktree`/`commit-tree` so the checkout is never modified; push uses `--force-with-lease` against the fetched `updates` SHA so a concurrent run cannot be clobbered.)
+  - [x] Rollback guard: if the existing `updates` manifest has `build >=` the new build, the push step aborts with a clear error. (Implementation note: an exact re-publish — same build, schema, channel, version, tag, and asset hashes/sizes — exits 0 as an idempotent no-op so a same-tag re-run does not fail; a higher existing build or a same build with different artifacts aborts with a clear error.)
+  - [x] Re-running the workflow for the same tag does not fail on the branch push (concurrency serializes; rollback guard stops regressions). (Verified locally with a bare-remote simulation: first publish creates an orphan `updates` branch containing only `update.json`, `master` unchanged; identical re-publish is a no-op; higher build replaces; lower build and same-build-different-artifacts abort; lease mismatch rejects the push.)
 - **Notes for Agent:** Use the explicit orphan-branch commands in §3.9. Document the branch-protection caveat in a workflow comment.
 
 #### U0-T4 — Release/verification docs update

@@ -170,6 +170,38 @@ jobs:
         run: |
           rm -f "$RUNNER_TEMP/brickvpn-release.jks"
 
+      - name: Prepare release notes for manifest
+        id: notes
+        run: |
+          set -euo pipefail
+          NOTES_FILE="$RUNNER_TEMP/brick-release-notes.md"
+          if [ -s RELEASE_NOTES.md ]; then
+            cp RELEASE_NOTES.md "$NOTES_FILE"
+            echo "Using RELEASE_NOTES.md from the repository root."
+          else
+            PREV_TAG="$(git tag --merged "${GITHUB_REF_NAME}^" --list 'v*' --sort=-v:refname | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | grep -vxF "$GITHUB_REF_NAME" | head -n 1 || true)"
+            if [ -n "$PREV_TAG" ]; then
+              git log --pretty='- %s' "${PREV_TAG}..${GITHUB_REF_NAME}" > "$NOTES_FILE"
+              echo "Generated release notes from ${PREV_TAG}..${GITHUB_REF_NAME}."
+            else
+              git log --pretty='- %s' "${GITHUB_REF_NAME}" > "$NOTES_FILE"
+              echo "Generated release notes from full history (no previous stable tag)."
+            fi
+          fi
+          echo "notes_file=$NOTES_FILE" >> "$GITHUB_OUTPUT"
+
+      - name: Generate update manifest
+        run: |
+          set -euo pipefail
+          dart run scripts/generate_update_manifest.dart \
+            --sums apps/mobile/build/app/outputs/flutter-apk/SHA256SUMS.txt \
+            --pubspec apps/mobile/pubspec.yaml \
+            --tag "${GITHUB_REF_NAME}" \
+            --notes-file "${{ steps.notes.outputs.notes_file }}" \
+            --published-at "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+            --base-url "https://github.com/${GITHUB_REPOSITORY}/releases/download/${GITHUB_REF_NAME}" \
+            --out update.json
+
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
         with:
@@ -182,3 +214,55 @@ jobs:
             apps/mobile/build/app/outputs/flutter-apk/*.apk
             apps/mobile/build/app/outputs/flutter-apk/app-release.aab
             apps/mobile/build/app/outputs/flutter-apk/SHA256SUMS.txt
+            update.json
+
+      - name: Publish update.json to updates branch
+        env:
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          # Branch-protection caveat: if the repository later protects the
+          # orphan `updates` branch, the workflow GITHUB_TOKEN push may be
+          # rejected; the human then creates the branch once manually or
+          # grants the Actions bot an exception. The first run creates the
+          # branch. GITHUB_TOKEN pushes never trigger workflows, and ci.yml
+          # only watches master and pull requests.
+          #
+          # The orphan commit is built with git plumbing (hash-object, mktree,
+          # commit-tree) so the checked-out master tree is never touched.
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          OLD_SHA=""
+          if git fetch origin refs/heads/updates:refs/remotes/origin/updates 2>/dev/null; then
+            OLD_SHA="$(git rev-parse refs/remotes/origin/updates)"
+          fi
+
+          NEW_BUILD="$(jq -er '.build | select(type == "number")' update.json)"
+          if [ -n "$OLD_SHA" ] && git cat-file -e "${OLD_SHA}:update.json" 2>/dev/null; then
+            git show "${OLD_SHA}:update.json" > "$RUNNER_TEMP/previous-update.json"
+            OLD_BUILD="$(jq -er '.build | select(type == "number")' "$RUNNER_TEMP/previous-update.json" || true)"
+            if [ -z "$OLD_BUILD" ]; then
+              echo "ERROR: existing updates:update.json has no numeric build; refusing to overwrite." >&2
+              exit 1
+            fi
+            if [ "$OLD_BUILD" -gt "$NEW_BUILD" ]; then
+              echo "ERROR: refusing to roll back update.json from build $OLD_BUILD to build $NEW_BUILD." >&2
+              exit 1
+            fi
+            if [ "$OLD_BUILD" -eq "$NEW_BUILD" ]; then
+              OLD_FINGERPRINT="$(jq -S -c '{schema, channel, version, build, tag, assets}' "$RUNNER_TEMP/previous-update.json")"
+              NEW_FINGERPRINT="$(jq -S -c '{schema, channel, version, build, tag, assets}' update.json)"
+              if [ "$OLD_FINGERPRINT" = "$NEW_FINGERPRINT" ]; then
+                echo "update.json for build $NEW_BUILD is already published; nothing to do."
+                exit 0
+              fi
+              echo "ERROR: updates branch already has build $NEW_BUILD with different artifacts; refusing to overwrite." >&2
+              exit 1
+            fi
+          fi
+
+          BLOB_SHA="$(git hash-object -w update.json)"
+          TREE_SHA="$(printf '100644 blob %s\tupdate.json\n' "$BLOB_SHA" | git mktree)"
+          COMMIT_SHA="$(git commit-tree "$TREE_SHA" -m "chore(updater): publish update.json for ${RELEASE_TAG}")"
+          git push --force-with-lease="refs/heads/updates:${OLD_SHA}" origin "${COMMIT_SHA}:refs/heads/updates"
