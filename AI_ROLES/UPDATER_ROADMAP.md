@@ -1,6 +1,6 @@
 # UPDATER_ROADMAP.md — In-App Updater (Android, GitHub Releases)
 
-> **Status:** Planning complete (revision 2, 2026-12-29 after multi-agent review); Phases U0 (release pipeline, audit, docs), U1 (native plugin), U2-T1–T4 (Dart domain, hardened data layer, preferences, update controller), and U3-T1–T3 (real installed version, updater UI, EN/FA localization) are `Ready for Human Review` (2026-12-30). U4 is Not Started.
+> **Status:** Planning complete (revision 2, 2026-12-29 after multi-agent review); Phases U0 (release pipeline, audit, docs), U1 (native plugin), U2-T1–T4 (Dart domain, hardened data layer, preferences, update controller), and U3-T1–T3 (real installed version, updater UI, EN/FA localization) are `Ready for Human Review` (2026-12-30). U4-T1 is `Blocked` on human device/release prerequisites (adversarial suite complete; device E2E and release-signed build not run). U4-T2 is `Blocked` only on PR publication (docs and full melos validation complete; branch pushed; no GitHub write access from this device).
 > **Feature branch:** `feat/in-app-updater` (all work happens here; `master` stays untouched until the final PR).
 > **Scope:** Android direct-APK distribution via GitHub Releases only. No Google Play, no beta channel, no paid mirror/CDN.
 > **Related:** `AI_ROLES/AGENTS.md`, `AI_ROLES/SECURITY.md` §8, `AI_ROLES/ARCHITECTURE.md` §3.5 (Pigeon-only channels) and §10.4 (P8-T4), `AI_ROLES/CODING_STANDARDS.md` §9, `AI_ROLES/DEFINITION_OF_DONE.md`.
@@ -542,7 +542,7 @@ New keys under `updater.*` in both `apps/mobile/assets/translations/en.json` and
 
 #### U4-T1 — Adversarial security tests, physical device E2E, release-build check
 
-- **Status:** Not Started
+- **Status:** Blocked
 - **Depends On:** U3-T2, U3-T3, U1-T2
 - **Objective:** Prove the full update path, failure paths, and recovery on the physical device and a release build.
 - **Preconditions (human actions):**
@@ -551,22 +551,24 @@ New keys under `updater.*` in both `apps/mobile/assets/translations/en.json` and
   - The production keystore is not on this machine; local release-signed builds are impossible without it — use CI-built artifacts from the test repo (or the maintainer supplies the keystore).
 - **Scope:** Included: device testing, adversarial test suite (can live in `apps/mobile/test/updater/`), any bug fixes needed. Excluded: new features.
 - **Acceptance Criteria:**
-  - [ ] Adversarial suite (§3.5) passes: tampered manifest, malicious URL, wrong signer APK, wrong package APK, wrong version/downgrade APK, hash-mismatched file — none reaches install.
+  - [x] Adversarial suite (§3.5) passes: tampered manifest, malicious URL, wrong signer APK, wrong package APK, wrong version/downgrade APK, hash-mismatched file — none reaches install.
   - [ ] On `RZ8M53WPMPF`: install an older test build (same package + production key), release a newer stable test build in the test repo → check → banner → download → verify → permission prompt → system confirmation → app restarts with the new version.
   - [ ] Failure/recovery cases verified: hash mismatch rejected; wrong signer rejected (API 28+); unknown-sources denied then granted (observe whether activity/process restarts); system dialog dismissed → returns to retryable state; app process killed during/after install → next launch reconciles correctly (shows `readyToInstall` or `upToDate`, never loses the APK or re-downloads unnecessarily); offline/blocked manifest error; downgrade rejected.
   - [ ] `flutter build apk --release` passes and the release build performs the same flow (Invariant 26).
   - [ ] Evidence (commands, log lines, screenshots) recorded in the task report; no secrets/paths leaked.
+- **Implementation note (2026-12-31, U4-T1 partial):** Added `apps/mobile/test/updater/updater_adversarial_suite_test.dart` (5 tests covering tampered schema/channel/hash/size manifests, http/other-host/path-traversal/encoded-traversal/query/fragment/userinfo asset URLs, wrong signer/package/version/hash/corrupt-archive native verification results, hash-mismatched download, and same/older/non-newer-versionCode manifests; every case asserts `installCalls == 0`, no APK/pending left behind, and no APK fetch where applicable). Verified: adversarial suite 5/5 pass; `flutter build apk --debug` passes; `flutter build apk --release --split-per-abi` fails fast with the expected "Release signing is not configured" guard because `apps/mobile/android/key.properties` is absent. Not run: physical-device E2E on `RZ8M53WPMPF` (adb shows no attached device; `Ajorvpn/brick-updater-test` + signing secrets not prepared; production keystore unavailable), release-signed build, and device failure/recovery evidence. These remain human preconditions before U4-T1 can move to Ready for Human Review.
 
 #### U4-T2 — Docs, full validation, PR to `master`
 
-- **Status:** Not Started
+- **Status:** Blocked
 - **Depends On:** U4-T1, U0-T4
 - **Objective:** All repo docs updated and the feature branch is ready for review as one PR.
 - **Scope:** Included: `AI_ROLES/ROADMAP.md` (link/section for the updater tasks), `AI_ROLES/PROJECT_STATE.md`, `AI_ROLES/ARCHITECTURE.md` (new updater architecture section: manifest, plugin, installer, verification, recovery, Developer Verification note), this file, PR description. Excluded: unrelated docs.
 - **Acceptance Criteria:**
-  - [ ] `melos run format --no-select`, `melos run analyze --no-select`, `melos run test --no-select` all pass (with `~/.local/flutter/bin` on `PATH`).
-  - [ ] Docs updated; `master` history untouched; branch pushed.
+  - [x] `melos run format --no-select`, `melos run analyze --no-select`, `melos run test --no-select` all pass (with `~/.local/flutter/bin` on `PATH`).
+  - [x] Docs updated; `master` history untouched; branch pushed.
   - [ ] PR opened from `feat/in-app-updater` to `master` with the DEFINITION_OF_DONE final report; human review and merge requested.
+- **Implementation note (2026-12-31, U4-T2 partial):** Updated `AI_ROLES/ARCHITECTURE.md` with Phase U sections 14.1–14.6 (manifest/distribution, data layer/storage, native plugin/verifier/installer, state machine/persistence/recovery, UI/localization/verification, Developer Verification/Advanced Protection), `docs/privacy-policy.md` with the `REQUEST_INSTALL_PACKAGES` disclosure, updater network/metadata disclosures, and effective date, `apps/mobile/test/store_listing_assets_test.dart` to assert the 8th permission, and `AI_ROLES/ROADMAP.md` Phase U status. Verified: `melos run format --no-select` PASS, `melos run analyze --no-select` PASS, `melos run test --no-select` PASS (785 mobile tests including 219 updater tests, plus all other workspace packages); store/privacy/Play-compliance/supply-chain/release-readiness tests PASS. Branch `feat/in-app-updater` pushed (head includes U4 commits); `master` untouched. PR publication blocked: Capy's GitHub App is not installed on `Ajorvpn/brick` (`pr_create` refused) and this device has no authenticated `gh` CLI or GitHub token. The DEFINITION_OF_DONE final report is ready for the PR body; human must install the app/authenticate gh or open the PR from `feat/in-app-updater` to `master`.
 
 ---
 

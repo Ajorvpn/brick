@@ -4951,7 +4951,7 @@ never degrade the free-tier client, per the standing project constraint.
 
 ## Phase U — In-App Updater (feature branch `feat/in-app-updater`)
 
-**Status:** Planning complete (revision 2, 2026-12-29); implementation in progress on `feat/in-app-updater` (not merged to `master`).
+**Status:** Implementation through U3 complete and `Ready for Human Review`; U4-T1 adversarial suite done but physical-device/release-signed E2E `Blocked` on human preconditions (test repo/secrets, connected device, production keystore); U4-T2 docs and full melos validation done, PR publication `Blocked` on GitHub write access. Branch `feat/in-app-updater` pushed; `master` untouched.
 
 The human maintainer approved an in-app updater for direct GitHub Release APKs on 2026-12-29 (stable channel only, user-confirmed install, no Play Store dependency, no paid infrastructure). The full specification, task breakdown (U0–U4), security model, and verification matrix live in [UPDATER_ROADMAP.md](UPDATER_ROADMAP.md). This phase runs outside the numbered roadmap sequence and does not change the status of Phases 0–14; `master` stays untouched until the human reviews and merges the feature PR.
 
