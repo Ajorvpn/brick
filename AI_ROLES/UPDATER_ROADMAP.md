@@ -1,6 +1,6 @@
 # UPDATER_ROADMAP.md — In-App Updater (Android, GitHub Releases)
 
-> **Status:** Planning complete (revision 2, 2026-12-29 after multi-agent review); Phases U0 (release pipeline, audit, docs), U1 (native plugin), and U2-T1 (Dart domain models/parser/ABI selection) are `Ready for Human Review` (2026-12-30). U2-T2–U4 are Not Started.
+> **Status:** Planning complete (revision 2, 2026-12-29 after multi-agent review); Phases U0 (release pipeline, audit, docs), U1 (native plugin), and U2-T1/T2 (Dart domain + hardened data layer) are `Ready for Human Review` (2026-12-30). U2-T3–U4 are Not Started.
 > **Feature branch:** `feat/in-app-updater` (all work happens here; `master` stays untouched until the final PR).
 > **Scope:** Android direct-APK distribution via GitHub Releases only. No Google Play, no beta channel, no paid mirror/CDN.
 > **Related:** `AI_ROLES/AGENTS.md`, `AI_ROLES/SECURITY.md` §8, `AI_ROLES/ARCHITECTURE.md` §3.5 (Pigeon-only channels) and §10.4 (P8-T4), `AI_ROLES/CODING_STANDARDS.md` §9, `AI_ROLES/DEFINITION_OF_DONE.md`.
@@ -455,17 +455,18 @@ New keys under `updater.*` in both `apps/mobile/assets/translations/en.json` and
 
 #### U2-T2 — Hardened manifest fetcher, cache, streaming APK downloader
 
-- **Status:** Not Started
+- **Status:** Ready for Human Review
 - **Depends On:** U2-T1
 - **Objective:** Network layer that fetches the manifest from the three sources with failover, caches it, and downloads the APK to app-private storage with progress and incremental SHA-256.
 - **Scope:** Included: `apps/mobile/lib/features/updater/data/**`, `apps/mobile/pubspec.yaml` (`crypto: ^3.0.8` and `convert: ^3.1.2` direct deps; both dart.dev, BSD-3), tests. Excluded: UI; native plugin.
 - **Acceptance Criteria:**
-  - [ ] Manifest fetcher tries the three URLs derived from `BRICK_UPDATER_REPO` in order, HTTPS-only on every hop, redirect cap, 10 s timeout, 64 KiB body cap, 200-only; returns typed failure; never throws; never logs URLs.
-  - [ ] Successful manifest is written atomically to `<appSupport>/updates/update.json` (temp + rename) and exposed for startup reconciliation; corrupt cached file is ignored and deleted.
-  - [ ] Downloader streams 64 KiB chunks to `<appSupport>/updates/<name>.part`, computes SHA-256 incrementally with `sha256.startChunkedConversion` + `AccumulatorSink<Digest>`, enforces size cap and free-space precheck (`getFreeStorageBytes` ≥ `2 * size + 64 MiB`), reports throttled progress (≤ 4/s), renames to final path only on success, deletes `.part` on cancel/error.
-  - [ ] Download URL validation: https, host `github.com`, path prefix `/<repo>/releases/download/`, no query/fragment.
-  - [ ] Unit tests use fake transport + temp directories; cover failover, timeout, size cap, hash mismatch, cancellation, redirect downgrade rejection, cache write/corruption.
+  - [x] Manifest fetcher tries the three URLs derived from `BRICK_UPDATER_REPO` in order, HTTPS-only on every hop, redirect cap, 10 s timeout, 64 KiB body cap, 200-only; returns typed failure; never throws; never logs URLs.
+  - [x] Successful manifest is written atomically to `<appSupport>/updates/update.json` (temp + rename) and exposed for startup reconciliation; corrupt cached file is ignored and deleted.
+  - [x] Downloader streams 64 KiB chunks to `<appSupport>/updates/<name>.part`, computes SHA-256 incrementally with `sha256.startChunkedConversion` + `AccumulatorSink<Digest>`, enforces size cap and free-space precheck (`getFreeStorageBytes` ≥ `2 * size + 64 MiB`), reports throttled progress (≤ 4/s), renames to final path only on success, deletes `.part` on cancel/error.
+  - [x] Download URL validation: https, host `github.com`, path prefix `/<repo>/releases/download/`, no query/fragment.
+  - [x] Unit tests use fake transport + temp directories; cover failover, timeout, size cap, hash mismatch, cancellation, redirect downgrade rejection, cache write/corruption.
 - **Notes for Agent:** Do not reuse `SubscriptionFetcher` for the APK (it buffers in memory). Use `path_provider` `getApplicationSupportDirectory()`. Never leave a partially written cache/manifest.
+- **Implementation note (2026-12-30, U2-T2):** Added `data/services/` files `updater_http_transport.dart` (`HttpClientUpdaterTransport`: `followRedirects=false`, `autoUncompress=false`, default TLS validation, no redirect following), `updater_utf8.dart` (strict UTF-8 + BOM strip), `updater_storage.dart` (canonical `<appSupport>/updates` containment, symlink rejection, exclusive-temp + fsync + atomic rename cache writes, bounded regular-file reads, safe APK path resolution, safe cleanup, never deletes directories/cache/keep-set), `update_manifest_fetcher.dart` (three-mirror failover, per-hop HTTPS/host/port/userinfo/fragment policy, 3-redirect cap, whole-attempt 10 s timeout, 64 KiB incremental cap, 200-only, identity encoding, typed failures without URLs/exceptions, late-response body discard), `update_manifest_cache.dart` (validated atomic cache; corrupt/tampered/oversized/symlinked cache deleted), and `apk_downloader.dart` (64 KiB buffered streaming to `.part`, `sha256.startChunkedConversion` + `AccumulatorSink<Digest>`, `2 * size + 64 MiB` free-space precheck, content-length/expected-size cap, 250 ms progress throttle, 10 s header + 30 s stall timeouts, prompt cancellation via broadcast signal, fsync + hash + size verification before atomic rename, `.part` deletion on cancel/error, redirect/URL policy). Added direct deps `crypto: ^3.0.8`, `convert: ^3.1.2`; `crypto` moved 3.0.7 → 3.0.8. Verified: 54 new data-layer tests (108 total updater tests) pass; `flutter analyze lib/features/updater test/updater` clean; `dart format` clean. Note: Dart lacks directory-handle-relative no-follow operations; symlink checks plus app-private storage are defense-in-depth, not a kernel-enforced TOCTOU boundary.
 
 #### U2-T3 — Preferences: last check time, skipped version, pending update
 

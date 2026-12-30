@@ -47,8 +47,12 @@ dependencies:
   # pure-Dart packages.
   config_parser:
   connectivity_plus: ^6.1.0
+  # Phase U2-T2: streaming SHA-256 and chunked digest accumulation for APK
+  # verification (both dart.dev, BSD-3).
+  convert: ^3.1.2
   core_domain:
   core_vpn_engine:
+  crypto: ^3.0.8
   # The following adds the Cupertino Icons font to your application.
   # Use with the CupertinoIcons class in your code.
   cupertino_icons: ^1.0.8

@@ -23,6 +23,9 @@ const String kUpdaterRepo = String.fromEnvironment(
   defaultValue: kDefaultUpdaterRepo,
 );
 
+/// Directory under app support storage that holds updater cache/APKs.
+const String kUpdaterUpdatesDirectoryName = 'updates';
+
 /// Filename of the update manifest on the `updates` branch and releases.
 const String kUpdaterManifestFileName = 'update.json';
 
