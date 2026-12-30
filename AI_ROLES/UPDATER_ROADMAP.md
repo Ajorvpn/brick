@@ -1,6 +1,6 @@
 # UPDATER_ROADMAP.md — In-App Updater (Android, GitHub Releases)
 
-> **Status:** Planning complete (revision 2, 2026-12-29 after multi-agent review); Phases U0 (release pipeline, audit, docs) and U1 (native plugin) are `Ready for Human Review` (2026-12-30). Phases U2–U4 are Not Started.
+> **Status:** Planning complete (revision 2, 2026-12-29 after multi-agent review); Phases U0 (release pipeline, audit, docs), U1 (native plugin), and U2-T1 (Dart domain models/parser/ABI selection) are `Ready for Human Review` (2026-12-30). U2-T2–U4 are Not Started.
 > **Feature branch:** `feat/in-app-updater` (all work happens here; `master` stays untouched until the final PR).
 > **Scope:** Android direct-APK distribution via GitHub Releases only. No Google Play, no beta channel, no paid mirror/CDN.
 > **Related:** `AI_ROLES/AGENTS.md`, `AI_ROLES/SECURITY.md` §8, `AI_ROLES/ARCHITECTURE.md` §3.5 (Pigeon-only channels) and §10.4 (P8-T4), `AI_ROLES/CODING_STANDARDS.md` §9, `AI_ROLES/DEFINITION_OF_DONE.md`.
@@ -440,17 +440,18 @@ New keys under `updater.*` in both `apps/mobile/assets/translations/en.json` and
 
 #### U2-T1 — Domain models, manifest parser, semver compare, ABI selection, compile-time config
 
-- **Status:** Not Started
+- **Status:** Ready for Human Review
 - **Depends On:** —
 - **Objective:** Pure-Dart, framework-free models and rules for update manifests, version comparison, ABI selection, and the compile-time repo configuration.
 - **Scope:** Included: `apps/mobile/lib/features/updater/domain/**`, tests under `apps/mobile/test/updater/`. Excluded: presentation, native, I/O.
 - **Acceptance Criteria:**
-  - [ ] `UpdateManifest`, `UpdateAsset`, `UpdateInfo` entities; parser implements §3.1 rules (rejects bad schema/channel/host/URL/hash/size; **requires all four assets**; ignores unknown keys; caps notes).
-  - [ ] `compareSemver` handles major/minor/patch ordering; malformed strings return a typed failure.
-  - [ ] `selectAsset({required abis, required assets, required installedVersionCode})` implements §3.2: exact ABI for split installs, never universal for split installs, universal allowed only for universal installs, `unsupportedDevice` when no match; expected versionCode computed and rejected if `<= installedVersionCode`.
-  - [ ] Compile-time config: `kUpdaterRepo = String.fromEnvironment('BRICK_UPDATER_REPO', defaultValue: 'Ajorvpn/brick')`; manifest URLs and asset URL allowlist derive from it; only `https` and `github.com` paths under `/<repo>/releases/download/` accepted.
-  - [ ] No Flutter imports in `domain/`; tests cover happy paths, the universal-downgrade trap, and hostile inputs.
+  - [x] `UpdateManifest`, `UpdateAsset`, `UpdateInfo` entities; parser implements §3.1 rules (rejects bad schema/channel/host/URL/hash/size; **requires all four assets**; ignores unknown keys; caps notes).
+  - [x] `compareSemver` handles major/minor/patch ordering; malformed strings return a typed failure.
+  - [x] `selectAsset({required abis, required assets, required installedVersionCode})` implements §3.2: exact ABI for split installs, never universal for split installs, universal allowed only for universal installs, `unsupportedDevice` when no match; expected versionCode computed and rejected if `<= installedVersionCode`.
+  - [x] Compile-time config: `kUpdaterRepo = String.fromEnvironment('BRICK_UPDATER_REPO', defaultValue: 'Ajorvpn/brick')`; manifest URLs and asset URL allowlist derive from it; only `https` and `github.com` paths under `/<repo>/releases/download/` accepted.
+  - [x] No Flutter imports in `domain/`; tests cover happy paths, the universal-downgrade trap, and hostile inputs.
 - **Notes for Agent:** Use `shared_utils` `Result`/`Ok`/`Err`; no `dynamic` casts; SPDX headers.
+- **Implementation note (2026-12-30, U2-T1):** Added `domain/` pure-Dart files `updater_config.dart`, `update_manifest.dart`, `semver.dart`, `asset_selection.dart`, `update_info.dart`, and `pending_update.dart` (the `PendingUpdate` record model + strict JSON codec consumed by U2-T3/U2-T4). `selectAsset` keeps the AC's named parameters and adds `required int build` because the expected `versionCode` is `offset * 1000 + build` and `assets` alone cannot supply it. The parser also enforces a 32-level JSON nesting cap and rejects control characters in raw asset URL strings before `Uri.tryParse`; `PendingUpdate` enforces a 16-level cap and absolute/traversal-free path syntax (containment is re-validated in U2-T2 storage). `meta: ^1.19.0` was added as a direct app dependency for `@immutable` on pure-Dart value classes (already present transitively). Verified: 54/54 `apps/mobile/test/updater` tests pass; `flutter analyze lib/features/updater test/updater` clean; `dart format` clean.
 
 #### U2-T2 — Hardened manifest fetcher, cache, streaming APK downloader
 
