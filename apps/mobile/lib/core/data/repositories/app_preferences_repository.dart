@@ -1,5 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+import 'dart:async';
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:mobile/core/security/sensitive_field_cipher.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -23,6 +26,37 @@ Locale? normalizeAppLocale(Locale? locale) {
   return Locale(
     kSupportedLanguageCodes.contains(code) ? code : kFallbackLanguageCode,
   );
+}
+
+const int _kMaxPendingUpdateJsonChars = 4096;
+
+bool _isStructurallyValidPendingUpdateJson(String raw) {
+  if (raw.isEmpty || raw.length > _kMaxPendingUpdateJsonChars) return false;
+  final Object? decoded;
+  try {
+    decoded = jsonDecode(raw);
+  } on Object {
+    return false;
+  }
+  if (decoded is! Map<String, Object?>) return false;
+  final version = decoded['version'];
+  final tag = decoded['tag'];
+  final asset = decoded['asset'];
+  final path = decoded['path'];
+  final sha256 = decoded['sha256'];
+  final size = decoded['size'];
+  return version is String &&
+      version.isNotEmpty &&
+      tag is String &&
+      tag.isNotEmpty &&
+      asset is String &&
+      asset.isNotEmpty &&
+      path is String &&
+      path.isNotEmpty &&
+      sha256 is String &&
+      sha256.isNotEmpty &&
+      size is int &&
+      size > 0;
 }
 
 /// Repository contract for non-secret, local application preferences.
@@ -133,6 +167,28 @@ abstract class AppPreferencesRepository {
 
   /// Persists the cached Top Routes ranking JSON, or clears it when `null`.
   Future<void> setLastTopRoutesJson(String? json);
+
+  /// Reads when the in-app updater last completed a successful manifest
+  /// check, or `null` when it has never succeeded on this device.
+  DateTime? getLastUpdateCheckAt();
+
+  /// Persists the last successful update-check timestamp, or clears it when
+  /// [timestamp] is `null`.
+  Future<void> setLastUpdateCheckAt(DateTime? timestamp);
+
+  /// Reads the version the user chose to skip, or `null` when none is stored.
+  String? getSkippedUpdateVersion();
+
+  /// Persists [version] as skipped, or clears it when `null` or empty.
+  Future<void> setSkippedUpdateVersion(String? version);
+
+  /// Reads the pending verified-update JSON record, or `null` when none is
+  /// stored or the stored value is corrupt.
+  String? getPendingUpdateJson();
+
+  /// Persists the pending verified-update JSON record, or clears it when
+  /// `null` or empty.
+  Future<void> setPendingUpdateJson(String? json);
 
   /// Default listen port for local proxy sharing (v2rayNG's SOCKS port).
   static const int defaultProxySharingPort = 10808;
@@ -248,6 +304,17 @@ class SharedPreferencesAppPreferencesRepository
 
   /// Preference key for the cached Top Routes ranking JSON.
   static const String keyLastTopRoutes = 'brick.preferences.last_top_routes';
+
+  /// Preference key for the last successful update check (UTC epoch ms).
+  static const String keyLastUpdateCheckAt =
+      'brick.preferences.last_update_check_at';
+
+  /// Preference key for the skipped update version (`X.Y.Z`).
+  static const String keySkippedUpdateVersion =
+      'brick.preferences.skipped_update_version';
+
+  /// Preference key for the pending verified-update JSON record.
+  static const String keyPendingUpdate = 'brick.preferences.pending_update';
 
   /// Preference key for whether local proxy sharing is enabled.
   static const String keyProxySharingEnabled =
@@ -459,6 +526,62 @@ class SharedPreferencesAppPreferencesRepository
   }
 
   @override
+  DateTime? getLastUpdateCheckAt() {
+    final ms = _prefs.getInt(keyLastUpdateCheckAt);
+    if (ms == null || ms < 0) return null;
+    return DateTime.fromMillisecondsSinceEpoch(ms, isUtc: true);
+  }
+
+  @override
+  Future<void> setLastUpdateCheckAt(DateTime? timestamp) async {
+    if (timestamp == null) {
+      await _prefs.remove(keyLastUpdateCheckAt);
+    } else {
+      await _prefs.setInt(
+        keyLastUpdateCheckAt,
+        timestamp.toUtc().millisecondsSinceEpoch,
+      );
+    }
+  }
+
+  @override
+  String? getSkippedUpdateVersion() {
+    final value = _prefs.getString(keySkippedUpdateVersion)?.trim();
+    if (value == null || value.isEmpty) return null;
+    return value;
+  }
+
+  @override
+  Future<void> setSkippedUpdateVersion(String? version) async {
+    final trimmed = version?.trim();
+    if (trimmed == null || trimmed.isEmpty) {
+      await _prefs.remove(keySkippedUpdateVersion);
+    } else {
+      await _prefs.setString(keySkippedUpdateVersion, trimmed);
+    }
+  }
+
+  @override
+  String? getPendingUpdateJson() {
+    final value = _prefs.getString(keyPendingUpdate);
+    if (value == null || value.isEmpty) return null;
+    if (!_isStructurallyValidPendingUpdateJson(value)) {
+      unawaited(_prefs.remove(keyPendingUpdate));
+      return null;
+    }
+    return value;
+  }
+
+  @override
+  Future<void> setPendingUpdateJson(String? json) async {
+    if (json == null || json.isEmpty) {
+      await _prefs.remove(keyPendingUpdate);
+    } else {
+      await _prefs.setString(keyPendingUpdate, json);
+    }
+  }
+
+  @override
   bool isProxySharingEnabled() {
     return _prefs.getBool(keyProxySharingEnabled) ?? false;
   }
@@ -576,6 +699,9 @@ class FakeAppPreferencesRepository implements AppPreferencesRepository {
     DateTime? initialLastDirectorySyncAt,
     bool initialDirectorySyncAccepted = false,
     String? initialLastTopRoutesJson,
+    DateTime? initialLastUpdateCheckAt,
+    String? initialSkippedUpdateVersion,
+    String? initialPendingUpdateJson,
     bool initialProxySharingEnabled = false,
     int initialProxySharingPort =
         AppPreferencesRepository.defaultProxySharingPort,
@@ -598,6 +724,17 @@ class FakeAppPreferencesRepository implements AppPreferencesRepository {
        _lastDirectorySyncAt = initialLastDirectorySyncAt?.toUtc(),
        _directorySyncAccepted = initialDirectorySyncAccepted,
        _lastTopRoutesJson = initialLastTopRoutesJson,
+       _lastUpdateCheckAt = initialLastUpdateCheckAt?.toUtc(),
+       _skippedUpdateVersion =
+           (initialSkippedUpdateVersion != null &&
+               initialSkippedUpdateVersion.trim().isNotEmpty)
+           ? initialSkippedUpdateVersion.trim()
+           : null,
+       _pendingUpdateJson =
+           (initialPendingUpdateJson != null &&
+               initialPendingUpdateJson.isNotEmpty)
+           ? initialPendingUpdateJson
+           : null,
        _proxySharingEnabled = initialProxySharingEnabled,
        _proxySharingPort = initialProxySharingPort.clamp(1024, 65535),
        _proxySharingAllowLan = initialProxySharingAllowLan,
@@ -619,6 +756,9 @@ class FakeAppPreferencesRepository implements AppPreferencesRepository {
   DateTime? _lastDirectorySyncAt;
   bool _directorySyncAccepted;
   String? _lastTopRoutesJson;
+  DateTime? _lastUpdateCheckAt;
+  String? _skippedUpdateVersion;
+  String? _pendingUpdateJson;
   bool _proxySharingEnabled;
   int _proxySharingPort;
   bool _proxySharingAllowLan;
@@ -727,6 +867,41 @@ class FakeAppPreferencesRepository implements AppPreferencesRepository {
   @override
   Future<void> setLastTopRoutesJson(String? json) async {
     _lastTopRoutesJson = (json != null && json.isNotEmpty) ? json : null;
+  }
+
+  @override
+  DateTime? getLastUpdateCheckAt() => _lastUpdateCheckAt;
+
+  @override
+  Future<void> setLastUpdateCheckAt(DateTime? timestamp) async {
+    _lastUpdateCheckAt = timestamp?.toUtc();
+  }
+
+  @override
+  String? getSkippedUpdateVersion() => _skippedUpdateVersion;
+
+  @override
+  Future<void> setSkippedUpdateVersion(String? version) async {
+    final trimmed = version?.trim();
+    _skippedUpdateVersion = (trimmed != null && trimmed.isNotEmpty)
+        ? trimmed
+        : null;
+  }
+
+  @override
+  String? getPendingUpdateJson() {
+    final value = _pendingUpdateJson;
+    if (value == null || value.isEmpty) return null;
+    if (!_isStructurallyValidPendingUpdateJson(value)) {
+      _pendingUpdateJson = null;
+      return null;
+    }
+    return value;
+  }
+
+  @override
+  Future<void> setPendingUpdateJson(String? json) async {
+    _pendingUpdateJson = (json != null && json.isNotEmpty) ? json : null;
   }
 
   @override

@@ -1,6 +1,6 @@
 # UPDATER_ROADMAP.md — In-App Updater (Android, GitHub Releases)
 
-> **Status:** Planning complete (revision 2, 2026-12-29 after multi-agent review); Phases U0 (release pipeline, audit, docs), U1 (native plugin), and U2-T1/T2 (Dart domain + hardened data layer) are `Ready for Human Review` (2026-12-30). U2-T3–U4 are Not Started.
+> **Status:** Planning complete (revision 2, 2026-12-29 after multi-agent review); Phases U0 (release pipeline, audit, docs), U1 (native plugin), and U2-T1–T3 (Dart domain, hardened data layer, preferences) are `Ready for Human Review` (2026-12-30). U2-T4–U4 are Not Started.
 > **Feature branch:** `feat/in-app-updater` (all work happens here; `master` stays untouched until the final PR).
 > **Scope:** Android direct-APK distribution via GitHub Releases only. No Google Play, no beta channel, no paid mirror/CDN.
 > **Related:** `AI_ROLES/AGENTS.md`, `AI_ROLES/SECURITY.md` §8, `AI_ROLES/ARCHITECTURE.md` §3.5 (Pigeon-only channels) and §10.4 (P8-T4), `AI_ROLES/CODING_STANDARDS.md` §9, `AI_ROLES/DEFINITION_OF_DONE.md`.
@@ -470,14 +470,15 @@ New keys under `updater.*` in both `apps/mobile/assets/translations/en.json` and
 
 #### U2-T3 — Preferences: last check time, skipped version, pending update
 
-- **Status:** Not Started
+- **Status:** Ready for Human Review
 - **Depends On:** —
 - **Objective:** Persist `lastUpdateCheckAt`, `skippedUpdateVersion`, and the `PendingUpdate` record in the existing non-secret preferences repository.
 - **Scope:** Included: `apps/mobile/lib/core/data/repositories/app_preferences_repository.dart` (interface + SharedPreferences + Fake), `apps/mobile/test/app_preferences_repository_test.dart`. Excluded: other repositories.
 - **Acceptance Criteria:**
-  - [ ] New getters/setters on the interface, both implementations, and Fake; keys match §3.5.
-  - [ ] Existing preference tests pass; new round-trip/default/corrupt-JSON tests added.
+  - [x] New getters/setters on the interface, both implementations, and Fake; keys match §3.5.
+  - [x] Existing preference tests pass; new round-trip/default/corrupt-JSON tests added.
 - **Notes for Agent:** Only `None`/`Low` sensitivity data — see the security boundary comment at the top of the file.
+- **Implementation note (2026-12-30, U2-T3):** Extended `AppPreferencesRepository`, `SharedPreferencesAppPreferencesRepository`, and `FakeAppPreferencesRepository` with `getLastUpdateCheckAt`/`setLastUpdateCheckAt` (UTC epoch ms; negative stored values treated as missing), `getSkippedUpdateVersion`/`setSkippedUpdateVersion` (trimmed; `null`/empty clears), and `getPendingUpdateJson`/`setPendingUpdateJson` (stored under exact §3.5 keys `brick.preferences.last_update_check_at`, `brick.preferences.skipped_update_version`, `brick.preferences.pending_update`). The pending JSON getter performs a structural-only check (syntax, 4096-char cap, object shape, non-empty string `version`/`tag`/`asset`/`path`/`sha256`, positive int `size`, unknown keys tolerated); corrupt/oversized values are removed and reported as `null`, while full domain validation remains in the `PendingUpdate` parser. Verified: 41/41 `app_preferences_repository_test.dart` tests pass (new Fake round-trip/corrupt tests and SharedPreferences round-trip/default/key/corrupt/oversized tests), `flutter analyze` clean, `dart format` clean.
 
 #### U2-T4 — Update controller / state machine / startup reconciliation
 

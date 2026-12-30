@@ -136,6 +136,43 @@ void main() {
         expect(repo.getActiveSessionStartedAt(), isNull);
       },
     );
+
+    test(
+      'round-trips updater timestamp, skipped version, and pending JSON',
+      () async {
+        final repo = FakeAppPreferencesRepository();
+        expect(repo.getLastUpdateCheckAt(), isNull);
+        expect(repo.getSkippedUpdateVersion(), isNull);
+        expect(repo.getPendingUpdateJson(), isNull);
+
+        const pendingJson =
+            '{"version":"1.2.3","tag":"v1.2.3","asset":"a.apk",'
+            '"path":"/tmp/a.apk","sha256":"abc","size":12}';
+        final checkedAt = DateTime.utc(2026, 12, 29, 10, 15);
+        await repo.setLastUpdateCheckAt(checkedAt);
+        await repo.setSkippedUpdateVersion(' 1.2.3 ');
+        await repo.setPendingUpdateJson(pendingJson);
+
+        expect(repo.getLastUpdateCheckAt(), equals(checkedAt));
+        expect(repo.getSkippedUpdateVersion(), equals('1.2.3'));
+        expect(repo.getPendingUpdateJson(), equals(pendingJson));
+
+        await repo.setLastUpdateCheckAt(null);
+        await repo.setSkippedUpdateVersion('   ');
+        await repo.setPendingUpdateJson('');
+        expect(repo.getLastUpdateCheckAt(), isNull);
+        expect(repo.getSkippedUpdateVersion(), isNull);
+        expect(repo.getPendingUpdateJson(), isNull);
+      },
+    );
+
+    test('treats corrupt pending JSON in Fake as missing and clears it', () {
+      final repo = FakeAppPreferencesRepository(
+        initialPendingUpdateJson: '{"version":42}',
+      );
+      expect(repo.getPendingUpdateJson(), isNull);
+      expect(repo.getPendingUpdateJson(), isNull);
+    });
   });
 
   group('SharedPreferencesAppPreferencesRepository', () {
@@ -392,6 +429,188 @@ void main() {
           ),
           isFalse,
         );
+      },
+    );
+
+    test('persists updater preference keys using the documented names', () {
+      expect(
+        SharedPreferencesAppPreferencesRepository.keyLastUpdateCheckAt,
+        equals('brick.preferences.last_update_check_at'),
+      );
+      expect(
+        SharedPreferencesAppPreferencesRepository.keySkippedUpdateVersion,
+        equals('brick.preferences.skipped_update_version'),
+      );
+      expect(
+        SharedPreferencesAppPreferencesRepository.keyPendingUpdate,
+        equals('brick.preferences.pending_update'),
+      );
+    });
+
+    test(
+      'persists last update check timestamp as UTC milliseconds and clears it',
+      () async {
+        SharedPreferences.setMockInitialValues(<String, Object>{});
+        final prefs = await SharedPreferences.getInstance();
+        final repo1 = SharedPreferencesAppPreferencesRepository(prefs);
+
+        expect(repo1.getLastUpdateCheckAt(), isNull);
+
+        final local = DateTime(2026, 12, 29, 13, 30);
+        final utc = local.toUtc();
+        await repo1.setLastUpdateCheckAt(local);
+        expect(repo1.getLastUpdateCheckAt(), equals(utc));
+        expect(
+          prefs.getInt(
+            SharedPreferencesAppPreferencesRepository.keyLastUpdateCheckAt,
+          ),
+          equals(utc.millisecondsSinceEpoch),
+        );
+
+        final repo2 = SharedPreferencesAppPreferencesRepository(prefs);
+        expect(repo2.getLastUpdateCheckAt(), equals(utc));
+
+        await repo2.setLastUpdateCheckAt(null);
+        expect(repo2.getLastUpdateCheckAt(), isNull);
+        expect(
+          prefs.containsKey(
+            SharedPreferencesAppPreferencesRepository.keyLastUpdateCheckAt,
+          ),
+          isFalse,
+        );
+      },
+    );
+
+    test('treats a negative stored check timestamp as missing', () async {
+      SharedPreferences.setMockInitialValues(<String, Object>{
+        SharedPreferencesAppPreferencesRepository.keyLastUpdateCheckAt: -1,
+      });
+      final prefs = await SharedPreferences.getInstance();
+      final repo = SharedPreferencesAppPreferencesRepository(prefs);
+      expect(repo.getLastUpdateCheckAt(), isNull);
+    });
+
+    test('persists skipped update version trimmed and clears it', () async {
+      SharedPreferences.setMockInitialValues(<String, Object>{});
+      final prefs = await SharedPreferences.getInstance();
+      final repo1 = SharedPreferencesAppPreferencesRepository(prefs);
+
+      expect(repo1.getSkippedUpdateVersion(), isNull);
+
+      await repo1.setSkippedUpdateVersion(' 1.2.3 ');
+      expect(repo1.getSkippedUpdateVersion(), equals('1.2.3'));
+      expect(
+        prefs.getString(
+          SharedPreferencesAppPreferencesRepository.keySkippedUpdateVersion,
+        ),
+        equals('1.2.3'),
+      );
+
+      final repo2 = SharedPreferencesAppPreferencesRepository(prefs);
+      expect(repo2.getSkippedUpdateVersion(), equals('1.2.3'));
+
+      await repo2.setSkippedUpdateVersion('   ');
+      expect(repo2.getSkippedUpdateVersion(), isNull);
+      expect(
+        prefs.containsKey(
+          SharedPreferencesAppPreferencesRepository.keySkippedUpdateVersion,
+        ),
+        isFalse,
+      );
+
+      await repo2.setSkippedUpdateVersion('1.2.4');
+      await repo2.setSkippedUpdateVersion(null);
+      expect(repo2.getSkippedUpdateVersion(), isNull);
+    });
+
+    test(
+      'persists pending update JSON and accepts unknown extra keys',
+      () async {
+        SharedPreferences.setMockInitialValues(<String, Object>{});
+        final prefs = await SharedPreferences.getInstance();
+        final repo1 = SharedPreferencesAppPreferencesRepository(prefs);
+        const json =
+            '{"version":"1.2.3","tag":"v1.2.3","asset":"a.apk",'
+            '"path":"/tmp/a.apk","sha256":"abc","size":12,"future":true}';
+
+        expect(repo1.getPendingUpdateJson(), isNull);
+
+        await repo1.setPendingUpdateJson(json);
+        expect(repo1.getPendingUpdateJson(), equals(json));
+        expect(
+          prefs.getString(
+            SharedPreferencesAppPreferencesRepository.keyPendingUpdate,
+          ),
+          equals(json),
+        );
+
+        final repo2 = SharedPreferencesAppPreferencesRepository(prefs);
+        expect(repo2.getPendingUpdateJson(), equals(json));
+
+        await repo2.setPendingUpdateJson('');
+        expect(repo2.getPendingUpdateJson(), isNull);
+        expect(
+          prefs.containsKey(
+            SharedPreferencesAppPreferencesRepository.keyPendingUpdate,
+          ),
+          isFalse,
+        );
+
+        await repo2.setPendingUpdateJson(json);
+        await repo2.setPendingUpdateJson(null);
+        expect(repo2.getPendingUpdateJson(), isNull);
+      },
+    );
+
+    test(
+      'treats corrupt or oversized pending JSON as missing and removes it',
+      () async {
+        String pendingWith({
+          String asset = 'a.apk',
+          String sha256 = 'abc',
+          String size = '12',
+        }) {
+          return '{"version":"1.2.3","tag":"v1.2.3","asset":"$asset",'
+              '"path":"/tmp/a.apk","sha256":"$sha256","size":$size}';
+        }
+
+        final valid = pendingWith();
+        final oversized = '{"x":"${'a' * 4097}"}';
+        final cases = <String>[
+          '{not-json',
+          '[]',
+          'null',
+          '{"version":"1.2.3"}',
+          pendingWith(size: '"12"'),
+          pendingWith(size: '0'),
+          pendingWith(size: '-1'),
+          pendingWith(asset: ''),
+          pendingWith(sha256: ''),
+          oversized,
+        ];
+
+        for (final corrupt in cases) {
+          SharedPreferences.setMockInitialValues(<String, Object>{
+            SharedPreferencesAppPreferencesRepository.keyPendingUpdate: corrupt,
+          });
+          final prefs = await SharedPreferences.getInstance();
+          final repo = SharedPreferencesAppPreferencesRepository(prefs);
+          expect(repo.getPendingUpdateJson(), isNull, reason: corrupt);
+          expect(
+            prefs.containsKey(
+              SharedPreferencesAppPreferencesRepository.keyPendingUpdate,
+            ),
+            isFalse,
+            reason: corrupt,
+          );
+        }
+
+        SharedPreferences.setMockInitialValues(<String, Object>{
+          SharedPreferencesAppPreferencesRepository.keyPendingUpdate: valid,
+        });
+        final prefs = await SharedPreferences.getInstance();
+        final repo = SharedPreferencesAppPreferencesRepository(prefs);
+        expect(repo.getPendingUpdateJson(), equals(valid));
       },
     );
   });
