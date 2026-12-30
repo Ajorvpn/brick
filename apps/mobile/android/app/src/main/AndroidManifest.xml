@@ -1,6 +1,12 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
+    <!--
+      U1-T2: lets the in-app updater hand a downloaded APK to PackageInstaller.
+      Normal permission; on Android 8+ the user grants "Install unknown apps"
+      per app. System-only INSTALL_PACKAGES is deliberately never requested.
+    -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <application
         android:label="Brick VPN"
         android:name="${applicationName}"

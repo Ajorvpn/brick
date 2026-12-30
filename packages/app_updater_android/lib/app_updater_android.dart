@@ -7,7 +7,9 @@
 /// bridge with:
 ///
 /// ```sh
-/// cd packages/app_updater_android && dart run pigeon --input pigeons/updater_api.dart
+/// cd packages/app_updater_android
+/// dart run pigeon --input pigeons/updater_api.dart
+/// dart format lib/src/updater_api.g.dart
 /// ```
 ///
 /// The generated `.g.dart`/`.g.kt` files are committed and must not be

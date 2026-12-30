@@ -102,6 +102,36 @@ void main() {
       expect(content.contains('-keepclassmembers enum * {'), isTrue);
     });
 
+    test('U1-T2: app_updater_android declares consumerProguardFiles and keeps '
+        'updater package', () {
+      final buildFile = File(
+        '${repoRoot.path}/packages/app_updater_android/android/build.gradle.kts',
+      );
+      expect(buildFile.existsSync(), isTrue);
+      final buildContent = buildFile.readAsStringSync();
+      expect(
+        buildContent.contains('consumerProguardFiles("proguard-rules.pro")'),
+        isTrue,
+      );
+      expect(buildContent.contains('compileSdk = 37'), isTrue);
+      expect(buildContent.contains('minSdk = 24'), isTrue);
+
+      final rulesFile = File(
+        '${repoRoot.path}/packages/app_updater_android/android/'
+        'proguard-rules.pro',
+      );
+      expect(rulesFile.existsSync(), isTrue);
+      final content = rulesFile.readAsStringSync();
+      expect(
+        content.contains('-keep class dev.brickvpn.updater.** { *; }'),
+        isTrue,
+      );
+      expect(
+        content.contains('-keep interface dev.brickvpn.updater.** { *; }'),
+        isTrue,
+      );
+    });
+
     test('Criterion 1: app proguard rules keep Flutter & native methods', () {
       final appRulesFile = File(
         '${repoRoot.path}/apps/mobile/android/app/proguard-rules.pro',

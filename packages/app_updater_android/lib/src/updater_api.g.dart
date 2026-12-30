@@ -10,9 +10,9 @@ import 'package:flutter/services.dart';
 import 'package:meta/meta.dart' show immutable, protected, visibleForTesting;
 
 Object? _extractReplyValueOrThrow(
-    List<Object?>? replyList,
-    String channelName, {
-    required bool isNullValid,
+  List<Object?>? replyList,
+  String channelName, {
+  required bool isNullValid,
 }) {
   if (replyList == null) {
     throw PlatformException(
@@ -96,24 +96,28 @@ int _deepHash(Object? value) {
   return value.hashCode;
 }
 
-
 /// Outcome of a PackageInstaller session, mapped from
 /// `PackageInstaller.EXTRA_STATUS` (plus the API 36.1 developer-verification
 /// reason extra).
 enum InstallOutcome {
   /// The package was installed (the app process is normally replaced).
   success,
+
   /// The system install dialog was launched; the final outcome arrives later
   /// through [AppUpdaterHostApi.awaitInstallResult].
   pendingUserAction,
+
   /// Device policy, Play Protect/verifier, or Android Advanced Protection
   /// blocked the install.
   blocked,
+
   /// API 36.1+ developer verification rejected the install; `reasonCode`
   /// carries `EXTRA_DEVELOPER_VERIFICATION_FAILURE_REASON`.
   developerVerificationFailed,
+
   /// The user dismissed or aborted the system install dialog.
   cancelled,
+
   /// Any other failure; `statusCode` carries the raw status value.
   failed;
 }
@@ -140,7 +144,8 @@ class AppVersionInfo {
   }
 
   Object encode() {
-    return _toList();  }
+    return _toList();
+  }
 
   static AppVersionInfo decode(Object result) {
     result as List<Object?>;
@@ -159,7 +164,8 @@ class AppVersionInfo {
     if (identical(this, other)) {
       return true;
     }
-    return _deepEquals(versionName, other.versionName) && _deepEquals(versionCode, other.versionCode);
+    return _deepEquals(versionName, other.versionName) &&
+        _deepEquals(versionCode, other.versionCode);
   }
 
   @override
@@ -226,7 +232,8 @@ class ApkVerificationResult {
   }
 
   Object encode() {
-    return _toList();  }
+    return _toList();
+  }
 
   static ApkVerificationResult decode(Object result) {
     result as List<Object?>;
@@ -250,7 +257,13 @@ class ApkVerificationResult {
     if (identical(this, other)) {
       return true;
     }
-    return _deepEquals(hashMatches, other.hashMatches) && _deepEquals(packageMatches, other.packageMatches) && _deepEquals(versionMatches, other.versionMatches) && _deepEquals(signerMatches, other.signerMatches) && _deepEquals(signerCheckSupported, other.signerCheckSupported) && _deepEquals(archiveParsed, other.archiveParsed) && _deepEquals(detail, other.detail);
+    return _deepEquals(hashMatches, other.hashMatches) &&
+        _deepEquals(packageMatches, other.packageMatches) &&
+        _deepEquals(versionMatches, other.versionMatches) &&
+        _deepEquals(signerMatches, other.signerMatches) &&
+        _deepEquals(signerCheckSupported, other.signerCheckSupported) &&
+        _deepEquals(archiveParsed, other.archiveParsed) &&
+        _deepEquals(detail, other.detail);
   }
 
   @override
@@ -290,7 +303,8 @@ class InstallResult {
   }
 
   Object encode() {
-    return _toList();  }
+    return _toList();
+  }
 
   static InstallResult decode(Object result) {
     result as List<Object?>;
@@ -310,7 +324,9 @@ class InstallResult {
     if (identical(this, other)) {
       return true;
     }
-    return _deepEquals(outcome, other.outcome) && _deepEquals(statusCode, other.statusCode) && _deepEquals(reasonCode, other.reasonCode);
+    return _deepEquals(outcome, other.outcome) &&
+        _deepEquals(statusCode, other.statusCode) &&
+        _deepEquals(reasonCode, other.reasonCode);
   }
 
   @override
@@ -323,7 +339,6 @@ class InstallResult {
   }
 }
 
-
 class _PigeonCodec extends StandardMessageCodec {
   const _PigeonCodec();
   @override
@@ -331,16 +346,16 @@ class _PigeonCodec extends StandardMessageCodec {
     if (value is int) {
       buffer.putUint8(4);
       buffer.putInt64(value);
-    }    else if (value is InstallOutcome) {
+    } else if (value is InstallOutcome) {
       buffer.putUint8(129);
       writeValue(buffer, value.index);
-    }    else if (value is AppVersionInfo) {
+    } else if (value is AppVersionInfo) {
       buffer.putUint8(130);
       writeValue(buffer, value.encode());
-    }    else if (value is ApkVerificationResult) {
+    } else if (value is ApkVerificationResult) {
       buffer.putUint8(131);
       writeValue(buffer, value.encode());
-    }    else if (value is InstallResult) {
+    } else if (value is InstallResult) {
       buffer.putUint8(132);
       writeValue(buffer, value.encode());
     } else {
@@ -372,21 +387,21 @@ class AppUpdaterHostApi {
   /// available for dependency injection. If it is left null, the default
   /// BinaryMessenger will be used which routes to the host platform.
   AppUpdaterHostApi({
-      BinaryMessenger? binaryMessenger, 
-      String messageChannelSuffix = '', 
-      })
-      : pigeonVar_binaryMessenger = binaryMessenger,
-        pigeonVar_messageChannelSuffix = messageChannelSuffix.isNotEmpty ? '.$messageChannelSuffix' : '';
+    BinaryMessenger? binaryMessenger,
+    String messageChannelSuffix = '',
+  })  : pigeonVar_binaryMessenger = binaryMessenger,
+        pigeonVar_messageChannelSuffix =
+            messageChannelSuffix.isNotEmpty ? '.$messageChannelSuffix' : '';
 
   final BinaryMessenger? pigeonVar_binaryMessenger;
   static const MessageCodec<Object?> pigeonChannelCodec = _PigeonCodec();
 
   final String pigeonVar_messageChannelSuffix;
 
-
   /// Reads the installed app's `versionName` and `longVersionCode`.
   Future<AppVersionInfo> getAppVersion() async {
-    final pigeonVar_channelName = 'dev.flutter.pigeon.app_updater_android.AppUpdaterHostApi.getAppVersion$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channelName =
+        'dev.flutter.pigeon.app_updater_android.AppUpdaterHostApi.getAppVersion$pigeonVar_messageChannelSuffix';
     final pigeonVar_channel = BasicMessageChannel<Object?>(
       pigeonVar_channelName,
       pigeonChannelCodec,
@@ -396,17 +411,17 @@ class AppUpdaterHostApi {
     final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
 
     final Object? pigeonVar_replyValue = _extractReplyValueOrThrow(
-        pigeonVar_replyList,
-        pigeonVar_channelName,
-        isNullValid: false,
-    )
-    ;
+      pigeonVar_replyList,
+      pigeonVar_channelName,
+      isNullValid: false,
+    );
     return pigeonVar_replyValue! as AppVersionInfo;
   }
 
   /// Returns `Build.SUPPORTED_ABIS` in preference order.
   Future<List<String>> getSupportedAbis() async {
-    final pigeonVar_channelName = 'dev.flutter.pigeon.app_updater_android.AppUpdaterHostApi.getSupportedAbis$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channelName =
+        'dev.flutter.pigeon.app_updater_android.AppUpdaterHostApi.getSupportedAbis$pigeonVar_messageChannelSuffix';
     final pigeonVar_channel = BasicMessageChannel<Object?>(
       pigeonVar_channelName,
       pigeonChannelCodec,
@@ -416,17 +431,17 @@ class AppUpdaterHostApi {
     final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
 
     final Object? pigeonVar_replyValue = _extractReplyValueOrThrow(
-        pigeonVar_replyList,
-        pigeonVar_channelName,
-        isNullValid: false,
-    )
-    ;
+      pigeonVar_replyList,
+      pigeonVar_channelName,
+      isNullValid: false,
+    );
     return (pigeonVar_replyValue! as List<Object?>).cast<String>();
   }
 
   /// Available bytes on the app-private filesystem (`StatFs`).
   Future<int> getFreeStorageBytes() async {
-    final pigeonVar_channelName = 'dev.flutter.pigeon.app_updater_android.AppUpdaterHostApi.getFreeStorageBytes$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channelName =
+        'dev.flutter.pigeon.app_updater_android.AppUpdaterHostApi.getFreeStorageBytes$pigeonVar_messageChannelSuffix';
     final pigeonVar_channel = BasicMessageChannel<Object?>(
       pigeonVar_channelName,
       pigeonChannelCodec,
@@ -436,17 +451,17 @@ class AppUpdaterHostApi {
     final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
 
     final Object? pigeonVar_replyValue = _extractReplyValueOrThrow(
-        pigeonVar_replyList,
-        pigeonVar_channelName,
-        isNullValid: false,
-    )
-    ;
+      pigeonVar_replyList,
+      pigeonVar_channelName,
+      isNullValid: false,
+    );
     return pigeonVar_replyValue! as int;
   }
 
   /// API 26+: `PackageManager.canRequestPackageInstalls()`; API 24–25: true.
   Future<bool> canRequestPackageInstalls() async {
-    final pigeonVar_channelName = 'dev.flutter.pigeon.app_updater_android.AppUpdaterHostApi.canRequestPackageInstalls$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channelName =
+        'dev.flutter.pigeon.app_updater_android.AppUpdaterHostApi.canRequestPackageInstalls$pigeonVar_messageChannelSuffix';
     final pigeonVar_channel = BasicMessageChannel<Object?>(
       pigeonVar_channelName,
       pigeonChannelCodec,
@@ -456,18 +471,18 @@ class AppUpdaterHostApi {
     final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
 
     final Object? pigeonVar_replyValue = _extractReplyValueOrThrow(
-        pigeonVar_replyList,
-        pigeonVar_channelName,
-        isNullValid: false,
-    )
-    ;
+      pigeonVar_replyList,
+      pigeonVar_channelName,
+      isNullValid: false,
+    );
     return pigeonVar_replyValue! as bool;
   }
 
   /// Opens the system "Install unknown apps" settings screen for this app
   /// (API 26+) or the security settings screen (API 24–25).
   Future<void> openInstallPermissionSettings() async {
-    final pigeonVar_channelName = 'dev.flutter.pigeon.app_updater_android.AppUpdaterHostApi.openInstallPermissionSettings$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channelName =
+        'dev.flutter.pigeon.app_updater_android.AppUpdaterHostApi.openInstallPermissionSettings$pigeonVar_messageChannelSuffix';
     final pigeonVar_channel = BasicMessageChannel<Object?>(
       pigeonVar_channelName,
       pigeonChannelCodec,
@@ -477,31 +492,32 @@ class AppUpdaterHostApi {
     final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
 
     _extractReplyValueOrThrow(
-        pigeonVar_replyList,
-        pigeonVar_channelName,
-        isNullValid: true,
-    )
-    ;
+      pigeonVar_replyList,
+      pigeonVar_channelName,
+      isNullValid: true,
+    );
   }
 
   /// Verifies the APK at [path] without installing it. Runs on
   /// `Dispatchers.IO`; never logs or returns the path.
-  Future<ApkVerificationResult> verifyApk(String path, String expectedSha256, String expectedPackage, String expectedVersionName) async {
-    final pigeonVar_channelName = 'dev.flutter.pigeon.app_updater_android.AppUpdaterHostApi.verifyApk$pigeonVar_messageChannelSuffix';
+  Future<ApkVerificationResult> verifyApk(String path, String expectedSha256,
+      String expectedPackage, String expectedVersionName) async {
+    final pigeonVar_channelName =
+        'dev.flutter.pigeon.app_updater_android.AppUpdaterHostApi.verifyApk$pigeonVar_messageChannelSuffix';
     final pigeonVar_channel = BasicMessageChannel<Object?>(
       pigeonVar_channelName,
       pigeonChannelCodec,
       binaryMessenger: pigeonVar_binaryMessenger,
     );
-    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(<Object?>[path, expectedSha256, expectedPackage, expectedVersionName]);
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(
+        <Object?>[path, expectedSha256, expectedPackage, expectedVersionName]);
     final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
 
     final Object? pigeonVar_replyValue = _extractReplyValueOrThrow(
-        pigeonVar_replyList,
-        pigeonVar_channelName,
-        isNullValid: false,
-    )
-    ;
+      pigeonVar_replyList,
+      pigeonVar_channelName,
+      isNullValid: false,
+    );
     return pigeonVar_replyValue! as ApkVerificationResult;
   }
 
@@ -513,21 +529,22 @@ class AppUpdaterHostApi {
   /// outcome with [awaitInstallResult]. On API 24–30, or when the session
   /// fails before any dialog, the first status can already be final.
   Future<InstallResult> installApk(String path) async {
-    final pigeonVar_channelName = 'dev.flutter.pigeon.app_updater_android.AppUpdaterHostApi.installApk$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channelName =
+        'dev.flutter.pigeon.app_updater_android.AppUpdaterHostApi.installApk$pigeonVar_messageChannelSuffix';
     final pigeonVar_channel = BasicMessageChannel<Object?>(
       pigeonVar_channelName,
       pigeonChannelCodec,
       binaryMessenger: pigeonVar_binaryMessenger,
     );
-    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(<Object?>[path]);
+    final Future<Object?> pigeonVar_sendFuture =
+        pigeonVar_channel.send(<Object?>[path]);
     final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
 
     final Object? pigeonVar_replyValue = _extractReplyValueOrThrow(
-        pigeonVar_replyList,
-        pigeonVar_channelName,
-        isNullValid: false,
-    )
-    ;
+      pigeonVar_replyList,
+      pigeonVar_channelName,
+      isNullValid: false,
+    );
     return pigeonVar_replyValue! as InstallResult;
   }
 
@@ -540,7 +557,8 @@ class AppUpdaterHostApi {
   /// developer-verification failure). If no session is awaiting a final
   /// result, returns `failed` with status code 0.
   Future<InstallResult> awaitInstallResult() async {
-    final pigeonVar_channelName = 'dev.flutter.pigeon.app_updater_android.AppUpdaterHostApi.awaitInstallResult$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channelName =
+        'dev.flutter.pigeon.app_updater_android.AppUpdaterHostApi.awaitInstallResult$pigeonVar_messageChannelSuffix';
     final pigeonVar_channel = BasicMessageChannel<Object?>(
       pigeonVar_channelName,
       pigeonChannelCodec,
@@ -550,11 +568,10 @@ class AppUpdaterHostApi {
     final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
 
     final Object? pigeonVar_replyValue = _extractReplyValueOrThrow(
-        pigeonVar_replyList,
-        pigeonVar_channelName,
-        isNullValid: false,
-    )
-    ;
+      pigeonVar_replyList,
+      pigeonVar_channelName,
+      isNullValid: false,
+    );
     return pigeonVar_replyValue! as InstallResult;
   }
 }

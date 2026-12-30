@@ -16,6 +16,8 @@ void main() {
         'android.permission.FOREGROUND_SERVICE_SPECIAL_USE',
         'android.permission.POST_NOTIFICATIONS',
         'android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS',
+        // U1-T2: user-confirmed in-app APK installs (normal permission).
+        'android.permission.REQUEST_INSTALL_PACKAGES',
       };
 
       const prohibitedInvasivePermissions = <String>[
@@ -36,6 +38,10 @@ void main() {
         File('android/app/src/main/AndroidManifest.xml'),
         File(
           '../../packages/vpn_engine_android/android/src/main/'
+          'AndroidManifest.xml',
+        ),
+        File(
+          '../../packages/app_updater_android/android/src/main/'
           'AndroidManifest.xml',
         ),
       ];
@@ -97,6 +103,44 @@ void main() {
         ),
         isTrue,
       );
+
+      // U1-T2: the updater plugin declares only a non-exported install-status
+      // receiver; no silent-install permission, no Advanced Protection query,
+      // and no FileProvider.
+      final appManifest = File('android/app/src/main/AndroidManifest.xml')
+          .readAsStringSync();
+      expect(
+        appManifest.contains('android.permission.REQUEST_INSTALL_PACKAGES'),
+        isTrue,
+      );
+      final updaterManifest = File(
+        '../../packages/app_updater_android/android/src/main/'
+        'AndroidManifest.xml',
+      ).readAsStringSync();
+      final updaterManifestNoComments = updaterManifest.replaceAll(
+        RegExp('<!--.*?-->', dotAll: true),
+        '',
+      );
+      expect(
+        updaterManifestNoComments.contains('UpdateInstallReceiver'),
+        isTrue,
+      );
+      expect(
+        updaterManifestNoComments.contains('android:exported="false"'),
+        isTrue,
+      );
+      expect(
+        updaterManifestNoComments.contains(
+          'UPDATE_PACKAGES_WITHOUT_USER_ACTION',
+        ),
+        isFalse,
+      );
+      expect(
+        updaterManifestNoComments.contains('QUERY_ADVANCED_PROTECTION_MODE'),
+        isFalse,
+      );
+      expect(updaterManifestNoComments.contains('FileProvider'), isFalse);
+      expect(updaterManifestNoComments.contains('<provider'), isFalse);
     });
 
     test('Test 2: Dependabot configuration verification', () {

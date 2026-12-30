@@ -7,6 +7,10 @@
 //
 // CODEGEN IS MANUAL, NOT A BUILD HOOK:
 //   cd packages/app_updater_android && dart run pigeon --input pigeons/updater_api.dart
+//   dart format lib/src/updater_api.g.dart
+//
+// The second command keeps Pigeon's raw Dart output compliant with the
+// workspace `dart format --set-exit-if-changed` check.
 //
 // The generated lib/src/updater_api.g.dart and
 // android/src/main/kotlin/dev/brickvpn/updater/UpdaterApi.g.kt are committed

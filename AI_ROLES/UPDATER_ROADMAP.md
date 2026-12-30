@@ -1,6 +1,6 @@
 # UPDATER_ROADMAP.md — In-App Updater (Android, GitHub Releases)
 
-> **Status:** Planning complete (revision 2, 2026-12-29 after multi-agent review); Phase U0 (release pipeline, audit, docs) is `Ready for Human Review` (2026-12-30). Phases U1–U4 are Not Started.
+> **Status:** Planning complete (revision 2, 2026-12-29 after multi-agent review); Phases U0 (release pipeline, audit, docs) and U1 (native plugin) are `Ready for Human Review` (2026-12-30). Phases U2–U4 are Not Started.
 > **Feature branch:** `feat/in-app-updater` (all work happens here; `master` stays untouched until the final PR).
 > **Scope:** Android direct-APK distribution via GitHub Releases only. No Google Play, no beta channel, no paid mirror/CDN.
 > **Related:** `AI_ROLES/AGENTS.md`, `AI_ROLES/SECURITY.md` §8, `AI_ROLES/ARCHITECTURE.md` §3.5 (Pigeon-only channels) and §10.4 (P8-T4), `AI_ROLES/CODING_STANDARDS.md` §9, `AI_ROLES/DEFINITION_OF_DONE.md`.
@@ -418,20 +418,22 @@ New keys under `updater.*` in both `apps/mobile/assets/translations/en.json` and
 
 #### U1-T2 — Kotlin implementation: version, ABI, storage, permission, verification, install
 
-- **Status:** Not Started
+- **Status:** Ready for Human Review
 - **Depends On:** U1-T1
 - **Objective:** The plugin implements every Pigeon method per §3.3, including the `PackageInstaller` flow and signer pinning.
 - **Scope:** Included: `packages/app_updater_android/android/**`, `apps/mobile/android/app/src/main/AndroidManifest.xml` (`REQUEST_INSTALL_PACKAGES` only), `apps/mobile/test/supply_chain_and_manifest_security_test.dart` (allowlist update). Excluded: UI/Dart feature code; `vpn_engine_android`.
 - **Acceptance Criteria:**
-  - [ ] All Pigeon methods implemented; `@async` methods are Kotlin `suspend fun` and run hashing/archive parsing/session copy inside `withContext(Dispatchers.IO)`.
-  - [ ] `getAppVersion` returns `longVersionCode` (Long) and `versionName`.
-  - [ ] `verifyApk` returns structured flags; `archiveParsed == false` on null archive is a failure; on API 28+ uses `GET_SIGNING_CERTIFICATES or GET_SIGNATURES` (Android 13 bug) with `signatures` fallback; a mismatching signer fails; on API 24–27 reports `signerCheckSupported = false`; checks `packageName`, `versionName`, and `archive.longVersionCode > installedLongVersionCode`.
-  - [ ] `installApk` uses `PackageInstaller` with `setAppPackageName`, **`USER_ACTION_REQUIRED`** on API 31+, `setPackageSource(PACKAGE_SOURCE_DOWNLOADED_FILE)` on API 33+, explicit receiver `PendingIntent` with `FLAG_MUTABLE | FLAG_UPDATE_CURRENT` on API 31+, manifest receiver `exported="false"`, and handles `STATUS_PENDING_USER_ACTION` by launching `EXTRA_INTENT` immediately.
-  - [ ] Receiver maps `STATUS_SUCCESS` → `success`; `STATUS_PENDING_USER_ACTION` → `pendingUserAction`; `STATUS_FAILURE_BLOCKED` → `blocked`; `STATUS_FAILURE_ABORTED` + `EXTRA_DEVELOPER_VERIFICATION_FAILURE_REASON` (API 36.1+) → `developerVerificationFailed` + `reasonCode`; other aborted → `cancelled`; other failures → `failed`.
-  - [ ] `UPDATE_PACKAGES_WITHOUT_USER_ACTION` and `QUERY_ADVANCED_PROTECTION_MODE` are not declared; no `FileProvider` added.
-  - [ ] Manifest security test updated deliberately (allowlist adds `REQUEST_INSTALL_PACKAGES`; `INSTALL_PACKAGES` stays prohibited); all existing security tests pass.
-  - [ ] `cd apps/mobile && flutter build apk --debug` succeeds; `proguard_r8_hardening_test.dart` still passes with the plugin consumer rules.
-  - [ ] Kotlin JVM unit tests cover pure logic that does not need a device (receiver status-code mapping incl. reason extra, version/semver helpers).
+  - [x] All Pigeon methods implemented; `@async` methods are Kotlin `suspend fun` and run hashing/archive parsing/session copy inside `withContext(Dispatchers.IO)`.
+  - [x] `getAppVersion` returns `longVersionCode` (Long) and `versionName`. (Verified on device API 29 against `PackageManager`.)
+  - [x] `verifyApk` returns structured flags; `archiveParsed == false` on null archive is a failure; on API 28+ uses `GET_SIGNING_CERTIFICATES or GET_SIGNATURES` (Android 13 bug) with `signatures` fallback; a mismatching signer fails; on API 24–27 reports `signerCheckSupported = false`; checks `packageName`, `versionName`, and `archive.longVersionCode > installedLongVersionCode`. (Unit tests + on-device self-APK verification on SM-A205F API 29: hash/package/version/parse/signer behavior verified; API 24–27 branch covered by pure logic tests.)
+  - [x] `installApk` uses `PackageInstaller` with `setAppPackageName`, **`USER_ACTION_REQUIRED`** on API 31+, `setPackageSource(PACKAGE_SOURCE_DOWNLOADED_FILE)` on API 33+, explicit receiver `PendingIntent` with `FLAG_MUTABLE | FLAG_UPDATE_CURRENT` on API 31+, manifest receiver `exported="false"`, and handles `STATUS_PENDING_USER_ACTION` by launching `EXTRA_INTENT` immediately. (Real system install dialog/commit flow is exercised in U4-T1 device E2E; missing/empty-file paths and manifest/APK wiring verified here.)
+  - [x] Receiver maps `STATUS_SUCCESS` → `success`; `STATUS_PENDING_USER_ACTION` → `pendingUserAction`; `STATUS_FAILURE_BLOCKED` → `blocked`; `STATUS_FAILURE_ABORTED` + `EXTRA_DEVELOPER_VERIFICATION_FAILURE_REASON` (API 36.1+) → `developerVerificationFailed` + `reasonCode`; other aborted → `cancelled`; other failures → `failed`. (8 JVM mapping tests, including reason extra and unknown status codes.)
+  - [x] `UPDATE_PACKAGES_WITHOUT_USER_ACTION` and `QUERY_ADVANCED_PROTECTION_MODE` are not declared; no `FileProvider` added. (Asserted against the comment-stripped plugin manifest; verified in the built debug APK manifest.)
+  - [x] Manifest security test updated deliberately (allowlist adds `REQUEST_INSTALL_PACKAGES`; `INSTALL_PACKAGES` stays prohibited); all existing security tests pass. (Plugin manifest added to the scanned set; 43 affected mobile tests pass.)
+  - [x] `cd apps/mobile && flutter build apk --debug` succeeds; `proguard_r8_hardening_test.dart` still passes with the plugin consumer rules. (Debug APK built; `dev.brickvpn.updater.UpdateInstallReceiver` exported=false, `REQUEST_INSTALL_PACKAGES`, updater classes, and plugin registrant verified inside the APK; R8 test extended with updater consumer-rule assertions.)
+  - [x] Kotlin JVM unit tests cover pure logic that does not need a device (receiver status-code mapping incl. reason extra, version/semver helpers). (20 JVM tests pass; plus 11 on-device instrumentation tests on SM-A205F API 29 pass.)
+
+**Implementation notes (2026-12-30):** Also wired `app_updater_android` into `apps/mobile/pubspec.yaml` as a path dependency (pubspec-only, like P3-T11's `vpn_engine_android` wiring) so the app debug build compiles the plugin and exports its consumer R8 rules, and added `android/src/androidTest/` (11 device tests; the test manifest mirrors the app's `REQUEST_INSTALL_PACKAGES` permission because the plugin manifest deliberately declares none). `installApk`/`awaitInstallResult` use the two-phase completion documented in §3.3; on `developerVerificationFailed`, the receiver launches `EXTRA_INTENT` best-effort so the OS can explain. Follow-up for U4-T2: disclose `REQUEST_INSTALL_PACKAGES` in `docs/privacy-policy.md` and the store-listing permission list/tests.
 - **Notes for Agent:** Never log file paths. `PendingIntent` intent must be explicit (Android 14+ requirement for `FLAG_MUTABLE`). Device behavior to verify in U4-T1: whether granting "Install unknown apps" recreates the activity/process.
 
 ### Phase U2 — Dart domain/data (`apps/mobile/lib/features/updater/`)

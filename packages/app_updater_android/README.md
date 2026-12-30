@@ -22,6 +22,7 @@ user-confirmed `PackageInstaller` install flow.
 ```sh
 cd packages/app_updater_android
 dart run pigeon --input pigeons/updater_api.dart
+dart format lib/src/updater_api.g.dart
 ```
 
 Pigeon is pinned to `29.0.6`. Generated files are committed so every bridge
@@ -34,8 +35,13 @@ The Android module is a standalone Gradle project (same AGP 9.1.0 recipe as
 
 ```sh
 cd packages/app_updater_android/android
-./gradlew testDebugUnitTest
+./gradlew testDebugUnitTest          # 20 host-JVM tests
+./gradlew connectedDebugAndroidTest  # 11 device tests (API 24+ device)
 ```
+
+The instrumentation test manifest mirrors the consuming app's
+`REQUEST_INSTALL_PACKAGES` permission so `canRequestPackageInstalls()` can be
+exercised on device; the plugin manifest itself declares no permissions.
 
 For a standalone build, create `android/local.properties` with
 `sdk.dir=/path/to/Android/Sdk` (gitignored).

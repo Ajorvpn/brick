@@ -36,6 +36,11 @@ environment:
 # dependency, so depending on them never drags Flutter into the pure-Dart
 # packages.
 dependencies:
+  # Phase U1: the in-app updater native plugin (Pigeon bridge +
+  # PackageInstaller flow). Pubspec-only wiring here; the Dart feature and UI
+  # land in Phases U2/U3.
+  app_updater_android:
+    path: ../../packages/app_updater_android
   # `config_parser` is a pure-Dart workspace sibling the app consumes
   # DIRECTLY to turn a pasted server URI into a `core_domain`
   # `OutboundConfig`. Being pure Dart, it never drags Flutter into the
