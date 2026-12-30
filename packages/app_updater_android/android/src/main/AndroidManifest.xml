@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!--
+      U1-T2: only the install-status receiver is declared here.
+      REQUEST_INSTALL_PACKAGES lives in the consuming app manifest; this plugin
+      declares no permissions, no FileProvider, and never requests silent
+      installs (UPDATE_PACKAGES_WITHOUT_USER_ACTION is deliberately absent).
+    -->
+    <application>
+        <receiver
+            android:name=".UpdateInstallReceiver"
+            android:exported="false" />
+    </application>
+
+</manifest>

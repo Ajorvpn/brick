@@ -1,0 +1,18 @@
+# This package's Android module is a STANDALONE Gradle project (its own
+# gradlew / settings.gradle.kts so the plugin can be built and tested without
+# a Flutter app). Build state therefore lives under android/.gradle, etc.
+android/.gradle/
+android/build/
+android/.kotlin/
+android/local.properties
+.gradle/
+build/
+*.iml
+.idea/
+captures/
+.externalNativeBuild/
+.cxx/
+
+# The root .gitignore has a blanket `*.jar` rule. The Gradle wrapper JAR must
+# stay committed or `./gradlew` fails on every fresh clone.
+!android/gradle/wrapper/gradle-wrapper.jar

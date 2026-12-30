@@ -1,0 +1,33 @@
+name: app_updater_android
+description: >-
+  Brick VPN Android in-app updater platform plugin: installed version and ABI
+  reporting, free-storage and install-permission checks, APK verification
+  against the pinned release signer, and the user-confirmed PackageInstaller
+  flow behind a Pigeon-generated API.
+version: 0.0.1
+publish_to: 'none'
+resolution: workspace
+
+environment:
+  sdk: ">=3.6.0 <4.0.0"
+  flutter: '>=3.3.0'
+
+dependencies:
+  flutter:
+    sdk: flutter
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  # Pinned, not floating. 29.0.6 is the version verified against this repo
+  # (Dart 3.13.3 / Flutter 3.47.4). Bumping a Pigeon major re-generates the
+  # committed .g.dart/.g.kt files, so it must be a reviewable change.
+  pigeon: ^29.0.6
+  very_good_analysis: ^11.0.0
+
+flutter:
+  plugin:
+    platforms:
+      android:
+        package: dev.brickvpn.updater
+        pluginClass: AppUpdaterAndroidPlugin

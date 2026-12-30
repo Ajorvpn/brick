@@ -210,6 +210,8 @@ abstract class AppUpdaterHostApi {
 }
 ```
 
+**Implementation note (2026-12-30, U1-T1):** a single Pigeon `@async` return cannot deliver both the `pendingUserAction` intermediate status and the later final broadcast. The committed schema therefore keeps every drafted type and field verbatim and adds one method: `@async InstallResult awaitInstallResult();`. `installApk` returns the first status broadcast; when it is `pendingUserAction`, the receiver has launched the system dialog and Dart calls `awaitInstallResult()` to receive the final outcome (`success` / `cancelled` / `blocked` / `developerVerificationFailed` / `failed`), including a final status that arrives before `awaitInstallResult()` is called. If the first status is already final (API 24–30, or a failure before the dialog), `installApk` returns it directly. The `developerVerificationFailed` receiver path launches `EXTRA_INTENT` best-effort with `FLAG_ACTIVITY_NEW_TASK` when the OS provides one so the system can explain the failure; `InstallResult` keeps the drafted three fields (`outcome`, `statusCode`, `reasonCode`).
+
 Kotlin rules:
 - `@async` Pigeon methods are generated as Kotlin `suspend fun` (Pigeon 29); perform hashing, archive parsing, and session file copy inside `withContext(Dispatchers.IO)` — never on the main thread.
 - `getAppVersion`: `PackageManager.getPackageInfo(packageName, 0)` → `versionName`, `longVersionCode` (Long; avoid int overflow assumptions).
@@ -404,14 +406,14 @@ New keys under `updater.*` in both `apps/mobile/assets/translations/en.json` and
 
 #### U1-T1 — Plugin scaffold, Pigeon schema, generated code
 
-- **Status:** Not Started
+- **Status:** Ready for Human Review
 - **Depends On:** —
 - **Objective:** A new Flutter Android platform plugin package exists with a committed Pigeon API, workspace wiring, and a minimal compiling Kotlin plugin class.
 - **Scope:** Included: `packages/app_updater_android/**`, root `pubspec.yaml` workspace list. Excluded: `apps/mobile/**`.
 - **Acceptance Criteria:**
-  - [ ] Package follows `vpn_engine_android` conventions (`resolution: workspace`, AGP 9.1.0 config, **`compileSdk 37`**, `minSdk 24`, pigeon 29.0.6 dev dep, manual codegen command documented in `pigeons/updater_api.dart`, `consumerProguardFiles("proguard-rules.pro")`).
-  - [ ] Pigeon schema matches §3.3 including `AppVersionInfo`, `ApkVerificationResult`, `InstallOutcome`, `InstallResult`, `@async` methods.
-  - [ ] Generated `.g.dart`/`.g.kt` committed; Dart barrel exposes the typed API; `flutter analyze` clean; Dart tests for the wrapper exist (fake host API).
+  - [x] Package follows `vpn_engine_android` conventions (`resolution: workspace`, AGP 9.1.0 config, **`compileSdk 37`**, `minSdk 24`, pigeon 29.0.6 dev dep, manual codegen command documented in `pigeons/updater_api.dart`, `consumerProguardFiles("proguard-rules.pro")`). (Standalone `./gradlew compileDebugKotlin` succeeds; `android.suppressUnsupportedCompileSdk=37` mirrors the app.)
+  - [x] Pigeon schema matches §3.3 including `AppVersionInfo`, `ApkVerificationResult`, `InstallOutcome`, `InstallResult`, `@async` methods. (Adds `awaitInstallResult` for the two-phase install completion documented in the §3.3 implementation note; all drafted types/fields are unchanged.)
+  - [x] Generated `.g.dart`/`.g.kt` committed; Dart barrel exposes the typed API; `flutter analyze` clean; Dart tests for the wrapper exist (fake host API). (8/8 Dart tests pass; `flutter analyze` clean with `very_good_analysis`.)
 - **Notes for Agent:** Pigeon codegen command: `cd packages/app_updater_android && dart run pigeon` (run with Flutter's Dart on `PATH`). Do not hand-write MethodChannel names. Keep Pigeon at 29.0.6 (do not bump to 31.x).
 
 #### U1-T2 — Kotlin implementation: version, ABI, storage, permission, verification, install

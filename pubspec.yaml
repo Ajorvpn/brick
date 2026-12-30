@@ -15,6 +15,9 @@ workspace:
   # Its Dart unit tests (test/android_vpn_engine_test.dart) depend on Flutter and
   # are discovered and executed by `test:flutter`.
   - packages/vpn_engine_android
+  # Phase U1: the in-app updater's native Android plugin (Pigeon bridge +
+  # PackageInstaller flow). Flutter package, so melos test:flutter discovers it.
+  - packages/app_updater_android
 
 dev_dependencies:
   melos: ^8.7.0
