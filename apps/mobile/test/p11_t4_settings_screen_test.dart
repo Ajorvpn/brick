@@ -9,6 +9,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mobile/core/data/repositories/app_preferences_repository.dart';
 import 'package:mobile/core/providers/app_preferences_provider.dart';
 import 'package:mobile/features/settings/presentation/screens/settings_screen.dart';
+import 'package:mobile/features/updater/presentation/providers/app_version_provider.dart';
 import 'package:ui_theme/ui_theme.dart';
 
 import 'localization_test_harness.dart';
@@ -27,6 +28,7 @@ const ValueKey<String> _privacyClose = ValueKey<String>(
 const ValueKey<String> _viewLicenses = ValueKey<String>(
   'settings_view_licenses_button',
 );
+const String _fakeAppVersion = '1.2.3';
 
 Widget _app({required ThemeMode themeMode}) {
   return Builder(
@@ -47,6 +49,7 @@ Future<FakeAppPreferencesRepository> _pumpSettings(
   Size size = const Size(412, 915),
   AssetLoader? assetLoader,
   Locale startLocale = const Locale('en'),
+  String appVersion = _fakeAppVersion,
 }) async {
   tester.view.devicePixelRatio = 1.0;
   tester.view.physicalSize = size;
@@ -59,6 +62,7 @@ Future<FakeAppPreferencesRepository> _pumpSettings(
     assetLoader: assetLoader,
     overrides: <Object>[
       appPreferencesRepositoryProvider.overrideWithValue(repo),
+      appVersionProvider.overrideWith((ref) async => appVersion),
     ],
     startLocale: startLocale,
   );
@@ -131,7 +135,7 @@ void main() {
         final versionText = tester.widget<Text>(
           find.descendant(
             of: find.byKey(_versionTile),
-            matching: find.text('v0.4.0'),
+            matching: find.text('v$_fakeAppVersion'),
           ),
         );
         expect(versionText.style?.fontFamily, BrickTypography.monoFontFamily);
@@ -241,7 +245,7 @@ void main() {
         findsOneWidget,
       );
       expect(find.textContaining('GPL-3.0-or-later'), findsWidgets);
-      expect(find.textContaining('0.4.0'), findsWidgets);
+      expect(find.textContaining(_fakeAppVersion), findsWidgets);
 
       await tester.ensureVisible(find.byKey(_viewLicenses));
       await tester.pumpAndSettle();

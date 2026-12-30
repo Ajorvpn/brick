@@ -14,10 +14,8 @@ import 'package:mobile/core/providers/app_preferences_provider.dart';
 import 'package:mobile/features/connection/presentation/providers/active_outbound_country_provider.dart';
 import 'package:mobile/features/connection/presentation/providers/connection_state_provider.dart';
 import 'package:mobile/features/servers/domain/models/server_location_group.dart';
+import 'package:mobile/features/updater/presentation/providers/app_version_provider.dart';
 import 'package:ui_theme/ui_theme.dart';
-
-/// The application version shown in the Settings footer.
-const String _appVersion = '0.4.0';
 
 /// The license of the application, shown in the about/license surface.
 const String _appLicense =
@@ -40,6 +38,8 @@ class SettingsScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final appVersion =
+        ref.watch(appVersionProvider).value ?? kUnknownAppVersion;
     final locale = ref.watch(localeProvider) ?? context.locale;
     final themeMode = ref.watch(themeModeProvider);
 
@@ -308,14 +308,17 @@ class SettingsScreen extends ConsumerWidget {
                                 .tr(),
                             accent: accent,
                             trailing: const _Chevron(),
-                            onTap: () =>
-                                _showLicenseDialog(context, live: isConnected),
+                            onTap: () => _showLicenseDialog(
+                              context,
+                              live: isConnected,
+                              version: appVersion,
+                            ),
                           ),
                         ],
                       ),
                     ),
                     const SizedBox(height: BrickSpacing.lg),
-                    _FooterMark(version: _appVersion, accent: accent),
+                    _FooterMark(version: appVersion, accent: accent),
                   ],
                 ),
               ),
@@ -753,7 +756,11 @@ class SettingsScreen extends ConsumerWidget {
     );
   }
 
-  void _showLicenseDialog(BuildContext context, {required bool live}) {
+  void _showLicenseDialog(
+    BuildContext context, {
+    required bool live,
+    required String version,
+  }) {
     unawaited(
       showDialog<void>(
         context: context,
@@ -768,6 +775,7 @@ class SettingsScreen extends ConsumerWidget {
             insetPadding: const EdgeInsets.symmetric(horizontal: 26),
             child: _LicenseDialog(
               accent: accent,
+              version: version,
               onClose: () => Navigator.of(dialogContext).pop(),
               onViewLicenses: () {
                 Navigator.of(dialogContext).pop();
@@ -775,7 +783,7 @@ class SettingsScreen extends ConsumerWidget {
                   context: context,
                   useRootNavigator: true,
                   applicationName: 'app_title'.tr(),
-                  applicationVersion: _appVersion,
+                  applicationVersion: version,
                   applicationLegalese: _appLicense,
                 );
               },
@@ -1853,11 +1861,13 @@ class _AccentButton extends StatelessWidget {
 class _LicenseDialog extends StatelessWidget {
   const _LicenseDialog({
     required this.accent,
+    required this.version,
     required this.onClose,
     required this.onViewLicenses,
   });
 
   final _StateAccent accent;
+  final String version;
   final VoidCallback onClose;
   final VoidCallback onViewLicenses;
 
@@ -1921,7 +1931,7 @@ class _LicenseDialog extends StatelessWidget {
                   ),
                   const SizedBox(height: 3),
                   Text(
-                    _appVersion,
+                    version,
                     style: BrickTypography.monoLog(color: colors.textMuted)
                         .copyWith(fontWeight: FontWeight.w500, fontSize: 11),
                   ),

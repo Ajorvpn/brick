@@ -1,6 +1,6 @@
 # UPDATER_ROADMAP.md — In-App Updater (Android, GitHub Releases)
 
-> **Status:** Planning complete (revision 2, 2026-12-29 after multi-agent review); Phases U0 (release pipeline, audit, docs), U1 (native plugin), and U2-T1–T4 (Dart domain, hardened data layer, preferences, update controller) are `Ready for Human Review` (2026-12-30). U3–U4 are Not Started.
+> **Status:** Planning complete (revision 2, 2026-12-29 after multi-agent review); Phases U0 (release pipeline, audit, docs), U1 (native plugin), U2-T1–T4 (Dart domain, hardened data layer, preferences, update controller), and U3-T1 (real installed version) are `Ready for Human Review` (2026-12-30). U3-T2–U4 are Not Started.
 > **Feature branch:** `feat/in-app-updater` (all work happens here; `master` stays untouched until the final PR).
 > **Scope:** Android direct-APK distribution via GitHub Releases only. No Google Play, no beta channel, no paid mirror/CDN.
 > **Related:** `AI_ROLES/AGENTS.md`, `AI_ROLES/SECURITY.md` §8, `AI_ROLES/ARCHITECTURE.md` §3.5 (Pigeon-only channels) and §10.4 (P8-T4), `AI_ROLES/CODING_STANDARDS.md` §9, `AI_ROLES/DEFINITION_OF_DONE.md`.
@@ -500,14 +500,15 @@ New keys under `updater.*` in both `apps/mobile/assets/translations/en.json` and
 
 #### U3-T1 — Real installed version provider + Settings fix
 
-- **Status:** Not Started
+- **Status:** Ready for Human Review
 - **Depends On:** U1-T1
 - **Objective:** Replace the hardcoded `_appVersion` with the real installed version from the native plugin.
 - **Scope:** Included: `apps/mobile/lib/core/providers/app_version_provider.dart` (or under `features/updater`), `apps/mobile/lib/features/settings/presentation/screens/settings_screen.dart` (line 20 constant; usages at 318, 778, 1924), `apps/mobile/test/p11_t4_settings_screen_test.dart` (lines 134, 244). Excluded: other screens.
 - **Acceptance Criteria:**
-  - [ ] `_appVersion` constant removed; version tile, footer mark, license dialog, and about sheet show the provider value.
-  - [ ] Provider defaults safely in tests (override) and never crashes if the channel is unavailable.
-  - [ ] Updated settings test passes with a fake version (no `0.4.0` literal).
+  - [x] `_appVersion` constant removed; version tile, footer mark, license dialog, and about sheet show the provider value.
+  - [x] Provider defaults safely in tests (override) and never crashes if the channel is unavailable.
+  - [x] Updated settings test passes with a fake version (no `0.4.0` literal).
+- **Implementation note (2026-12-30, U3-T1):** Added `apps/mobile/lib/features/updater/presentation/providers/app_version_provider.dart` + generated `app_version_provider.g.dart`: keepAlive `appVersionProvider` reads `AppUpdater.getAppVersion()` through `appUpdaterProvider`, trims `versionName`, falls back to `kUnknownAppVersion = '0.0.0'` on empty names or any platform error. Removed `_appVersion = '0.4.0'` from `SettingsScreen`; the footer version pill, license dialog version row, and `showLicensePage(applicationVersion:)` all render the watched provider value. Updated `p11_t4_settings_screen_test.dart` to override `appVersionProvider` with fake `1.2.3` (no `0.4.0` literals remain) and added 3 provider tests for trimmed value, empty fallback, and channel-error fallback. Verified: 8/8 settings + provider tests pass, `flutter analyze` clean, `dart format` clean.
 
 #### U3-T2 — Updater UI (Settings row, banner, sheet, progress, install flow)
 
