@@ -2800,3 +2800,140 @@ Configured `dns-remote` in `PigeonVpnApiImpl.buildConfigJson()` to force HTTP/1.
   - `Smart Auto` (`Connected` in `32 s`; `attempt=1 ok=false elapsedMs=7509`, then `attempt=2 ok=true elapsedMs=1751` with the `ok=true` line at `21:37:20.460` strictly before `state -> Running` at `21:37:20.462`): `tun0` `mtu 1500` carrying `10.111.222.1/24` + `fdfe:dcba:9876::1/126`, HTTP `204 No Content` over `h2` (Chrome DevTools `Network.responseReceived`), **3/3 Chrome HTTPS pages** (`ipdata.free` -> `ipdata.co/me`, `www.facebook.com/` -> `m.facebook.com/unified/login_via/app/`, `whatismyipaddress.com/`) with `window.isSecureContext = true`, `ssl_101=0`, `net_error=0`, `creds_leak=0`.
   - `Canada`, `France`, `United States`: every candidate probed during this window returned `ok=false` (`attempt=1/2` between `3.0 s` and `7.5 s`, never emitting `state -> Running`, ending in `DATA_PLANE_UNREACHABLE` + kill-switch), so the gate correctly refused to report `Running` for an unreachable country and the cards dimmed to `Temporarily unavailable on this network`.
   - Final `Disconnect`: `Tunnel: Disconnected`, `TUN_INTERFACES=NONE`, `UP_TUN_INTERFACES=[]`.
+
+---
+
+## 14. Phase U — In-App Updater Architecture
+
+The in-app updater ships as an optional direct-APK update path for GitHub Releases
+on the stable channel only. It has no Google Play dependency, no paid CDN or
+mirror infrastructure, no telemetry, no automatic download, and no forced update.
+The full specification, task breakdown, and verification matrix live in
+`UPDATER_ROADMAP.md`.
+
+### 14.1 Release Manifest and Distribution
+
+- Every stable release publishes a schema-v1 `update.json` asset and mirrors the
+  same file on an orphan `updates` branch. The app tries mirrors in order:
+  `raw.githubusercontent.com`, `cdn.jsdelivr.net`, then
+  `github.com/.../releases/latest/download`.
+- The manifest carries `schema`, `channel` (`stable`), `version`, `build`,
+  `tag`, UTC `published_at`, sanitized release notes capped at 8 KiB, and all
+  four required APK assets (`arm64-v8a`, `armeabi-v7a`, `x86_64`, `universal`)
+  with their release URLs, sizes, and SHA-256 digests.
+- `updater_config.dart` compiles the repository allowlist and URLs from
+  `BRICK_UPDATER_REPO` (default `Ajorvpn/brick`); `update_manifest.dart` is a
+  pure, bounded parser (64 KiB body cap, 32-level JSON depth cap, strict URL
+  scheme/host/path/query/fragment/userinfo checks, semver and size bounds).
+  `asset_selection.dart` enforces split-vs-universal `versionCode` rules
+  (`offset * 1000 + build` must be strictly newer than the installed code),
+  including the universal-downgrade trap; it never falls back across ABI splits.
+
+### 14.2 Data Layer and Storage
+
+- `UpdateManifestFetcher` enforces HTTPS and the host allowlist on every redirect
+  hop (max 3), a 10 s per-mirror deadline, 200-only status, identity encoding, an
+  incremental 64 KiB body cap, and typed URL-free failures. Late responses are
+  discarded safely.
+- `UpdateManifestCache` validates the cached manifest with the same parser and
+  deletes corrupt, tampered, oversized, or symlink cache entries.
+- `ApkDownloader` streams in 64 KiB chunks to an app-private `.part` file while
+  computing incremental SHA-256; it prechecks free space
+  (`2 * size + 64 MiB`), caps progress events to ≤ 4/s, enforces header/stall
+  timeouts, verifies hash and size before `fsync` + atomic rename, and deletes
+  the part file on cancel/error. There is no resume in v1.
+- `UpdaterStorage` confines all files to `<appSupport>/updates`, rejects
+  symlinks and traversal, resolves canonical paths before use, and performs
+  cleanup only after reconciliation while preserving the cache, active path, and
+  pending verified APK. It never logs URLs, file paths, or exception strings.
+
+### 14.3 Native Plugin, Verification, and Installer
+
+- `packages/app_updater_android` is a Pigeon-based Android plugin exposing
+  `getAppVersion` (`versionName` + `longVersionCode`), `getSupportedAbis`,
+  `getFreeStorageBytes`, `canRequestPackageInstalls`,
+  `openInstallPermissionSettings`, `verifyApk`, `installApk`, and
+  `awaitInstallResult`; the Dart `AppUpdater` wrapper isolates the generated
+  host API.
+- Native `verifyApk` runs on `Dispatchers.IO`, streams the file for SHA-256,
+  parses the APK archive, and checks package name, version name, and the pinned
+  production signing certificate SHA-256
+  `563daf7196c565ad432bf5800e2a9eaae0a10918b0489e7965e63d973827303b`. On API 28+
+  a signer mismatch fails verification; on API 24–27 the OS installer enforces
+  signer continuity and the app requires hash/package/version matches.
+- Native `installApk` writes a `PackageInstaller.Session` and launches the
+  system installer with `USER_ACTION_REQUIRED` and
+  `PACKAGE_SOURCE_DOWNLOADED_FILE`; a non-exported broadcast receiver resolves
+  the final status through `InstallStatusMapper` (including API 36.1 developer
+  verification reason extras). `InstallOutcome` distinguishes `success`,
+  `pendingUserAction`, `blocked`, `developerVerificationFailed`, `cancelled`,
+  and `failed`. The app declares only the normal
+  `REQUEST_INSTALL_PACKAGES` permission and never installs silently.
+- The native plugin ships consumer R8 rules and JVM/instrumentation tests for
+  version helpers, status mapping, verification, and safe failure paths.
+
+### 14.4 State Machine, Persistence, and Recovery
+
+- `UpdateState` is a sealed machine (`idle`, `checking`, `upToDate`,
+  `available`, `downloading` + throttled progress, `verifying`,
+  `readyToInstall`, `awaitingPermission`, `installing`,
+  `awaitingUserConfirmation`, `failed`); `UpdateFailure` is a sealed
+  `HasUserMessage` hierarchy carrying only safe enums, status codes, and
+  sanitized short codes.
+- `UpdateController` serializes every operation through one queue, makes
+  check/download/install single-flight, and keeps cancellation outside the queue
+  before awaiting cleanup. The automatic check is throttled to 24 h and writes
+  `last_update_check_at` only after a successful manifest fetch; it silently
+  no-ops offline while manual checks report a typed offline failure. Nothing is
+  downloaded without an explicit user tap.
+- A verified APK is persisted as a `PendingUpdate` record only after native
+  verification succeeds. Startup reconciliation reconstructs
+  `readyToInstall` only when the cached manifest, selected asset, file size, and
+  native re-verification all agree; otherwise it clears stale records, deletes
+  unreferenced files, exposes a cached newer manifest as `available` even
+  offline, and reports `upToDate` when the installed version caught up. Cleanup
+  runs last and never deletes the cache, active download, or pending APK.
+- `skip()` persists the skipped version until a newer one appears; `later()`
+  only dismisses the UI for the session. Missing install permission moves to
+  `awaitingPermission` and opens system settings; on app resume the sheet calls
+  `install(openSettingsIfMissing: false)` so returning without granting does
+  not reopen settings. Blocked, developer-verification-failed, cancelled, and
+  failed installs retain the verified APK for retry.
+- `AppShell` runs `updaterStartupTaskProvider` post-frame (never during
+  bootstrap): it queues reconciliation then the throttled check under one 10 s
+  deadline and swallows errors so startup remains network-free until after the
+  first interactive frame.
+
+### 14.5 UI, Localization, and Verification
+
+- Settings shows the real installed version and a "Check for updates" row with
+  state subtitle and badge; manual checks call `check(force: true)` and surface
+  failures via `AppFeedback`/`ErrorMapper`. Home shows a dismissible banner for
+  `available`/`readyToInstall`, and the update sheet covers every state with
+  version/notes/size, Download/Later/Skip, progress + Cancel, Install,
+  permission guidance, installing progress, VPN hint when disconnected, and
+  typed error/retry actions.
+- All 31 `updater.*` strings ship in `en.json` and `fa.json` with placeholder
+  parity; widget tests cover every state, permission/resume flow, recovery,
+  banner visibility, Settings row, Home integration, and AppShell startup. The
+  adversarial suite feeds tampered manifests, malicious asset URLs, wrong
+  signer/package/version/hash APKs, corrupt archives, hash-mismatched downloads,
+  and downgrade/same-version manifests and asserts none reaches `install`.
+- Residual limits: pure `dart:io` lacks directory-handle-relative no-follow
+  operations, so symlink checks plus app-private storage are defense-in-depth;
+  API 24–27 relies on OS signer enforcement; jsDelivr is a fallback with up to
+  12 h cache; GitHub release assets may be slow/blocked in Iran (clear error,
+  retry, VPN hint); no background service or resume in v1.
+
+### 14.6 Android Developer Verification and Advanced Protection Note
+
+Android 16.1+ (API 36.1) may enforce developer verification for sideloaded apps.
+Per Google's FAQ, verification checks do not run on devices physically in
+comprehensively sanctioned countries (including Iran), and Iran-based developers
+cannot complete verification; users outside Iran may need Android's one-time
+"advanced flow" or ADB once enforcement reaches their region. The updater
+surfaces a dedicated `developerVerificationFailed` message explaining this and
+keeps the verified APK for retry. Android 16 Advanced Protection Mode (AAPM) can
+block sideloaded self-updates entirely; the updater maps
+`STATUS_FAILURE_BLOCKED` to a distinct message with an Advanced Protection hint
+and does not request `QUERY_ADVANCED_PROTECTION_MODE` in v1.

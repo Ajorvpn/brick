@@ -273,7 +273,7 @@ void main() {
       expect(content.contains('zero-data-collection'), isTrue);
       expect(content.contains('GPL-3.0-or-later'), isTrue);
 
-      // Check all 7 Android permissions
+      // Check all 8 Android permissions
       final requiredPermissions = [
         'BIND_VPN_SERVICE',
         'INTERNET',
@@ -282,6 +282,7 @@ void main() {
         'FOREGROUND_SERVICE_SPECIAL_USE',
         'POST_NOTIFICATIONS',
         'REQUEST_IGNORE_BATTERY_OPTIMIZATIONS',
+        'REQUEST_INSTALL_PACKAGES',
       ];
       expect(
         content.contains('CAMERA'),

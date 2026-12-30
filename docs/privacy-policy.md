@@ -1,6 +1,6 @@
 # Privacy Policy for Brick VPN
 
-**Effective Date:** November 23, 2026  
+**Effective Date:** December 30, 2026  
 **Application Name:** Brick VPN  
 **Package Name:** `dev.brickvpn.mobile`  
 **License:** GNU General Public License v3.0 or later (GPL-3.0-or-later)  
@@ -35,6 +35,7 @@ All application state is stored strictly on your local device within the applica
 | :--- | :--- | :--- |
 | **VPN Server Configurations** | `app_flutter/server_profiles.json` | Sensitive fields (passwords, private keys, preshared keys, UUIDs, `peer_public_key`, `tls.reality.public_key`/`short_id`, `obfs.password`, `plugin_opts`, `transport.headers`, `extra_params`, and subscription URLs) are encrypted at rest using AES-256-GCM (`enc:v1:`) backed by hardware-isolated keys managed by the Android Keystore system. |
 | **Application Preferences** | `shared_prefs/FlutterSharedPreferences.xml` | Non-sensitive UI preferences (dark/light theme, selected locale, auto-reconnect toggle, fail-closed kill-switch toggle, selected active profile ID). |
+| **In-App Updater Metadata** | `shared_prefs/FlutterSharedPreferences.xml` & `<appSupport>/updates/` | Non-sensitive update metadata: last check time, skipped version, pending verified-update record, validated release manifest cache, and a downloaded update APK in app-private storage. No device identifiers are stored; clearing app data removes it all. |
 | **Diagnostic Session Logs** | Memory buffer & `cache/brick_vpn_live.log` | Ephemeral bounded ring buffer capped at 1000 lines / 512 KB (`maxLogFileBytes`). All logs are automatically sanitized across 3 surfaces: (1) Live Log Viewer UI (`LiveLogsScreen`), (2) Clipboard Export (`logs_copy_button`), and (3) On-Disk Temp Log File (`cache/brick_vpn_live.log`) by `LogRedactor`, replacing credentials, passwords, private keys, UUIDs, IPv4/IPv6 addresses, and domain names with `[REDACTED]` or `[REDACTED_IP]`. Diagnostic logs never leave your device unless explicitly exported by the user. |
 
 ---
@@ -50,7 +51,8 @@ failover) to download the current list of free server configurations. Only a pla
 no account, identifier, device data, or usage information is sent, and the request is indistinguishable from any other download 
 of that public file. The downloaded list is stored encrypted on your device with Android Keystore-backed keys. If every mirror 
 fails, the servers already saved on your device are kept exactly as they are — nothing is deleted.
-3. **Optional Anonymous Server-Health Diagnostics:** Off by default. No diagnostics request is ever made unless you explicitly enable *Anonymous Server Health Diagnostics* in Settings **and** the build has a collector configured. See Section 3.1 for the exact payload.
+3. **In-App Update Checks & Downloads:** On entering the app (at most once every 24 hours) and when you tap "Check for updates", the app performs plain HTTPS GET requests for the public `update.json` release manifest (GitHub raw content, with jsDelivr and GitHub Releases mirrors as failover). Only after you explicitly confirm an update does it download the signed APK from `github.com` release assets. No account, identifier, device data, query parameters, or usage information is sent; as with any download, the hosting provider sees your IP address. Updates are never downloaded or installed automatically.
+4. **Optional Anonymous Server-Health Diagnostics:** Off by default. No diagnostics request is ever made unless you explicitly enable *Anonymous Server Health Diagnostics* in Settings **and** the build has a collector configured. See Section 3.1 for the exact payload.
 
 The application makes no other background network requests to any Brick VPN servers, third-party analytics services, or external APIs.
 
@@ -79,6 +81,7 @@ Brick VPN declares only the minimum set of permissions necessary to establish an
 | `android.permission.FOREGROUND_SERVICE_SPECIAL_USE` | Play Policy Specific Use | Required by Android 14+ (API 34) for specialized long-running VPN network routing engines running outside standard predefined categories. |
 | `android.permission.POST_NOTIFICATIONS` | Runtime Permission | Required by Android 13+ (API 33) to post the persistent foreground status notification (`"Brick VPN"` / `"Tunnel active"`) informing the user of the ongoing VPN session. |
 | `android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` | Special Permission | Optional permission allowing the user to exempt Brick VPN from aggressive OEM battery killer daemons, preventing unexpected tunnel drops during deep sleep. |
+| `android.permission.REQUEST_INSTALL_PACKAGES` | Special Permission (Install unknown apps) | Required for optional in-app self-updates: after you confirm an update, the app verifies the downloaded APK's SHA-256, package name, version, and signing certificate, then asks Android's system installer to install it. The app never installs silently; Android asks you to allow "Install unknown apps" for Brick VPN and to confirm each installation. |
 
 ---
 
