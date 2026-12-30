@@ -317,6 +317,20 @@ void main() {
       },
     );
 
+    test('later dismisses a ready-to-install banner without changing state or '
+        'deleting the APK', () async {
+      await h.driveToReady();
+      final pendingBefore = h.prefs.getPendingUpdateJson();
+
+      await h.controller.later();
+
+      expect(h.state, isA<UpdateReadyToInstall>());
+      expect(h.controller.dismissedVersion, equals(testVersion));
+      expect(h.prefs.getPendingUpdateJson(), equals(pendingBefore));
+      expect(File(h.selectedApkPath).existsSync(), isTrue);
+      expect(h.hostApi.installCalls, equals(0));
+    });
+
     test('skip from a failed download persists and clears state', () async {
       await h.driveToAvailable();
       h.transport.handler = (uri, headers) async {
@@ -680,6 +694,38 @@ void main() {
         expect(File(h.selectedApkPath).existsSync(), isFalse);
       },
     );
+
+    test('install with openSettingsIfMissing false awaits permission without '
+        'reopening settings and installs once granted', () async {
+      await h.driveToReady();
+      h.hostApi.canInstall = false;
+
+      await h.controller.install(openSettingsIfMissing: false);
+
+      expect(h.state, isA<UpdateAwaitingPermission>());
+      expect(h.hostApi.canInstallCalls, equals(1));
+      expect(h.hostApi.openSettingsCalls, equals(0));
+      expect(h.hostApi.installCalls, equals(0));
+      expect(File(h.selectedApkPath).existsSync(), isTrue);
+
+      await h.controller.install(openSettingsIfMissing: false);
+
+      expect(h.state, isA<UpdateAwaitingPermission>());
+      expect(h.hostApi.canInstallCalls, equals(2));
+      expect(h.hostApi.openSettingsCalls, equals(0));
+      expect(h.hostApi.installCalls, equals(0));
+
+      h.hostApi.canInstall = true;
+      await h.controller.install(openSettingsIfMissing: false);
+
+      expect(h.state, isA<UpdateUpToDate>());
+      expect(h.hostApi.canInstallCalls, equals(3));
+      expect(h.hostApi.openSettingsCalls, equals(0));
+      expect(h.hostApi.installCalls, equals(1));
+      expect(h.hostApi.awaitCalls, equals(1));
+      expect(h.prefs.getPendingUpdateJson(), isNull);
+      expect(File(h.selectedApkPath).existsSync(), isFalse);
+    });
 
     test('openInstallPermissionSettings is best effort', () async {
       h.hostApi.openSettingsError = StateError('settings unavailable');

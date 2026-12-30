@@ -27,6 +27,7 @@ import 'package:mobile/features/connection/domain/repositories/server_profile_re
 import 'package:mobile/features/connection/domain/usecases/build_server_profile.dart';
 import 'package:mobile/features/servers/domain/entities/subscription_metadata.dart';
 import 'package:mobile/features/servers/presentation/providers/built_in_directory_sync_provider.dart';
+import 'package:mobile/features/updater/presentation/providers/update_controller.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:shared_utils/shared_utils.dart' show Err, Ok, Result;
 
@@ -1059,7 +1060,15 @@ Widget localizedApp({
   // `List<Override>` the scope expects.
   List<Object>? overrides,
   Locale startLocale = const Locale('en'),
+  bool hermeticUpdater = true,
 }) {
+  final scopeOverrides = <Object>[
+    // Widget tests must not schedule real updater network/timers from
+    // `AppShell`; updater-specific tests opt in and override the controller.
+    if (hermeticUpdater)
+      updaterStartupTaskProvider.overrideWithValue(() async {}),
+    ...?overrides,
+  ];
   return EasyLocalization(
     supportedLocales: const <Locale>[Locale('en'), Locale('fa')],
     path: 'assets/translations',
@@ -1067,10 +1076,7 @@ Widget localizedApp({
     fallbackLocale: const Locale('en'),
     saveLocale: false,
     assetLoader: assetLoader ?? TestAssetLoader(),
-    child: ProviderScope(
-      overrides: (overrides ?? const <Object>[]).cast(),
-      child: child,
-    ),
+    child: ProviderScope(overrides: scopeOverrides.cast(), child: child),
   );
 }
 
@@ -1081,6 +1087,7 @@ Future<void> pumpLocalizedApp(
   AssetLoader? assetLoader,
   List<Object>? overrides,
   Locale startLocale = const Locale('en'),
+  bool hermeticUpdater = true,
 }) async {
   await tester.pumpWidget(
     localizedApp(
@@ -1088,6 +1095,7 @@ Future<void> pumpLocalizedApp(
       assetLoader: assetLoader,
       overrides: overrides,
       startLocale: startLocale,
+      hermeticUpdater: hermeticUpdater,
     ),
   );
 

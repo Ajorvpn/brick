@@ -14,6 +14,7 @@ import 'package:mobile/core/logging/log_manager.dart';
 import 'package:mobile/features/connection/presentation/providers/connection_state_provider.dart';
 import 'package:mobile/features/connection/presentation/providers/kill_switch_provider.dart';
 import 'package:mobile/features/servers/presentation/providers/built_in_directory_sync_provider.dart';
+import 'package:mobile/features/updater/presentation/providers/update_controller.dart';
 import 'package:ui_theme/ui_theme.dart';
 
 /// Root shell widget hosting the 3-tab "Obsidian Glass Floating Dock"
@@ -45,7 +46,17 @@ class _AppShellState extends ConsumerState<AppShell> {
       unawaited(
         ref.read(builtInDirectorySyncControllerProvider).syncIfNeeded(),
       );
+      unawaited(_runUpdaterStartup());
     });
+  }
+
+  Future<void> _runUpdaterStartup() async {
+    try {
+      await ref.read(updaterStartupTaskProvider)();
+    } on Object {
+      // Startup reconciliation and the throttled check are best effort and
+      // must never block or disturb the first interactive frame.
+    }
   }
 
   @override

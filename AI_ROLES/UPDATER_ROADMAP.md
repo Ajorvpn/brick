@@ -1,6 +1,6 @@
 # UPDATER_ROADMAP.md — In-App Updater (Android, GitHub Releases)
 
-> **Status:** Planning complete (revision 2, 2026-12-29 after multi-agent review); Phases U0 (release pipeline, audit, docs), U1 (native plugin), U2-T1–T4 (Dart domain, hardened data layer, preferences, update controller), and U3-T1 (real installed version) are `Ready for Human Review` (2026-12-30). U3-T2–U4 are Not Started.
+> **Status:** Planning complete (revision 2, 2026-12-29 after multi-agent review); Phases U0 (release pipeline, audit, docs), U1 (native plugin), U2-T1–T4 (Dart domain, hardened data layer, preferences, update controller), and U3-T1–T2 (real installed version, updater UI) are `Ready for Human Review` (2026-12-30). U3-T3–U4 are Not Started.
 > **Feature branch:** `feat/in-app-updater` (all work happens here; `master` stays untouched until the final PR).
 > **Scope:** Android direct-APK distribution via GitHub Releases only. No Google Play, no beta channel, no paid mirror/CDN.
 > **Related:** `AI_ROLES/AGENTS.md`, `AI_ROLES/SECURITY.md` §8, `AI_ROLES/ARCHITECTURE.md` §3.5 (Pigeon-only channels) and §10.4 (P8-T4), `AI_ROLES/CODING_STANDARDS.md` §9, `AI_ROLES/DEFINITION_OF_DONE.md`.
@@ -512,18 +512,19 @@ New keys under `updater.*` in both `apps/mobile/assets/translations/en.json` and
 
 #### U3-T2 — Updater UI (Settings row, banner, sheet, progress, install flow)
 
-- **Status:** Not Started
+- **Status:** Ready for Human Review
 - **Depends On:** U2-T4, U3-T1
 - **Objective:** Implement the UX in §3.7 with the existing design system (`ui_theme` glass cards/sheets/surfaces, icons, spacing) and `AppFeedback`/`ErrorMapper`.
 - **Scope:** Included: `apps/mobile/lib/features/updater/presentation/screens/**`, `widgets/**`, `apps/mobile/lib/core/presentation/widgets/app_shell.dart` (post-frame auto check + startup reconcile), `apps/mobile/lib/features/settings/presentation/screens/settings_screen.dart` (row), `apps/mobile/lib/features/connection/presentation/screens/home_screen.dart` (banner). Excluded: native plugin, domain/data.
 - **Acceptance Criteria:**
-  - [ ] Settings row shows all states and a badge when available; manual check triggers `check(force: true)`.
-  - [ ] Banner appears on Home when an update is available and not skipped (including after restart from cache/reconciliation); "Later" dismisses for the session.
-  - [ ] Sheet shows version, notes, size; actions Download / Later / Skip; downloading shows progress + Cancel; ready shows Install; installing/awaiting confirmation shows a non-blocking progress state.
-  - [ ] Permission flow opens system settings and re-checks on app resume (`WidgetsBindingObserver`); install failure maps to localized message; cancelled keeps APK for retry.
-  - [ ] VPN hint shown when disconnected at download start (non-blocking).
-  - [ ] Auto check is post-frame, throttled, never blocks first frame; no network during bootstrap.
-  - [ ] Widget tests cover each UI state, permission flow, recovery states, and banner visibility.
+  - [x] Settings row shows all states and a badge when available; manual check triggers `check(force: true)`.
+  - [x] Banner appears on Home when an update is available and not skipped (including after restart from cache/reconciliation); "Later" dismisses for the session.
+  - [x] Sheet shows version, notes, size; actions Download / Later / Skip; downloading shows progress + Cancel; ready shows Install; installing/awaiting confirmation shows a non-blocking progress state.
+  - [x] Permission flow opens system settings and re-checks on app resume (`WidgetsBindingObserver`); install failure maps to localized message; cancelled keeps APK for retry.
+  - [x] VPN hint shown when disconnected at download start (non-blocking).
+  - [x] Auto check is post-frame, throttled, never blocks first frame; no network during bootstrap.
+  - [x] Widget tests cover each UI state, permission flow, recovery states, and banner visibility.
+- **Implementation note (2026-12-30, U3-T2):** Added `apps/mobile/lib/features/updater/presentation/widgets/update_presentation.dart` (pure state-to-UI helpers: info extraction, Settings subtitle, badge/open-sheet predicates, sheet titles, APK size formatter), `update_banner.dart` (`UpdateBanner` on Home for `available`/`readyToInstall` with session "Later" dismissal and tap-to-open sheet), and `update_sheet.dart` (`showUpdateSheet` + `UpdateSheet` covering every state, version/notes/size, Download/Later/Skip, progress + Cancel, Install, permission explanation + open-settings + `WidgetsBindingObserver` resume re-check via `install(openSettingsIfMissing: false)`, non-blocking installing/awaiting-confirmation progress, typed failure messages + blocked Advanced Protection hint, VPN hint when disconnected during downloading/verifying, and failure-kind retry mapping). Extended `update_controller.dart` + regenerated `update_controller.g.dart` with the `install({bool openSettingsIfMissing = true})` resume flag, `later()` dismissal for `readyToInstall`, and a keepAlive `updaterStartupTaskProvider` that queues `reconcileOnStartup()` then throttled `check()` under one 10 s deadline. Integrated the banner into `home_screen.dart`, the Settings row (state subtitle, badge dot, manual `check(force: true)` with `AppFeedback` error on failure, sheet for actionable/failed-download states) into the About card in `settings_screen.dart`, and post-frame fire-and-forget startup into `app_shell.dart` (failures swallowed; no network during bootstrap). Test harness `localizedApp`/`pumpLocalizedApp` gained a default `hermeticUpdater` startup no-op so existing widget tests cannot schedule real updater timers/network; updater tests opt out and override the controller. Added 6 widget/integration suites (`update_banner_test.dart`, `update_sheet_test.dart`, `update_settings_integration_test.dart`, `update_home_integration_test.dart`, `update_app_shell_startup_test.dart`, support `update_ui_test_support.dart`) plus 2 controller tests for resume-install and `later()` on ready. Verified: 213/213 updater tests pass, 75/75 affected existing UI/governance tests pass (Home, Settings, AppShell, router, onboarding, accessibility, fonts/reduced motion, micro-interactions, localization, phase10/phase11 closeout, release readiness), `flutter analyze` clean on all touched files, `dart format` clean. Translations intentionally deferred to U3-T3 (widget tests use a local English updater map).
 
 #### U3-T3 — Localization EN/FA + harness
 

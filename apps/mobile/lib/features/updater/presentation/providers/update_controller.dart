@@ -89,6 +89,23 @@ Future<bool> Function() updaterOnlineCheck(Ref ref) {
   };
 }
 
+/// Runs startup reconciliation followed by the throttled update check with a
+/// 10-second deadline.
+///
+/// Both controller operations share the serialized queue, so the check always
+/// observes the reconciled state. The task is fire-and-forget from
+/// `AppShell` after the first frame.
+@Riverpod(keepAlive: true)
+Future<void> Function() updaterStartupTask(Ref ref) {
+  return () async {
+    final controller = ref.read(updateControllerProvider.notifier);
+    await Future.wait<void>(<Future<void>>[
+      controller.reconcileOnStartup(),
+      controller.check(),
+    ]).timeout(const Duration(seconds: 10));
+  };
+}
+
 /// Orchestrates update checks, downloads, verification, installs, and startup
 /// reconciliation per `UPDATER_ROADMAP.md` $3.4.
 ///
@@ -180,17 +197,23 @@ class UpdateController extends _$UpdateController {
   /// Starts the user-confirmed system install of the verified pending APK.
   ///
   /// If the "Install unknown apps" permission is missing, transitions to
-  /// [UpdateAwaitingPermission] and opens the system settings screen; calling
-  /// [install] again after granting the permission continues the install.
+  /// [UpdateAwaitingPermission] and — unless [openSettingsIfMissing] is
+  /// `false` — opens the system settings screen. Calling [install] again after
+  /// granting the permission continues the install; the UI passes
+  /// [openSettingsIfMissing] `false` on app resume so returning without
+  /// granting does not reopen settings.
   /// Install failures keep the verified APK and pending record for retry.
   /// Concurrent calls share one in-flight install so double taps are no-ops.
-  Future<void> install() {
+  Future<void> install({bool openSettingsIfMissing = true}) {
     final existing = _installInFlight;
     if (existing != null) return existing;
     late final Future<void> future;
-    future = _enqueue(_installLocked).whenComplete(() {
-      if (identical(_installInFlight, future)) _installInFlight = null;
-    });
+    future =
+        _enqueue(
+          () => _installLocked(openSettingsIfMissing: openSettingsIfMissing),
+        ).whenComplete(() {
+          if (identical(_installInFlight, future)) _installInFlight = null;
+        });
     _installInFlight = future;
     return future;
   }
@@ -228,6 +251,8 @@ class UpdateController extends _$UpdateController {
   Future<void> later() async {
     final current = state;
     if (current is UpdateAvailable) {
+      _dismissedVersion = current.info.version;
+    } else if (current is UpdateReadyToInstall) {
       _dismissedVersion = current.info.version;
     } else if (current is UpdateFailed &&
         _pendingPath == null &&
@@ -574,7 +599,7 @@ class UpdateController extends _$UpdateController {
     _setState(UpdateReadyToInstall(info: info, apkPath: safePath));
   }
 
-  Future<void> _installLocked() async {
+  Future<void> _installLocked({required bool openSettingsIfMissing}) async {
     if (!ref.mounted) return;
     final current = state;
     final UpdateInfo info;
@@ -620,10 +645,12 @@ class UpdateController extends _$UpdateController {
     }
     if (!canInstall) {
       _setState(UpdateAwaitingPermission(info: info, apkPath: safePath));
-      try {
-        await updater.openInstallPermissionSettings();
-      } on Object {
-        // Best effort; the UI keeps the permission explanation visible.
+      if (openSettingsIfMissing) {
+        try {
+          await updater.openInstallPermissionSettings();
+        } on Object {
+          // Best effort; the UI keeps the permission explanation visible.
+        }
       }
       return;
     }

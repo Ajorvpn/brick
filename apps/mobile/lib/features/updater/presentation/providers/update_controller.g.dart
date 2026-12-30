@@ -422,6 +422,74 @@ final class UpdaterOnlineCheckProvider
 String _$updaterOnlineCheckHash() =>
     r'0a5365daf95b82a1c12a946f2451b5fc80f2a02f';
 
+/// Runs startup reconciliation followed by the throttled update check with a
+/// 10-second deadline.
+///
+/// Both controller operations share the serialized queue, so the check always
+/// observes the reconciled state. The task is fire-and-forget from
+/// `AppShell` after the first frame.
+
+@ProviderFor(updaterStartupTask)
+final updaterStartupTaskProvider = UpdaterStartupTaskProvider._();
+
+/// Runs startup reconciliation followed by the throttled update check with a
+/// 10-second deadline.
+///
+/// Both controller operations share the serialized queue, so the check always
+/// observes the reconciled state. The task is fire-and-forget from
+/// `AppShell` after the first frame.
+
+final class UpdaterStartupTaskProvider
+    extends
+        $FunctionalProvider<
+          Future<void> Function(),
+          Future<void> Function(),
+          Future<void> Function()
+        >
+    with $Provider<Future<void> Function()> {
+  /// Runs startup reconciliation followed by the throttled update check with a
+  /// 10-second deadline.
+  ///
+  /// Both controller operations share the serialized queue, so the check always
+  /// observes the reconciled state. The task is fire-and-forget from
+  /// `AppShell` after the first frame.
+  UpdaterStartupTaskProvider._()
+    : super(
+        from: null,
+        argument: null,
+        retry: null,
+        name: r'updaterStartupTaskProvider',
+        isAutoDispose: false,
+        dependencies: null,
+        $allTransitiveDependencies: null,
+      );
+
+  @override
+  String debugGetCreateSourceHash() => _$updaterStartupTaskHash();
+
+  @$internal
+  @override
+  $ProviderElement<Future<void> Function()> $createElement(
+    $ProviderPointer pointer,
+  ) => $ProviderElement(pointer);
+
+  @override
+  Future<void> Function() create(Ref ref) {
+    return updaterStartupTask(ref);
+  }
+
+  /// {@macro riverpod.override_with_value}
+  Override overrideWithValue(Future<void> Function() value) {
+    return $ProviderOverride(
+      origin: this,
+      providerOverride: $SyncValueProvider<Future<void> Function()>(value),
+    );
+  }
+}
+
+String _$updaterStartupTaskHash() =>
+    r'b043359afff7184545e6cf997396faaacc38ac57';
+
 /// Orchestrates update checks, downloads, verification, installs, and startup
 /// reconciliation per `UPDATER_ROADMAP.md` $3.4.
 ///
@@ -476,7 +544,7 @@ final class UpdateControllerProvider
   }
 }
 
-String _$updateControllerHash() => r'83bdcbd2a076c34152b7ec8766cee3dfc14fef6b';
+String _$updateControllerHash() => r'1a4755bb027868fe7ff40a093895aacd87870688';
 
 /// Orchestrates update checks, downloads, verification, installs, and startup
 /// reconciliation per `UPDATER_ROADMAP.md` $3.4.

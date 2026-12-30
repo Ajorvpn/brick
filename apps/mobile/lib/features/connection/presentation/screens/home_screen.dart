@@ -44,6 +44,7 @@ import 'package:mobile/features/connection/presentation/widgets/route_radar_card
 import 'package:mobile/features/connection/presentation/widgets/session_traffic_card.dart';
 import 'package:mobile/features/connection/presentation/widgets/top_routes_card.dart';
 import 'package:mobile/features/servers/domain/models/server_location_group.dart';
+import 'package:mobile/features/updater/presentation/widgets/update_banner.dart';
 import 'package:ui_theme/ui_theme.dart';
 
 /// Snappy ease-out shared by the Home card, dot, banner and timer
@@ -383,6 +384,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                           Column(
                             crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [
+                              const UpdateBanner(),
                               const _HomeKillSwitchBanner(),
                               const SizedBox(height: 8),
                               if (activeServer != null)

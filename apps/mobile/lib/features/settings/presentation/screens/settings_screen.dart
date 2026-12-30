@@ -10,11 +10,17 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mobile/core/platform/battery_optimization_service.dart';
+import 'package:mobile/core/presentation/utils/app_feedback.dart';
+import 'package:mobile/core/presentation/utils/error_mapper.dart';
 import 'package:mobile/core/providers/app_preferences_provider.dart';
 import 'package:mobile/features/connection/presentation/providers/active_outbound_country_provider.dart';
 import 'package:mobile/features/connection/presentation/providers/connection_state_provider.dart';
 import 'package:mobile/features/servers/domain/models/server_location_group.dart';
 import 'package:mobile/features/updater/presentation/providers/app_version_provider.dart';
+import 'package:mobile/features/updater/presentation/providers/update_controller.dart';
+import 'package:mobile/features/updater/presentation/providers/update_state.dart';
+import 'package:mobile/features/updater/presentation/widgets/update_presentation.dart';
+import 'package:mobile/features/updater/presentation/widgets/update_sheet.dart';
 import 'package:ui_theme/ui_theme.dart';
 
 /// The license of the application, shown in the about/license surface.
@@ -40,6 +46,7 @@ class SettingsScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final appVersion =
         ref.watch(appVersionProvider).value ?? kUnknownAppVersion;
+    final updateState = ref.watch(updateControllerProvider);
     final locale = ref.watch(localeProvider) ?? context.locale;
     final themeMode = ref.watch(themeModeProvider);
 
@@ -314,6 +321,34 @@ class SettingsScreen extends ConsumerWidget {
                               version: appVersion,
                             ),
                           ),
+                          const Divider(height: 1),
+                          _SettingsRow(
+                            key: const ValueKey<String>(
+                              'settings_check_for_updates_tile',
+                            ),
+                            icon: BrickIcons.refresh,
+                            title: 'updater.check_for_updates'.tr(),
+                            subtitle: updateStateSubtitle(updateState),
+                            accent: accent,
+                            trailing: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: <Widget>[
+                                if (updateStateHasBadge(updateState)) ...[
+                                  BrickStatusDot(
+                                    key: const ValueKey<String>(
+                                      'settings_check_for_updates_badge',
+                                    ),
+                                    color: accent.accent,
+                                  ),
+                                  const SizedBox(width: 8),
+                                ],
+                                const _Chevron(),
+                              ],
+                            ),
+                            onTap: () => unawaited(
+                              _checkForUpdates(context, ref, updateState),
+                            ),
+                          ),
                         ],
                       ),
                     ),
@@ -327,6 +362,26 @@ class SettingsScreen extends ConsumerWidget {
         ),
       ),
     );
+  }
+
+  Future<void> _checkForUpdates(
+    BuildContext context,
+    WidgetRef ref,
+    UpdateState state,
+  ) async {
+    if (updateStateOpensSheet(state)) {
+      await showUpdateSheet(context);
+      return;
+    }
+    await ref.read(updateControllerProvider.notifier).check(force: true);
+    if (!context.mounted) return;
+    final next = ref.read(updateControllerProvider);
+    if (next is UpdateFailed) {
+      AppFeedback.showError(
+        context,
+        ErrorMapper.mapToUserMessage(next.failure),
+      );
+    }
   }
 
   PreferredSizeWidget _header({
