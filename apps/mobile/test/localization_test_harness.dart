@@ -1011,6 +1011,49 @@ Map<String, dynamic> testEnglishTranslations() => const {
     'paste_from_clipboard': 'Paste from clipboard',
     'storage_error': 'Failed to save subscription to local storage',
   },
+  'updater': {
+    'check_for_updates': 'Check for updates',
+    'checking': 'Checking for updates…',
+    'up_to_date': 'You are up to date',
+    'update_available': 'Update available',
+    'version_available': 'Version {version} is available',
+    'download': 'Download',
+    'later': 'Later',
+    'skip_version': 'Skip this version',
+    'downloading': 'Downloading {percent}%',
+    'cancel': 'Cancel',
+    'verify_failed':
+        'The downloaded file could not be verified. Please try again.',
+    'download_failed':
+        'The download failed. Check your connection and try again.',
+    'install': 'Install',
+    'ready_to_install': 'Ready to install',
+    'installing': 'Installing…',
+    'install_cancelled': 'Installation was cancelled. You can try again.',
+    'permission_title': 'Permission needed',
+    'permission_body':
+        'Android requires permission to install unknown apps. Open settings, '
+        'allow "Install unknown apps" for Brick VPN, then return here.',
+    'open_settings': 'Open settings',
+    'vpn_hint': 'For a more reliable download, turn on the VPN.',
+    'install_failed': 'The installation failed. Please try again.',
+    'install_blocked':
+        'Installation was blocked by device policy or Play Protect.',
+    'install_blocked_advanced_protection':
+        'If Advanced Protection is on, it may block installing updates from '
+        'outside the Play Store.',
+    'install_blocked_verification':
+        'Android developer verification blocked this install. Outside Iran, '
+        'you may need the advanced Android install flow or ADB to update.',
+    'unsupported_device': 'This update is not compatible with your device.',
+    'notes_title': 'Release notes',
+    'size_label': 'Size: {size}',
+    'retry': 'Retry',
+    'open_release_page': 'Open release page',
+    'check_failed':
+        'Could not check for updates. Check your connection and try again.',
+    'offline': 'You are offline. Connect to the internet and try again.',
+  },
 };
 
 /// Parses the given JSON string into the nested map shape that

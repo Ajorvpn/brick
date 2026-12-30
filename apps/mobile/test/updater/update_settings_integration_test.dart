@@ -75,8 +75,8 @@ void main() {
     final cases = <(UpdateState, String, bool)>[
       (const UpdateIdle(), 'Check for updates', false),
       (const UpdateChecking(), 'Checking for updates…', false),
-      (const UpdateUpToDate(), 'You are on the latest version', false),
-      (UpdateAvailable(info: info), 'Version 0.4.3 available', true),
+      (const UpdateUpToDate(), 'You are up to date', false),
+      (UpdateAvailable(info: info), 'Version 0.4.3 is available', true),
       (
         UpdateDownloading(
           info: info,
@@ -116,7 +116,11 @@ void main() {
         'Installing…',
         false,
       ),
-      (const UpdateFailed(UpdateOfflineFailure()), 'You are offline', false),
+      (
+        const UpdateFailed(UpdateOfflineFailure()),
+        'You are offline. Connect to the internet and try again.',
+        false,
+      ),
     ];
 
     for (final (state, subtitle, hasBadge) in cases) {
@@ -161,7 +165,9 @@ void main() {
       expect(
         find.descendant(
           of: find.byType(SnackBar),
-          matching: find.text('You are offline'),
+          matching: find.text(
+            'You are offline. Connect to the internet and try again.',
+          ),
         ),
         findsOneWidget,
       );
@@ -224,7 +230,7 @@ void main() {
 
     expect(checkFailure.calls, equals(<String>['check:force']));
     expect(find.byKey(const ValueKey<String>('updater_sheet')), findsNothing);
-    expect(find.text('You are on the latest version'), findsWidgets);
+    expect(find.text('You are up to date'), findsWidgets);
 
     await tester.pumpWidget(const SizedBox.shrink());
     final downloadFailure = FakeUpdateController(

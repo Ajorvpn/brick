@@ -12,54 +12,8 @@ import 'package:shared_utils/shared_utils.dart' show Ok;
 import '../localization_test_harness.dart';
 import 'updater_test_fixtures.dart';
 
-/// English updater strings used by widget tests until U3-T3 adds the real
-/// bundled translations.
-const Map<String, String> testUpdaterTranslations = <String, String>{
-  'check_for_updates': 'Check for updates',
-  'checking': 'Checking for updates…',
-  'up_to_date': 'You are on the latest version',
-  'update_available': 'Update available',
-  'version_available': 'Version {version} available',
-  'download': 'Download',
-  'later': 'Later',
-  'skip_version': 'Skip this version',
-  'downloading': 'Downloading {percent}%',
-  'cancel': 'Cancel',
-  'verify_failed': 'Downloaded file failed verification',
-  'download_failed': 'Download failed',
-  'install': 'Install',
-  'ready_to_install': 'Ready to install',
-  'installing': 'Installing…',
-  'install_cancelled': 'Install cancelled',
-  'permission_title': 'Permission needed',
-  'permission_body': 'Allow installing unknown apps to continue.',
-  'open_settings': 'Open settings',
-  'vpn_hint': 'For a more reliable download, turn on the VPN.',
-  'install_failed': 'Install failed',
-  'install_blocked': 'Install blocked by device policy',
-  'install_blocked_advanced_protection':
-      'Advanced Protection may block sideloaded installs.',
-  'install_blocked_verification': 'Developer verification blocked the install',
-  'unsupported_device': 'No compatible update for this device',
-  'notes_title': 'What is new',
-  'size_label': 'Size: {size}',
-  'retry': 'Retry',
-  'open_release_page': 'Open release page',
-  'check_failed': 'Could not check for updates',
-  'offline': 'You are offline',
-};
-
-/// Loader that serves [testEnglishTranslations] plus [testUpdaterTranslations].
-TestAssetLoader updaterTestAssetLoader() {
-  return TestAssetLoader(
-    translations: <String, Map<String, dynamic>>{
-      'en': <String, dynamic>{
-        ...testEnglishTranslations(),
-        'updater': testUpdaterTranslations,
-      },
-    },
-  );
-}
+/// Loader serving the same English map as `en.json`, including `updater.*`.
+TestAssetLoader updaterTestAssetLoader() => TestAssetLoader();
 
 /// Builds a valid [UpdateInfo] for widget tests.
 UpdateInfo testUpdateInfo({

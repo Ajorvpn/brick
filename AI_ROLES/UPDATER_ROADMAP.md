@@ -1,6 +1,6 @@
 # UPDATER_ROADMAP.md — In-App Updater (Android, GitHub Releases)
 
-> **Status:** Planning complete (revision 2, 2026-12-29 after multi-agent review); Phases U0 (release pipeline, audit, docs), U1 (native plugin), U2-T1–T4 (Dart domain, hardened data layer, preferences, update controller), and U3-T1–T2 (real installed version, updater UI) are `Ready for Human Review` (2026-12-30). U3-T3–U4 are Not Started.
+> **Status:** Planning complete (revision 2, 2026-12-29 after multi-agent review); Phases U0 (release pipeline, audit, docs), U1 (native plugin), U2-T1–T4 (Dart domain, hardened data layer, preferences, update controller), and U3-T1–T3 (real installed version, updater UI, EN/FA localization) are `Ready for Human Review` (2026-12-30). U4 is Not Started.
 > **Feature branch:** `feat/in-app-updater` (all work happens here; `master` stays untouched until the final PR).
 > **Scope:** Android direct-APK distribution via GitHub Releases only. No Google Play, no beta channel, no paid mirror/CDN.
 > **Related:** `AI_ROLES/AGENTS.md`, `AI_ROLES/SECURITY.md` §8, `AI_ROLES/ARCHITECTURE.md` §3.5 (Pigeon-only channels) and §10.4 (P8-T4), `AI_ROLES/CODING_STANDARDS.md` §9, `AI_ROLES/DEFINITION_OF_DONE.md`.
@@ -528,14 +528,15 @@ New keys under `updater.*` in both `apps/mobile/assets/translations/en.json` and
 
 #### U3-T3 — Localization EN/FA + harness
 
-- **Status:** Not Started
+- **Status:** Ready for Human Review
 - **Depends On:** U3-T2
 - **Objective:** All new strings exist in `en.json`, `fa.json`, and `localization_test_harness.dart` with exact parity.
 - **Scope:** Included: `apps/mobile/assets/translations/en.json`, `fa.json`, `apps/mobile/test/localization_test_harness.dart`. Excluded: code.
 - **Acceptance Criteria:**
-  - [ ] All `updater.*` keys in §3.8 present in both locales; Persian translations are natural and RTL-safe.
-  - [ ] `localization_test.dart` and `phase11_ui_ux_closeout_test.dart` pass.
+  - [x] All `updater.*` keys in §3.8 present in both locales; Persian translations are natural and RTL-safe.
+  - [x] `localization_test.dart` and `phase11_ui_ux_closeout_test.dart` pass.
 - **Notes for Agent:** Include the two extra U2-T4 failure keys (`updater.check_failed`, `updater.offline`) in addition to the §3.8 list.
+- **Implementation note (2026-12-30, U3-T3):** Added all 29 §3.8 `updater.*` keys plus `updater.check_failed` and `updater.offline` (31 total) to `apps/mobile/assets/translations/en.json`, `apps/mobile/assets/translations/fa.json`, and `testEnglishTranslations()` in `apps/mobile/test/localization_test_harness.dart` with exact key/placeholder parity (`{version}`, `{percent}`, `{size}`); Persian copy uses natural RTL-safe phrasing including the roadmap VPN hint text and the developer-verification/Advanced Protection explanations. Updated the updater widget test support to load the real harness English map instead of a local duplicate and aligned assertions with the shipped copy; added `updater.` to the Settings raw-key-leak guard and a `localization_test.dart` test asserting all 31 keys exist and are non-empty in EN/FA/harness with placeholder preservation. Verified: `flutter test test/localization_test.dart test/phase11_ui_ux_closeout_test.dart test/p11_t4_settings_screen_test.dart` 21/21 pass, 213/213 updater tests pass, `flutter analyze` and `dart format` clean.
 
 ### Phase U4 — Verification, docs, merge
 

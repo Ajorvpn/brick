@@ -93,7 +93,7 @@ void main() {
 
     fake.emit(const UpdateUpToDate());
     await tester.pump();
-    expect(find.text('You are on the latest version'), findsOneWidget);
+    expect(find.text('You are up to date'), findsOneWidget);
     expect(checkButton, findsNothing);
     await _unmount(tester);
   });
@@ -105,8 +105,8 @@ void main() {
     final fake = FakeUpdateController(UpdateAvailable(info: info));
     await _openSheet(tester, fake);
 
-    expect(find.text('Version 0.4.3 available'), findsOneWidget);
-    expect(find.text('What is new'), findsOneWidget);
+    expect(find.text('Version 0.4.3 is available'), findsOneWidget);
+    expect(find.text('Release notes'), findsOneWidget);
     expect(find.text('- Faster startup\n- Bug fixes'), findsOneWidget);
     expect(find.text('Size: 78.2 MB'), findsOneWidget);
     expect(
@@ -367,57 +367,75 @@ void main() {
   testWidgets('failed states map to localized messages and retry actions', (
     tester,
   ) async {
+    const offlineMessage =
+        'You are offline. Connect to the internet and try again.';
+    const checkFailedMessage =
+        'Could not check for updates. Check your connection and try again.';
+    const downloadFailedMessage =
+        'The download failed. Check your connection and try again.';
+    const verifyFailedMessage =
+        'The downloaded file could not be verified. Please try again.';
+    const installFailedMessage = 'The installation failed. Please try again.';
+    const blockedMessage =
+        'Installation was blocked by device policy or Play Protect.';
+    const verificationBlockedMessage =
+        'Android developer verification blocked this install. Outside Iran, '
+        'you may need the advanced Android install flow or ADB to update.';
+    const cancelledMessage = 'Installation was cancelled. You can try again.';
+    const unsupportedMessage =
+        'This update is not compatible with your device.';
+
     final cases = <(UpdateFailure, String, String)>[
-      (const UpdateOfflineFailure(), 'You are offline', 'check:force'),
+      (const UpdateOfflineFailure(), offlineMessage, 'check:force'),
       (
         const UpdateCheckFailure(reason: UpdateCheckFailureReason.network),
-        'Could not check for updates',
+        checkFailedMessage,
         'check:force',
       ),
       (
         const UpdateUnsupportedDeviceFailure(),
-        'No compatible update for this device',
+        unsupportedMessage,
         'check:force',
       ),
       (
         const UpdateStorageFailure(UpdateStorageStage.check),
-        'Could not check for updates',
+        checkFailedMessage,
         'check:force',
       ),
       (
         const UpdateDownloadFailure(ApkDownloadFailureReason.ioFailure),
-        'Download failed',
+        downloadFailedMessage,
         'download',
       ),
       (
         const UpdateVerifyFailure(detail: 'hash_mismatch'),
-        'Downloaded file failed verification',
+        verifyFailedMessage,
         'download',
       ),
       (
         const UpdateStorageFailure(UpdateStorageStage.download),
-        'Download failed',
+        downloadFailedMessage,
         'download',
       ),
-      (const UpdateInstallFailure(statusCode: 1), 'Install failed', 'install'),
       (
-        const UpdateBlockedFailure(statusCode: -2),
-        'Install blocked by device policy',
+        const UpdateInstallFailure(statusCode: 1),
+        installFailedMessage,
         'install',
       ),
+      (const UpdateBlockedFailure(statusCode: -2), blockedMessage, 'install'),
       (
         const UpdateDeveloperVerificationFailure(statusCode: 3),
-        'Developer verification blocked the install',
+        verificationBlockedMessage,
         'install',
       ),
       (
         const UpdateCancelledFailure(statusCode: 3),
-        'Install cancelled',
+        cancelledMessage,
         'install',
       ),
       (
         const UpdateStorageFailure(UpdateStorageStage.install),
-        'Install failed',
+        installFailedMessage,
         'install',
       ),
     ];
@@ -446,7 +464,10 @@ void main() {
           findsOneWidget,
         );
         expect(
-          find.text('Advanced Protection may block sideloaded installs.'),
+          find.text(
+            'If Advanced Protection is on, it may block installing updates '
+            'from outside the Play Store.',
+          ),
           findsOneWidget,
         );
       } else {

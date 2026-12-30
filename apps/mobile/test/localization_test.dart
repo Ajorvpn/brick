@@ -52,6 +52,64 @@ void main() {
       final fromAsset = parseTranslationsJson(file.readAsStringSync());
       expect(fromAsset, equals(testEnglishTranslations()));
     });
+
+    test('updater localization keys exist in EN, FA, and the test harness', () {
+      final en = parseTranslationsJson(findEnJson().readAsStringSync());
+      final fa = parseTranslationsJson(findFaJson().readAsStringSync());
+      final enUpdater = en['updater'] as Map<String, dynamic>;
+      final faUpdater = fa['updater'] as Map<String, dynamic>;
+      final harnessUpdater =
+          testEnglishTranslations()['updater'] as Map<String, dynamic>;
+      const requiredKeys = <String>[
+        'check_for_updates',
+        'checking',
+        'up_to_date',
+        'update_available',
+        'version_available',
+        'download',
+        'later',
+        'skip_version',
+        'downloading',
+        'cancel',
+        'verify_failed',
+        'download_failed',
+        'install',
+        'ready_to_install',
+        'installing',
+        'install_cancelled',
+        'permission_title',
+        'permission_body',
+        'open_settings',
+        'vpn_hint',
+        'install_failed',
+        'install_blocked',
+        'install_blocked_advanced_protection',
+        'install_blocked_verification',
+        'unsupported_device',
+        'notes_title',
+        'size_label',
+        'retry',
+        'open_release_page',
+        'check_failed',
+        'offline',
+      ];
+
+      expect(enUpdater.keys.toSet(), containsAll(requiredKeys));
+      expect(faUpdater.keys.toSet(), containsAll(requiredKeys));
+      expect(harnessUpdater.keys.toSet(), equals(enUpdater.keys.toSet()));
+
+      for (final key in requiredKeys) {
+        expect((enUpdater[key] as String).trim(), isNotEmpty);
+        expect((faUpdater[key] as String).trim(), isNotEmpty);
+      }
+
+      expect(enUpdater['version_available'], contains('{version}'));
+      expect(faUpdater['version_available'], contains('{version}'));
+      expect(enUpdater['downloading'], contains('{percent}'));
+      expect(faUpdater['downloading'], contains('{percent}'));
+      expect(enUpdater['size_label'], contains('{size}'));
+      expect(faUpdater['size_label'], contains('{size}'));
+    });
   });
 
   group('.tr() lookup in widgets', () {

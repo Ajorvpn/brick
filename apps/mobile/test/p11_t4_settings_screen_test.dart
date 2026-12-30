@@ -284,7 +284,8 @@ void main() {
           if (data == null) continue;
           if (data.startsWith('settings.') ||
               data.startsWith('home.') ||
-              data.startsWith('logs.')) {
+              data.startsWith('logs.') ||
+              data.startsWith('updater.')) {
             return data;
           }
         }

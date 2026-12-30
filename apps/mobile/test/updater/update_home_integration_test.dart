@@ -113,7 +113,7 @@ void main() {
         findsOneWidget,
       );
       expect(find.text('Update available'), findsOneWidget);
-      expect(find.text('Version 0.4.3 available'), findsOneWidget);
+      expect(find.text('Version 0.4.3 is available'), findsOneWidget);
 
       await tester.tap(
         find.byKey(const ValueKey<String>('home_update_banner_open')),

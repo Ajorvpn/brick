@@ -98,7 +98,7 @@ void main() {
           ),
           findsOneWidget,
         );
-        expect(find.text('Version 0.4.3 available'), findsOneWidget);
+        expect(find.text('Version 0.4.3 is available'), findsOneWidget);
         expect(
           tester
               .getSize(
@@ -193,7 +193,7 @@ void main() {
       find.byKey(const ValueKey<String>('updater_download_button')),
       findsOneWidget,
     );
-    expect(find.text('Version 0.4.3 available'), findsWidgets);
+    expect(find.text('Version 0.4.3 is available'), findsWidgets);
     expect(fake.calls, isEmpty);
   });
 }
