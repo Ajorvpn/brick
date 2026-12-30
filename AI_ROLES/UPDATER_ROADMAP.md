@@ -1,6 +1,6 @@
 # UPDATER_ROADMAP.md — In-App Updater (Android, GitHub Releases)
 
-> **Status:** Planning complete (revision 2, 2026-12-29 after multi-agent review); Phases U0 (release pipeline, audit, docs), U1 (native plugin), and U2-T1–T3 (Dart domain, hardened data layer, preferences) are `Ready for Human Review` (2026-12-30). U2-T4–U4 are Not Started.
+> **Status:** Planning complete (revision 2, 2026-12-29 after multi-agent review); Phases U0 (release pipeline, audit, docs), U1 (native plugin), and U2-T1–T4 (Dart domain, hardened data layer, preferences, update controller) are `Ready for Human Review` (2026-12-30). U3–U4 are Not Started.
 > **Feature branch:** `feat/in-app-updater` (all work happens here; `master` stays untouched until the final PR).
 > **Scope:** Android direct-APK distribution via GitHub Releases only. No Google Play, no beta channel, no paid mirror/CDN.
 > **Related:** `AI_ROLES/AGENTS.md`, `AI_ROLES/SECURITY.md` §8, `AI_ROLES/ARCHITECTURE.md` §3.5 (Pigeon-only channels) and §10.4 (P8-T4), `AI_ROLES/CODING_STANDARDS.md` §9, `AI_ROLES/DEFINITION_OF_DONE.md`.
@@ -300,7 +300,7 @@ States (sealed): `idle`, `checking`, `upToDate`, `available(UpdateInfo)`, `downl
 
 ### 3.8 Localization
 
-New keys under `updater.*` in both `apps/mobile/assets/translations/en.json` and `fa.json`, mirrored in `localization_test_harness.dart`. Planned keys: `updater.check_for_updates`, `updater.checking`, `updater.up_to_date`, `updater.update_available`, `updater.version_available`, `updater.download`, `updater.later`, `updater.skip_version`, `updater.downloading`, `updater.cancel`, `updater.verify_failed`, `updater.download_failed`, `updater.install`, `updater.ready_to_install`, `updater.installing`, `updater.install_cancelled`, `updater.permission_title`, `updater.permission_body`, `updater.open_settings`, `updater.vpn_hint`, `updater.install_failed`, `updater.install_blocked`, `updater.install_blocked_advanced_protection`, `updater.install_blocked_verification`, `updater.unsupported_device`, `updater.notes_title`, `updater.size_label`, `updater.retry`, `updater.open_release_page`.
+New keys under `updater.*` in both `apps/mobile/assets/translations/en.json` and `fa.json`, mirrored in `localization_test_harness.dart`. Planned keys: `updater.check_for_updates`, `updater.checking`, `updater.up_to_date`, `updater.update_available`, `updater.version_available`, `updater.download`, `updater.later`, `updater.skip_version`, `updater.downloading`, `updater.cancel`, `updater.verify_failed`, `updater.download_failed`, `updater.install`, `updater.ready_to_install`, `updater.installing`, `updater.install_cancelled`, `updater.permission_title`, `updater.permission_body`, `updater.open_settings`, `updater.vpn_hint`, `updater.install_failed`, `updater.install_blocked`, `updater.install_blocked_advanced_protection`, `updater.install_blocked_verification`, `updater.unsupported_device`, `updater.notes_title`, `updater.size_label`, `updater.retry`, `updater.open_release_page`. U2-T4's failure messages additionally require `updater.check_failed` and `updater.offline`.
 
 ### 3.9 Release pipeline changes
 
@@ -482,18 +482,19 @@ New keys under `updater.*` in both `apps/mobile/assets/translations/en.json` and
 
 #### U2-T4 — Update controller / state machine / startup reconciliation
 
-- **Status:** Not Started
+- **Status:** Ready for Human Review
 - **Depends On:** U2-T1, U2-T2, U2-T3, U1-T1
 - **Objective:** Riverpod controller implementing §3.4 with throttling, single-flight, skip, operation serialization, download/verify/install orchestration, startup reconciliation, and safe cleanup.
 - **Scope:** Included: `apps/mobile/lib/features/updater/presentation/providers/**`, domain use cases if needed, tests. Excluded: widgets/screens.
 - **Acceptance Criteria:**
-  - [ ] `check({force})`: throttled 24 h via `lastUpdateCheckAt` (written only on successful fetch), single-flight, offline no-op for auto check; `force` bypasses throttle; cached manifest yields `available` immediately on startup even offline.
-  - [ ] Download → verify → ready → install transitions match §3.4, including `awaitingPermission` vs `installing` vs `awaitingUserConfirmation`; `skip` persists version and suppresses it until a newer version exists; `later` only dismisses UI.
-  - [ ] Startup reconciliation (§3.4) reconstructs `readyToInstall` from a surviving verified APK, clears state when the installed version already caught up, and only then cleans unreferenced files.
-  - [ ] All operations serialized through one queue/mutex; cleanup never deletes the active path or the pending APK; double-taps are no-ops.
-  - [ ] All failures map to typed `UpdateFailure` implementing `HasUserMessage` or registered in `ErrorMapper` (including `blocked`, `developerVerificationFailed`, `unsupportedDevice`, `cancelled`).
-  - [ ] Tests with fakes cover state transitions, throttle, skip, single-flight, reconciliation after simulated process death, failure paths, and cleanup safety.
+  - [x] `check({force})`: throttled 24 h via `lastUpdateCheckAt` (written only on successful fetch), single-flight, offline no-op for auto check; `force` bypasses throttle; cached manifest yields `available` immediately on startup even offline.
+  - [x] Download → verify → ready → install transitions match §3.4, including `awaitingPermission` vs `installing` vs `awaitingUserConfirmation`; `skip` persists version and suppresses it until a newer version exists; `later` only dismisses UI.
+  - [x] Startup reconciliation (§3.4) reconstructs `readyToInstall` from a surviving verified APK, clears state when the installed version already caught up, and only then cleans unreferenced files.
+  - [x] All operations serialized through one queue/mutex; cleanup never deletes the active path or the pending APK; double-taps are no-ops.
+  - [x] All failures map to typed `UpdateFailure` implementing `HasUserMessage` or registered in `ErrorMapper` (including `blocked`, `developerVerificationFailed`, `unsupportedDevice`, `cancelled`).
+  - [x] Tests with fakes cover state transitions, throttle, skip, single-flight, reconciliation after simulated process death, failure paths, and cleanup safety.
 - **Notes for Agent:** No business logic in widgets; providers via `@riverpod` codegen (manual `dart run build_runner build`).
+- **Implementation note (2026-12-30, U2-T4):** Added `presentation/providers/update_state.dart` (sealed `UpdateState`: idle, checking, upToDate, available, downloading with `UpdateDownloadProgress`, verifying, readyToInstall, awaitingPermission, installing, awaitingUserConfirmation, failed; safe `toString` never includes APK paths), `update_failure.dart` (sealed `UpdateFailure implements HasUserMessage` with kinds offline/checkFailed/downloadFailed/verifyFailed/storageFailed/unsupportedDevice/installFailed/blocked/developerVerificationFailed/cancelled; carries only enums/status codes/sanitized short codes, never paths/URLs/exceptions), and `update_controller.dart` + generated `update_controller.g.dart` (keepAlive Riverpod providers for `AppUpdater`, storage, shared transport, fetcher, cache, downloader, clock, connectivity probe, and `UpdateController`). The controller implements: 24 h throttle written only after a successful manifest fetch, auto-check offline no-op, forced manual check offline failure, single-flight checks/downloads/installs/reconcile/cleanup/skip, a single serialized operation queue, cancel token signaled outside the queue then awaited to completion, download → native `verifyApk` policy (`archiveParsed && hashMatches && packageMatches && versionMatches` plus `signerMatches` when `signerCheckSupported`; OS-enforced signer on API 24–27) → pending-record persistence → ready, permission check + re-validation before install, `pendingUserAction` → `awaitingUserConfirmation` → final outcome mapping, APK/pending retention on blocked/developerVerificationFailed/cancelled/failed with retry, skip persistence and suppression until a newer manifest, session-only `later` dismissal, startup reconciliation that reconstructs `readyToInstall` only when cache+asset+size+native verification all match, clears caught-up/stale state, exposes cached newer manifests offline, and runs cleanup last; cleanup keep-set covers cache, active paths, and pending APK (including pending records read from preferences, and aborts cleanup if the record cannot be safely parsed). Security hardening: stored pending paths are re-validated through storage containment before any delete/verify/install; native detail/reason strings are sanitized to short machine codes; external pending paths never delete outside `<appSupport>/updates`. Verified: 179/179 `apps/mobile/test/updater` tests pass (71 new controller/reconciliation/failure tests, including simulated process death and cleanup races), `flutter analyze lib/features/updater test/updater` clean, `dart format` clean. Follow-up for U3-T3: add `updater.offline` and `updater.check_failed` alongside the §3.8 keys (introduced by typed failure messages).
 
 ### Phase U3 — UI, version display, localization
 
@@ -532,6 +533,7 @@ New keys under `updater.*` in both `apps/mobile/assets/translations/en.json` and
 - **Acceptance Criteria:**
   - [ ] All `updater.*` keys in §3.8 present in both locales; Persian translations are natural and RTL-safe.
   - [ ] `localization_test.dart` and `phase11_ui_ux_closeout_test.dart` pass.
+- **Notes for Agent:** Include the two extra U2-T4 failure keys (`updater.check_failed`, `updater.offline`) in addition to the §3.8 list.
 
 ### Phase U4 — Verification, docs, merge
 
