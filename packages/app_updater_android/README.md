@@ -36,7 +36,7 @@ The Android module is a standalone Gradle project (same AGP 9.1.0 recipe as
 ```sh
 cd packages/app_updater_android/android
 ./gradlew testDebugUnitTest          # 20 host-JVM tests
-./gradlew connectedDebugAndroidTest  # 11 device tests (API 24+ device)
+./gradlew connectedDebugAndroidTest  # 12 device tests (API 24+ device)
 ```
 
 The instrumentation test manifest mirrors the consuming app's
@@ -51,7 +51,10 @@ For a standalone build, create `android/local.properties` with
 - `verifyApk` hashes the file in a streaming pass and checks package name,
   version name, a strictly higher version code, and (API 28+) a single signer
   whose certificate SHA-256 equals the pinned production fingerprint.
-- `installApk` always uses `USER_ACTION_REQUIRED` on API 31+; it never
+- `installApk` checks `canRequestPackageInstalls()` before creating a session
+  and fails fast with `failed`/status 0 if the permission is absent (on API 29
+  the system's blocked-permission dialog does not send a final broadcast when
+  cancelled). It always uses `USER_ACTION_REQUIRED` on API 31+; it never
   requests silent installs and never declares
   `UPDATE_PACKAGES_WITHOUT_USER_ACTION`.
 - No file paths, URLs, or exception strings are logged or returned to Dart;

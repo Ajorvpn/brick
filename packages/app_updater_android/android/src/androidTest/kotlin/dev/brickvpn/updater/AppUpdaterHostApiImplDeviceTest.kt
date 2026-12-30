@@ -11,6 +11,7 @@ import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeFalse
 import org.junit.Before
 import org.junit.Test
 
@@ -78,6 +79,20 @@ class AppUpdaterHostApiImplDeviceTest {
     fun canRequestPackageInstalls_returnsWithoutThrowing() {
         val result = impl.canRequestPackageInstalls()
         assertTrue(result || !result)
+    }
+
+    @Test
+    fun installApk_withoutInstallPermission_failsFastWithoutSession() = runTest {
+        assumeFalse(
+            "Install-unknown-apps permission is already granted on this device",
+            impl.canRequestPackageInstalls(),
+        )
+        val result = impl.installApk(selfApk().absolutePath)
+        assertEquals(InstallOutcome.FAILED, result.outcome)
+        assertEquals(0L, result.statusCode)
+        val finalResult = impl.awaitInstallResult()
+        assertEquals(InstallOutcome.FAILED, finalResult.outcome)
+        assertEquals(0L, finalResult.statusCode)
     }
 
     @Test

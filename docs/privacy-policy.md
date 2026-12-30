@@ -1,6 +1,6 @@
 # Privacy Policy for Brick VPN
 
-**Effective Date:** December 30, 2026  
+**Effective Date:** December 31, 2026  
 **Application Name:** Brick VPN  
 **Package Name:** `dev.brickvpn.mobile`  
 **License:** GNU General Public License v3.0 or later (GPL-3.0-or-later)  
@@ -51,7 +51,7 @@ failover) to download the current list of free server configurations. Only a pla
 no account, identifier, device data, or usage information is sent, and the request is indistinguishable from any other download 
 of that public file. The downloaded list is stored encrypted on your device with Android Keystore-backed keys. If every mirror 
 fails, the servers already saved on your device are kept exactly as they are — nothing is deleted.
-3. **In-App Update Checks & Downloads:** On entering the app (at most once every 24 hours) and when you tap "Check for updates", the app performs plain HTTPS GET requests for the public `update.json` release manifest (GitHub raw content, with jsDelivr and GitHub Releases mirrors as failover). Only after you explicitly confirm an update does it download the signed APK from `github.com` release assets. No account, identifier, device data, query parameters, or usage information is sent; as with any download, the hosting provider sees your IP address. Updates are never downloaded or installed automatically.
+3. **In-App Update Checks & Downloads:** On entering the app (at most once every 24 hours) and when you tap "Check for updates", the app performs plain HTTPS GET requests for the public `update.json` release manifest (GitHub raw content, with jsDelivr and GitHub Releases mirrors as failover). Only after you explicitly confirm an update does it download the signed APK from `github.com` release assets. No account, identifier, device data, query parameters, or usage information is sent; as with any download, the hosting provider sees your IP address. Updates are never downloaded or installed automatically. When you confirm installation, Android's system installer and Google Play Protect may scan the APK on-device or ask you to send it to Google for a security scan, and may show their own confirmation dialogs; those OS/Google actions are outside Brick VPN's control and Brick VPN receives no data from them.
 4. **Optional Anonymous Server-Health Diagnostics:** Off by default. No diagnostics request is ever made unless you explicitly enable *Anonymous Server Health Diagnostics* in Settings **and** the build has a collector configured. See Section 3.1 for the exact payload.
 
 The application makes no other background network requests to any Brick VPN servers, third-party analytics services, or external APIs.

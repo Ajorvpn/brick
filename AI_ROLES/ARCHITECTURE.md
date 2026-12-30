@@ -2861,14 +2861,20 @@ The full specification, task breakdown, and verification matrix live in
   `563daf7196c565ad432bf5800e2a9eaae0a10918b0489e7965e63d973827303b`. On API 28+
   a signer mismatch fails verification; on API 24–27 the OS installer enforces
   signer continuity and the app requires hash/package/version matches.
-- Native `installApk` writes a `PackageInstaller.Session` and launches the
-  system installer with `USER_ACTION_REQUIRED` and
-  `PACKAGE_SOURCE_DOWNLOADED_FILE`; a non-exported broadcast receiver resolves
-  the final status through `InstallStatusMapper` (including API 36.1 developer
-  verification reason extras). `InstallOutcome` distinguishes `success`,
-  `pendingUserAction`, `blocked`, `developerVerificationFailed`, `cancelled`,
-  and `failed`. The app declares only the normal
-  `REQUEST_INSTALL_PACKAGES` permission and never installs silently.
+- Native `installApk` checks `canRequestPackageInstalls()` and fails fast
+  with `failed`/status 0 before creating a session when permission is absent
+  (on API 29 the system's blocked-permission dialog does not send a final
+  status when cancelled). It writes a `PackageInstaller.Session` and launches
+  the system installer with `USER_ACTION_REQUIRED` (API 31+) and
+  `PACKAGE_SOURCE_DOWNLOADED_FILE` (API 33+); a non-exported broadcast
+  receiver resolves the final status through `InstallStatusMapper` (including
+  API 36.1 developer verification reason extras). `InstallOutcome`
+  distinguishes `success`, `pendingUserAction`, `blocked`,
+  `developerVerificationFailed`, `cancelled`, and `failed`. The app declares
+  only the normal `REQUEST_INSTALL_PACKAGES` permission and never installs
+  silently. On API 24–30 the system installer still requires user
+  confirmation; API 29 was verified on SM-A205F including cancel, Play Protect
+  handoff, and self-update process death.
 - The native plugin ships consumer R8 rules and JVM/instrumentation tests for
   version helpers, status mapping, verification, and safe failure paths.
 

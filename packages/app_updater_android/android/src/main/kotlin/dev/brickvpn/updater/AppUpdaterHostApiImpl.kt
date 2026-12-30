@@ -159,6 +159,9 @@ class AppUpdaterHostApiImpl(
         if (!file.isFile || !file.canRead() || file.length() <= 0L) {
             return@withContext InstallResult(InstallOutcome.FAILED, 0, null)
         }
+        if (!canRequestPackageInstalls()) {
+            return@withContext InstallResult(InstallOutcome.FAILED, 0, null)
+        }
         val installer = appContext.packageManager.packageInstaller
         val params = PackageInstaller.SessionParams(
             PackageInstaller.SessionParams.MODE_FULL_INSTALL,
