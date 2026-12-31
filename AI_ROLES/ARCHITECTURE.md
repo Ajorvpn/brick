@@ -2916,10 +2916,10 @@ The full specification, task breakdown, and verification matrix live in
   state subtitle and badge; manual checks call `check(force: true)` and surface
   failures via `AppFeedback`/`ErrorMapper`. Home shows a dismissible banner for
   `available`/`readyToInstall`, and the update sheet covers every state with
-  version/notes/size, Download/Later/Skip, progress + Cancel, Install,
+  version/notes, Download/Later/Skip, progress + Cancel, Install,
   permission guidance, installing progress, VPN hint when disconnected, and
   typed error/retry actions.
-- All 31 `updater.*` strings ship in `en.json` and `fa.json` with placeholder
+- All 30 `updater.*` strings ship in `en.json` and `fa.json` with placeholder
   parity; widget tests cover every state, permission/resume flow, recovery,
   banner visibility, Settings row, Home integration, and AppShell startup. The
   adversarial suite feeds tampered manifests, malicious asset URLs, wrong

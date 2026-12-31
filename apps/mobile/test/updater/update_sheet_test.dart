@@ -8,7 +8,6 @@ import 'package:mobile/features/updater/data/services/apk_downloader.dart';
 import 'package:mobile/features/updater/presentation/providers/update_controller.dart';
 import 'package:mobile/features/updater/presentation/providers/update_failure.dart';
 import 'package:mobile/features/updater/presentation/providers/update_state.dart';
-import 'package:mobile/features/updater/presentation/widgets/update_presentation.dart';
 import 'package:mobile/features/updater/presentation/widgets/update_sheet.dart';
 
 import '../localization_test_harness.dart';
@@ -98,7 +97,7 @@ void main() {
     await _unmount(tester);
   });
 
-  testWidgets('available sheet shows version, notes, size, and actions', (
+  testWidgets('available sheet shows version, notes, and actions', (
     tester,
   ) async {
     final info = testUpdateInfo();
@@ -108,7 +107,10 @@ void main() {
     expect(find.text('Version 0.4.3 is available'), findsOneWidget);
     expect(find.text('Release notes'), findsOneWidget);
     expect(find.text('- Faster startup\n- Bug fixes'), findsOneWidget);
-    expect(find.text('Size: 78.2 MB'), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey<String>('updater_sheet_size')),
+      findsNothing,
+    );
     expect(
       find.byKey(const ValueKey<String>('updater_sheet_notes')),
       findsOneWidget,
@@ -499,13 +501,5 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byKey(const ValueKey<String>('updater_sheet')), findsNothing);
-  });
-
-  test('formatApkSize formats bytes, KiB, and MiB', () {
-    expect(formatApkSize(0), '0 B');
-    expect(formatApkSize(-5), '0 B');
-    expect(formatApkSize(999), '999 B');
-    expect(formatApkSize(1536), '1.5 KB');
-    expect(formatApkSize(82000000), '78.2 MB');
   });
 }

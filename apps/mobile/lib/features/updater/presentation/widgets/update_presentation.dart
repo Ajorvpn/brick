@@ -121,17 +121,3 @@ String updateSheetTitle(UpdateState state) {
     },
   };
 }
-
-/// Formats an APK byte size for display (B / KB / MB, one decimal).
-String formatApkSize(int bytes) {
-  if (bytes <= 0) return '0 B';
-  const mib = 1024 * 1024;
-  const kib = 1024;
-  if (bytes >= mib) {
-    return '${(bytes / mib).toStringAsFixed(1)} MB';
-  }
-  if (bytes >= kib) {
-    return '${(bytes / kib).toStringAsFixed(1)} KB';
-  }
-  return '$bytes B';
-}

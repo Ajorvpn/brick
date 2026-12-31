@@ -87,7 +87,6 @@ void main() {
         'install_blocked_verification',
         'unsupported_device',
         'notes_title',
-        'size_label',
         'retry',
         'open_release_page',
         'check_failed',
@@ -107,8 +106,6 @@ void main() {
       expect(faUpdater['version_available'], contains('{version}'));
       expect(enUpdater['downloading'], contains('{percent}'));
       expect(faUpdater['downloading'], contains('{percent}'));
-      expect(enUpdater['size_label'], contains('{size}'));
-      expect(faUpdater['size_label'], contains('{size}'));
     });
   });
 

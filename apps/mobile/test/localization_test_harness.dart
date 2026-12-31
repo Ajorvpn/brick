@@ -1047,7 +1047,6 @@ Map<String, dynamic> testEnglishTranslations() => const {
         'you may need the advanced Android install flow or ADB to update.',
     'unsupported_device': 'This update is not compatible with your device.',
     'notes_title': 'Release notes',
-    'size_label': 'Size: {size}',
     'retry': 'Retry',
     'open_release_page': 'Open release page',
     'check_failed':

@@ -508,22 +508,6 @@ class _UpdateSheetState extends ConsumerState<UpdateSheet>
           ),
         );
     }
-    children
-      ..add(const SizedBox(height: 10))
-      ..add(
-        Text(
-          'updater.size_label'.tr(
-            namedArgs: <String, String>{'size': formatApkSize(info.size)},
-          ),
-          key: const ValueKey<String>('updater_sheet_size'),
-          style: BrickTypography.uiStyle(
-            fontSize: 12,
-            fontWeight: FontWeight.w500,
-            color: colors.textMuted,
-            height: 1.4,
-          ),
-        ),
-      );
     return children;
   }
 
